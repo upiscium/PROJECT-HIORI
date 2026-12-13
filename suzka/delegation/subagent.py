@@ -1,5 +1,9 @@
 """Delegation S4 (#430, D6 minimal): a read-only stub SubAgent.  Its only effect is a stored CANDIDATE row.
 
+X0 (off-host SubAgent): the same store also holds remote jobs (``kind`` is a worker class, ``egress`` the Human's
+declaration).  A worker on another host leases them through ``suzka.delegation.lease.WorkerPort`` (pure, no transport);
+``tick`` expires overdue leases.  Schema 2; an older store is refused, never migrated.
+
 Owns: Human-submitted jobs (one task text each), their bounded execution by a registered executor, and the stored
 result.
 May: read and write its own private SQLite file; call a registered executor with the task text and a cancel flag.
@@ -42,7 +46,7 @@ from suzka.delegation.ledger import utc_now
 from suzka.runtime.thread_liveness import ThreadLedger
 
 _LOG = logging.getLogger(__name__)
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 _FORMAT: Final = "%Y-%m-%dT%H:%M:%S.%fZ"
 BUSY_TIMEOUT_S: Final = 5.0
 MAX_LABEL: Final = 120
@@ -52,7 +56,13 @@ MAX_TIMEOUT_S: Final = 600
 DEFAULT_TIMEOUT_S: Final = 30
 DEFAULT_MAX_OUTPUT: Final = 16 * 1024
 MAX_QUEUED: Final = 32
-STATES: Final = ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED")
+MIN_LEASE_S: Final = 1
+MAX_LEASE_S: Final = 300
+EGRESS: Final = ("lan", "external")
+REMOTE_KINDS: Final = ("tsumgi", "claude")  # worker classes that live on another host (X0: no transport yet)
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+IN_HOST: Final = "in-host"
+STATES: Final = ("QUEUED", "LEASED", "RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED")
 TERMINAL: Final = ("SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED")
 REASONS: Final = ("EXECUTOR_ERROR", "BAD_OUTPUT", "INTERRUPTED", "NO_EXECUTOR")
 _LABEL_OK = re.compile(r"^[^\x00-\x1f\x7f]*$")
@@ -93,13 +103,20 @@ class SubAgentLimits:
 class JobRow:
     job_id: str
     label: str
-    executor: str
+    kind: str
+    egress: str
     timeout_s: int
     state: str
     reason: str | None
     created_utc: str
     started_utc: str | None
     finished_utc: str | None
+    worker: str | None = None
+    lease_until: str | None = None
+
+    @property
+    def executor(self) -> str:  # the S4 name for the kind
+        return self.kind
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,23 +129,31 @@ class Candidate:
     output_sha256: str
     truncated: bool
     created_utc: str
+    worker: str = IN_HOST
+    model: str = "none"
+    lease_id: str = IN_HOST
 
 
 def _statements() -> tuple[str, ...]:
     states = ",".join(f"'{s}'" for s in STATES)
     reasons = ",".join(f"'{r}'" for r in REASONS)
+    egress = ",".join(f"'{e}'" for e in EGRESS)
     return (
         f"""CREATE TABLE jobs (
     job_id TEXT PRIMARY KEY NOT NULL CHECK (length(job_id) = 36 AND job_id GLOB 'sub-[0-9a-f]*'),
     label TEXT NOT NULL CHECK (length(label) <= {MAX_LABEL}),
     task TEXT NOT NULL CHECK (length(task) BETWEEN 1 AND {MAX_TASK}),
-    executor TEXT NOT NULL CHECK (length(executor) BETWEEN 1 AND 64),
+    kind TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 64),
+    egress TEXT NOT NULL CHECK (egress IN ({egress})),
     timeout_s INTEGER NOT NULL CHECK (timeout_s BETWEEN {MIN_TIMEOUT_S} AND {MAX_TIMEOUT_S}),
     state TEXT NOT NULL CHECK (state IN ({states})),
     reason TEXT CHECK (reason IS NULL OR reason IN ({reasons})),
     created_utc TEXT NOT NULL,
     started_utc TEXT,
-    finished_utc TEXT
+    finished_utc TEXT,
+    lease_id TEXT CHECK (lease_id IS NULL OR length(lease_id) BETWEEN 16 AND 128),
+    worker TEXT CHECK (worker IS NULL OR length(worker) BETWEEN 1 AND 64),
+    lease_until TEXT
 ) STRICT""",
         """CREATE TABLE candidates (
     candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -138,13 +163,20 @@ def _statements() -> tuple[str, ...]:
     output TEXT NOT NULL,
     output_sha256 TEXT NOT NULL CHECK (length(output_sha256) = 64),
     truncated INTEGER NOT NULL CHECK (truncated IN (0, 1)),
-    created_utc TEXT NOT NULL
+    created_utc TEXT NOT NULL,
+    worker TEXT NOT NULL CHECK (length(worker) BETWEEN 1 AND 64),
+    model TEXT NOT NULL CHECK (length(model) BETWEEN 1 AND 100),
+    lease_id TEXT NOT NULL CHECK (length(lease_id) BETWEEN 1 AND 128)
 ) STRICT""",
         "CREATE TRIGGER jobs_no_delete BEFORE DELETE ON jobs BEGIN SELECT RAISE(ABORT, 'jobs are never deleted'); END",
         """CREATE TRIGGER jobs_request_is_fixed BEFORE UPDATE ON jobs
 WHEN NEW.job_id IS NOT OLD.job_id OR NEW.label IS NOT OLD.label OR NEW.task IS NOT OLD.task
-    OR NEW.executor IS NOT OLD.executor OR NEW.timeout_s IS NOT OLD.timeout_s OR NEW.created_utc IS NOT OLD.created_utc
+    OR NEW.kind IS NOT OLD.kind OR NEW.egress IS NOT OLD.egress OR NEW.timeout_s IS NOT OLD.timeout_s OR NEW.created_utc IS NOT OLD.created_utc
 BEGIN SELECT RAISE(ABORT, 'a job''s request never changes'); END""",
+        """CREATE TRIGGER jobs_one_lease BEFORE UPDATE ON jobs
+WHEN (OLD.lease_id IS NOT NULL AND NEW.lease_id IS NOT OLD.lease_id)
+    OR (OLD.lease_id IS NULL AND NEW.lease_id IS NOT NULL AND OLD.state IS NOT 'QUEUED')
+BEGIN SELECT RAISE(ABORT, 'a job is leased once, only while queued'); END""",
         """CREATE TRIGGER jobs_terminal_is_final BEFORE UPDATE ON jobs
 WHEN OLD.state IN ('SUCCEEDED', 'FAILED', 'TIMED_OUT', 'CANCELLED')
 BEGIN SELECT RAISE(ABORT, 'a finished job never changes'); END""",
@@ -155,13 +187,13 @@ BEGIN SELECT RAISE(ABORT, 'a finished job never changes'); END""",
 
 
 def _job(r: sqlite3.Row) -> JobRow:
-    return JobRow(r["job_id"], r["label"], r["executor"], r["timeout_s"], r["state"], r["reason"],
-                  r["created_utc"], r["started_utc"], r["finished_utc"])
+    return JobRow(r["job_id"], r["label"], r["kind"], r["egress"], r["timeout_s"], r["state"], r["reason"],
+                  r["created_utc"], r["started_utc"], r["finished_utc"], r["worker"], r["lease_until"])
 
 
 def _candidate(r: sqlite3.Row) -> Candidate:
     return Candidate(r["candidate_id"], r["job_id"], r["executor"], r["status"], r["output"], r["output_sha256"],
-                     bool(r["truncated"]), r["created_utc"])
+                     bool(r["truncated"]), r["created_utc"], r["worker"], r["model"], r["lease_id"])
 
 
 def bound_output(output: object, max_bytes: int) -> tuple[str, bool] | None:
@@ -258,27 +290,39 @@ class SubAgentRunner:
 
     # -- the Human's side ---------------------------------------------------------------------------------------
 
-    def submit(self, *, task: str, label: str = "", executor: str = "stub", timeout_s: int = DEFAULT_TIMEOUT_S) -> JobRow:
+    def submit(self, *, task: str, label: str = "", executor: str | None = None, kind: str | None = None,
+               egress: str = "lan", timeout_s: int = DEFAULT_TIMEOUT_S) -> JobRow:
+        """Queue one job.  ``kind`` names who may run it: a registered in-host executor or a remote worker class
+        (``executor`` is the S4 spelling of ``kind``).  ``egress`` is the Human's declaration of whether the task text may
+        leave the LAN; it defaults to ``lan`` and ``external`` only when given explicitly."""
+
+        if executor is not None and kind is not None and executor != kind:
+            raise ContractRefusal("SUBAGENT_INVALID", "give kind or executor, not two different values")
+        kind = kind or executor or "stub"
+        if egress not in EGRESS:
+            raise ContractRefusal("SUBAGENT_INVALID", f"egress must be one of {', '.join(EGRESS)}")
         if not isinstance(task, str) or not 1 <= len(task) <= MAX_TASK or "\x00" in task:
             raise ContractRefusal("SUBAGENT_INVALID", f"task must be text of 1 to {MAX_TASK} characters")
         if not isinstance(label, str) or len(label) > MAX_LABEL or not _LABEL_OK.match(label):
             raise ContractRefusal("SUBAGENT_INVALID", f"label must be printable text of at most {MAX_LABEL} characters")
-        if executor not in self._executors:
-            raise ContractRefusal("SUBAGENT_INVALID", "unknown executor")
+        if kind not in {*self._executors, *REMOTE_KINDS}:
+            raise ContractRefusal("SUBAGENT_INVALID", "unknown kind")
         if isinstance(timeout_s, bool) or not isinstance(timeout_s, int) or not MIN_TIMEOUT_S <= timeout_s <= MAX_TIMEOUT_S:
             raise ContractRefusal("SUBAGENT_INVALID", f"timeout must be an integer from {MIN_TIMEOUT_S} to {MAX_TIMEOUT_S} seconds")
         job_id = "sub-" + secrets.token_hex(16)
         with self._write() as connection:
-            queued = connection.execute("SELECT count(*) FROM jobs WHERE state IN ('QUEUED', 'RUNNING')").fetchone()[0]
+            queued = connection.execute("SELECT count(*) FROM jobs WHERE state IN ('QUEUED', 'LEASED', 'RUNNING')").fetchone()[0]
             if queued >= MAX_QUEUED:
                 raise ContractRefusal("SUBAGENT_LIMIT", f"at most {MAX_QUEUED} queued or running jobs")
             connection.execute(
-                "INSERT INTO jobs (job_id, label, task, executor, timeout_s, state, created_utc) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?)",
-                (job_id, label, task, executor, timeout_s, _fmt(self._now())))
+                "INSERT INTO jobs (job_id, label, task, kind, egress, timeout_s, state, created_utc) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'QUEUED', ?)",
+                (job_id, label, task, kind, egress, timeout_s, _fmt(self._now())))
             return _job(connection.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone())
 
     def cancel(self, job_id: str) -> JobRow:
-        """QUEUED or RUNNING -> CANCELLED.  The executor gets its cancel flag set; a result it returns later is discarded."""
+        """QUEUED, LEASED or RUNNING -> CANCELLED.  An in-host executor gets its cancel flag set; a remote worker sees it on
+        its next heartbeat.  A result returned later is discarded."""
 
         with self._write() as connection:
             row = connection.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
@@ -318,6 +362,7 @@ class SubAgentRunner:
         if self._stopped:
             return 0
         now = self._now()
+        self._expire_leases(now)
         with self._lock:
             overdue = [job_id for job_id, entry in self._running.items() if entry[2] is not None and now >= entry[2]]
             for job_id in overdue:
@@ -334,10 +379,14 @@ class SubAgentRunner:
             return 0
         started = 0
         with self._write() as connection:
-            rows = connection.execute("SELECT * FROM jobs WHERE state = 'QUEUED' ORDER BY rowid LIMIT ?", (slots,)).fetchall()
-            claimed = []
+            rows = connection.execute("SELECT * FROM jobs WHERE state = 'QUEUED' ORDER BY rowid").fetchall()
+            claimed: list[sqlite3.Row] = []
             for r in rows:
-                if r["executor"] not in self._executors:
+                if len(claimed) >= slots:
+                    break
+                if r["kind"] in REMOTE_KINDS and r["kind"] not in self._executors:
+                    continue  # waits for a remote worker's claim
+                if r["kind"] not in self._executors:
                     connection.execute("UPDATE jobs SET state = 'FAILED', reason = 'NO_EXECUTOR', finished_utc = ? WHERE job_id = ?",
                                        (_fmt(now), r["job_id"]))
                     continue
@@ -345,7 +394,7 @@ class SubAgentRunner:
                 claimed.append(r)
         for r in claimed:
             cancel = Event()
-            thread = Thread(target=self._execute, args=(r["job_id"], r["executor"], r["task"], cancel),
+            thread = Thread(target=self._execute, args=(r["job_id"], r["kind"], r["task"], cancel),
                             name=f"suzka-subagent-{r['job_id'][4:12]}", daemon=True)
             with self._lock:
                 self._running[r["job_id"]] = [thread, cancel, now + timedelta(seconds=r["timeout_s"])]
@@ -353,6 +402,14 @@ class SubAgentRunner:
             self._thread_ledger.register(thread)
             started += 1
         return started
+
+    def _expire_leases(self, now: datetime) -> int:
+        """LEASED or RUNNING -> TIMED_OUT for every remote lease whose time is up.  The worker's late submit is discarded."""
+
+        with self._write() as connection:
+            return connection.execute(
+                "UPDATE jobs SET state = 'TIMED_OUT', finished_utc = ? WHERE state IN ('LEASED', 'RUNNING') "
+                "AND lease_id IS NOT NULL AND lease_until <= ?", (_fmt(now), _fmt(now))).rowcount
 
     def _execute(self, job_id: str, executor: str, task: str, cancel: Event) -> None:
         try:
@@ -387,9 +444,10 @@ class SubAgentRunner:
                 if changed and result is not None:
                     executor, text, truncated = result
                     connection.execute(
-                        "INSERT INTO candidates (job_id, executor, status, output, output_sha256, truncated, created_utc) "
-                        "VALUES (?, ?, 'CANDIDATE', ?, ?, ?, ?)",
-                        (job_id, executor, text, hashlib.sha256(text.encode("utf-8")).hexdigest(), int(truncated), now))
+                        "INSERT INTO candidates (job_id, executor, status, output, output_sha256, truncated, created_utc, worker, model, lease_id) "
+                        "VALUES (?, ?, 'CANDIDATE', ?, ?, ?, ?, ?, 'none', ?)",
+                        (job_id, executor, text, hashlib.sha256(text.encode("utf-8")).hexdigest(), int(truncated), now,
+                         IN_HOST, IN_HOST))
         except sqlite3.Error:
             _LOG.warning("sub-agent job %s could not be finished", job_id, exc_info=True)
             return False
@@ -421,4 +479,4 @@ class SubAgentRunner:
             thread.join(timeout)
 
 
-__all__ = ["BUILTIN_EXECUTORS", "Candidate", "Executor", "JobRow", "SubAgentLimits", "SubAgentRunner", "bound_output", "stub_executor"]
+__all__ = ["BUILTIN_EXECUTORS", "EGRESS", "IN_HOST", "MAX_LEASE_S", "MIN_LEASE_S", "NAME_OK", "REMOTE_KINDS", "Candidate", "Executor", "JobRow", "SubAgentLimits", "SubAgentRunner", "bound_output", "stub_executor"]

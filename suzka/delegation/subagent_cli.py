@@ -1,6 +1,7 @@
 """Human-only command line for Delegation S4 (#430): the read-only stub SubAgent.  Structured arguments only.
 
-    python -m suzka.delegation.subagent_cli jobs submit --task TEXT [--label TEXT] [--executor stub] [--timeout-seconds 30]
+    python -m suzka.delegation.subagent_cli jobs submit --task TEXT [--label TEXT] [--kind stub] [--egress lan|external]
+                                          [--timeout-seconds 30]
     python -m suzka.delegation.subagent_cli jobs list
     python -m suzka.delegation.subagent_cli jobs cancel JOB_ID
     python -m suzka.delegation.subagent_cli candidates list
@@ -21,7 +22,7 @@ import sys
 
 from suzka.delegation.contracts import ContractRefusal
 from suzka.delegation.subagent import (
-    DEFAULT_TIMEOUT_S, MAX_LABEL, MAX_TIMEOUT_S, MIN_TIMEOUT_S, Candidate, JobRow, SubAgentLimits, SubAgentRunner,
+    DEFAULT_TIMEOUT_S, MAX_LABEL, MAX_TIMEOUT_S, MIN_TIMEOUT_S, EGRESS, REMOTE_KINDS, Candidate, JobRow, SubAgentLimits, SubAgentRunner,
 )
 
 DEFAULT_CONFIG = Path("config.yaml")
@@ -69,11 +70,12 @@ def _label(text: str) -> str:
 
 
 def _fmt_job(j: JobRow) -> str:
-    return f"{j.job_id}  {j.state:<9} {j.reason or '-':<15} {j.executor}  {j.timeout_s}s  {safe(j.label)}"
+    return (f"{j.job_id}  {j.state:<9} {j.reason or '-':<15} {j.kind}  egress={j.egress}  worker={safe(j.worker or '-')}  "
+            f"{j.timeout_s}s  {safe(j.label)}")
 
 
 def _fmt_candidate(c: Candidate, *, full: bool) -> str:
-    head = f"{c.job_id}  {c.status}  {c.executor}  sha256 {c.output_sha256[:12]}{'  TRUNCATED' if c.truncated else ''}  {c.created_utc}"
+    head = f"{c.job_id}  {c.status}  {c.executor}  worker={safe(c.worker)} model={safe(c.model)} lease={safe(c.lease_id)}  sha256 {c.output_sha256[:12]}{'  TRUNCATED' if c.truncated else ''}  {c.created_utc}"
     return f"{head}\n{safe(c.output)}" if full else head
 
 
@@ -91,8 +93,9 @@ def run(args: argparse.Namespace) -> list[str]:
         return [_fmt_job(j) for j in runner.list_jobs()] or ["(no jobs)"]
     if args.action == "cancel":
         return [f"{(row := runner.cancel(args.id)).job_id} is {row.state}"]
-    row = runner.submit(task=args.task, label=args.label, executor=args.executor, timeout_s=args.timeout_seconds)
-    return [f"queued {row.job_id} ({row.executor}) timeout {row.timeout_s}s"]
+    row = runner.submit(task=args.task, label=args.label, kind=args.kind, egress=args.egress,
+                        timeout_s=args.timeout_seconds)
+    return [f"queued {row.job_id} ({row.kind}, egress={row.egress}) timeout {row.timeout_s}s"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -105,7 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
     submit = jobs.add_parser("submit")
     submit.add_argument("--task", required=True)
     submit.add_argument("--label", type=_label, default="")
-    submit.add_argument("--executor", default="stub")
+    submit.add_argument("--kind", default="stub", help=f"stub or a remote worker class: {', '.join(REMOTE_KINDS)}")
+    submit.add_argument("--egress", choices=EGRESS, default="lan", help="external only when the task text may leave the LAN")
     submit.add_argument("--timeout-seconds", type=_timeout, default=DEFAULT_TIMEOUT_S)
     jobs.add_parser("cancel").add_argument("id")
     candidates = groups.add_parser("candidates").add_subparsers(dest="action", required=True)
