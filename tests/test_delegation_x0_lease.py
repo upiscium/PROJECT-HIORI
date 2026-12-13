@@ -44,14 +44,14 @@ def states(runner: SubAgentRunner) -> list[str]:
 
 def lease_one(runner: SubAgentRunner, **kw):
     port = WorkerPort(runner)
-    return port, port.claim("box-1", ("tsumgi",), kw.pop("seconds", 60), **kw)
+    return port, port.claim("box-1", ("openai",), kw.pop("seconds", 60), **kw)
 
 
 def test_happy_path_claim_heartbeat_submit_with_provenance(env) -> None:
     clock, _, make = env
     runner = make()
-    job = runner.submit(task="summarise", kind="tsumgi", timeout_s=120)
-    assert (job.kind, job.egress, job.state) == ("tsumgi", "lan", "QUEUED")
+    job = runner.submit(task="summarise", kind="openai", timeout_s=120)
+    assert (job.kind, job.egress, job.state) == ("openai", "lan", "QUEUED")
     assert runner.tick() == 0 and states(runner) == ["QUEUED"]  # in-host tick never takes a remote job
     port, lease = lease_one(runner)
     assert lease is not None and lease.task == "summarise" and lease.lease_id.startswith("lease-") and len(lease.lease_id) > 40
@@ -61,8 +61,8 @@ def test_happy_path_claim_heartbeat_submit_with_provenance(env) -> None:
     assert not reply.cancelled
     candidate = port.submit(lease.job_id, lease.lease_id, "answer", "gemma-x")
     assert (candidate.status, candidate.worker, candidate.model, candidate.lease_id) == ("CANDIDATE", "box-1", "gemma-x", lease.lease_id)
-    assert candidate.executor == "tsumgi" and not candidate.truncated and len(candidate.output_sha256) == 64
-    assert states(runner) == ["SUCCEEDED"] and port.claim("box-1", ("tsumgi",), 10) is None
+    assert candidate.executor == "openai" and not candidate.truncated and len(candidate.output_sha256) == 64
+    assert states(runner) == ["SUCCEEDED"] and port.claim("box-1", ("openai",), 10) is None
 
 
 def test_the_in_host_stub_path_still_works_and_has_provenance(env) -> None:
@@ -78,10 +78,10 @@ def test_the_in_host_stub_path_still_works_and_has_provenance(env) -> None:
 def test_double_claim_never_gives_two_leases(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="only one", kind="tsumgi")
+    runner.submit(task="only one", kind="openai")
     port = WorkerPort(runner)
-    first = port.claim("a", ("tsumgi",), 60)
-    assert first is not None and port.claim("b", ("tsumgi",), 60) is None
+    first = port.claim("a", ("openai",), 60)
+    assert first is not None and port.claim("b", ("openai",), 60) is None
     assert states(runner) == ["LEASED"]
     with sqlite3.connect(runner.path) as connection:  # the store itself forbids a second lease id
         with pytest.raises(sqlite3.IntegrityError):
@@ -91,37 +91,37 @@ def test_double_claim_never_gives_two_leases(env) -> None:
 def test_oldest_matching_job_first_and_kind_mismatch_is_skipped(env) -> None:
     _, _, make = env
     runner = make()
-    a = runner.submit(task="for claude", kind="claude")
-    b = runner.submit(task="first tsumgi", kind="tsumgi")
-    c = runner.submit(task="second tsumgi", kind="tsumgi")
+    a = runner.submit(task="for anthropic", kind="anthropic")
+    b = runner.submit(task="first openai", kind="openai")
+    c = runner.submit(task="second openai", kind="openai")
     port = WorkerPort(runner)
     assert port.claim("w", ("nothing-here",), 60) is None
-    got = port.claim("w", ("tsumgi",), 60)
+    got = port.claim("w", ("openai",), 60)
     assert got is not None and got.job_id == b.job_id
-    other = port.claim("w", ["tsumgi", "claude"], 60)
+    other = port.claim("w", ["openai", "anthropic"], 60)
     assert other is not None and other.job_id == a.job_id  # oldest among the kinds it serves
-    last = port.claim("w", ["tsumgi", "claude"], 60)
+    last = port.claim("w", ["openai", "anthropic"], 60)
     assert last is not None and last.job_id == c.job_id
 
 
 def test_external_jobs_only_go_to_a_worker_that_accepts_external(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="secret-ish", kind="claude", egress="external")
+    runner.submit(task="secret-ish", kind="anthropic", egress="external")
     port = WorkerPort(runner)
-    assert port.claim("w", ("claude",), 60) is None
-    assert port.claim("w", ("claude",), 60, accepts_external=False) is None
-    got = port.claim("w", ("claude",), 60, accepts_external=True)
+    assert port.claim("w", ("anthropic",), 60) is None
+    assert port.claim("w", ("anthropic",), 60, accepts_external=False) is None
+    got = port.claim("w", ("anthropic",), 60, accepts_external=True)
     assert got is not None and got.egress == "external"
     with pytest.raises(ContractRefusal):
-        runner.submit(task="x", kind="claude", egress="anywhere")
-    assert runner.submit(task="x", kind="claude").egress == "lan"  # external only when explicitly given
+        runner.submit(task="x", kind="anthropic", egress="anywhere")
+    assert runner.submit(task="x", kind="anthropic").egress == "lan"  # external only when explicitly given
 
 
 def test_lease_expiry_times_out_and_a_late_submit_is_discarded(env) -> None:
     clock, _, make = env
     runner = make()
-    runner.submit(task="slow", kind="tsumgi", timeout_s=120)
+    runner.submit(task="slow", kind="openai", timeout_s=120)
     port, lease = lease_one(runner, seconds=30)
     assert lease is not None
     clock.advance(31)
@@ -140,7 +140,7 @@ def test_lease_expiry_times_out_and_a_late_submit_is_discarded(env) -> None:
 def test_heartbeat_extends_but_the_job_timeout_caps_it(env) -> None:
     clock, _, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi", timeout_s=100)
+    runner.submit(task="x", kind="openai", timeout_s=100)
     port, lease = lease_one(runner, seconds=60)
     assert lease is not None
     clock.advance(50)
@@ -160,11 +160,11 @@ def test_heartbeat_extends_but_the_job_timeout_caps_it(env) -> None:
 def test_a_foreign_wrong_or_unknown_lease_id_is_refused_and_nothing_is_written(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="one", kind="tsumgi")
-    runner.submit(task="two", kind="tsumgi")
+    runner.submit(task="one", kind="openai")
+    runner.submit(task="two", kind="openai")
     port = WorkerPort(runner)
-    one = port.claim("a", ("tsumgi",), 60)
-    two = port.claim("b", ("tsumgi",), 60)
+    one = port.claim("a", ("openai",), 60)
+    two = port.claim("b", ("openai",), 60)
     assert one is not None and two is not None
     bad = [(one.job_id, two.lease_id), (two.job_id, one.lease_id), (one.job_id, "lease-" + "0" * 48), (one.job_id, ""),
            ("sub-" + "0" * 32, one.lease_id)]
@@ -180,7 +180,7 @@ def test_a_foreign_wrong_or_unknown_lease_id_is_refused_and_nothing_is_written(e
 def test_duplicate_submit_is_refused_and_the_first_result_stands(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None
     port.submit(lease.job_id, lease.lease_id, "first", "m")
@@ -193,7 +193,7 @@ def test_duplicate_submit_is_refused_and_the_first_result_stands(env) -> None:
 def test_oversized_output_is_cut_on_a_utf8_boundary(env) -> None:
     _, _, make = env
     runner = make(SubAgentLimits(max_output_bytes=100))
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None
     c = port.submit(lease.job_id, lease.lease_id, "あ" * 1000, "m")
@@ -203,7 +203,7 @@ def test_oversized_output_is_cut_on_a_utf8_boundary(env) -> None:
 def test_non_text_and_bad_model_are_refused_without_consuming_the_lease(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None
     for output, model in ((b"bytes", "m"), ("ok", ""), ("ok", "m" * 101), ("ok", "a\nb")):
@@ -216,7 +216,7 @@ def test_non_text_and_bad_model_are_refused_without_consuming_the_lease(env) -> 
 def test_instruction_like_result_is_stored_as_data_only(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None
     port.submit(lease.job_id, lease.lease_id, INJECTION, "m")
@@ -229,7 +229,7 @@ def test_instruction_like_result_is_stored_as_data_only(env) -> None:
 def test_cancel_is_visible_through_heartbeat_and_discards_the_result(env) -> None:
     _, _, make = env
     runner = make()
-    job = runner.submit(task="x", kind="tsumgi")
+    job = runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None and not port.heartbeat(job.job_id, lease.lease_id, 10).cancelled
     runner.cancel(job.job_id)
@@ -243,7 +243,7 @@ def test_cancel_is_visible_through_heartbeat_and_discards_the_result(env) -> Non
 def test_restart_keeps_leased_rows_but_fails_in_host_running(env) -> None:
     clock, store, make = env
     runner = make()
-    runner.submit(task="remote", kind="tsumgi")
+    runner.submit(task="remote", kind="openai")
     local = runner.submit(task="local")
     port, lease = lease_one(runner)
     assert lease is not None
@@ -256,8 +256,8 @@ def test_restart_keeps_leased_rows_but_fails_in_host_running(env) -> None:
     clock.advance(10)  # the surviving worker can still finish
     assert WorkerPort(again).submit(lease.job_id, lease.lease_id, "done", "m").output == "done"
     # ... and a worker that never returns simply expires
-    again.submit(task="gone", kind="tsumgi")
-    lost = WorkerPort(again).claim("w", ("tsumgi",), 5)
+    again.submit(task="gone", kind="openai")
+    lost = WorkerPort(again).claim("w", ("openai",), 5)
     assert lost is not None
     clock.advance(6)
     again.tick()
@@ -267,10 +267,10 @@ def test_restart_keeps_leased_rows_but_fails_in_host_running(env) -> None:
 def test_claim_arguments_are_validated(env) -> None:
     _, _, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port = WorkerPort(runner)
-    for args in (("", ("tsumgi",), 10), ("w w", ("tsumgi",), 10), ("w", (), 10), ("w", ("a b",), 10), ("w", ("tsumgi",), 0),
-                 ("w", ("tsumgi",), 301), ("w", ("tsumgi",), True), ("w", "tsumgi", 10)):
+    for args in (("", ("openai",), 10), ("w w", ("openai",), 10), ("w", (), 10), ("w", ("a b",), 10), ("w", ("openai",), 0),
+                 ("w", ("openai",), 301), ("w", ("openai",), True), ("w", "openai", 10)):
         with pytest.raises(ContractRefusal):
             port.claim(*args)  # type: ignore[arg-type]
     assert states(runner) == ["QUEUED"]
@@ -281,12 +281,12 @@ def test_claim_arguments_are_validated(env) -> None:
 def test_the_store_refuses_edits_and_deletes_of_leased_and_candidate_rows(env) -> None:
     _, store, make = env
     runner = make()
-    runner.submit(task="x", kind="tsumgi")
+    runner.submit(task="x", kind="openai")
     port, lease = lease_one(runner)
     assert lease is not None
     port.submit(lease.job_id, lease.lease_id, "out", "m")
     with sqlite3.connect(store) as connection:
-        for sql in ("DELETE FROM jobs", "UPDATE jobs SET egress = 'external'", "UPDATE jobs SET kind = 'claude'",
+        for sql in ("DELETE FROM jobs", "UPDATE jobs SET egress = 'external'", "UPDATE jobs SET kind = 'anthropic'",
                     "UPDATE jobs SET state = 'LEASED'", "DELETE FROM candidates", "UPDATE candidates SET output = 'forged'",
                     "UPDATE candidates SET worker = 'other'", "UPDATE candidates SET model = 'other'",
                     "UPDATE candidates SET lease_id = 'other'"):
@@ -311,15 +311,15 @@ def test_a_v1_store_is_refused_and_left_alone(tmp_path: Path) -> None:
 
 def test_cli_kind_egress_and_provenance_are_printed_escaped(tmp_path: Path, capsys) -> None:
     db = ["--db", str(tmp_path / "s.sqlite3")]
-    assert subagent_cli.main([*db, "jobs", "submit", "--task", "hi", "--kind", "claude", "--egress", "external"]) == 0
+    assert subagent_cli.main([*db, "jobs", "submit", "--task", "hi", "--kind", "anthropic", "--egress", "external"]) == 0
     out = capsys.readouterr().out
-    assert "claude" in out and "egress=external" in out
+    assert "anthropic" in out and "egress=external" in out
     job_id = out.split()[1]
-    assert subagent_cli.main([*db, "jobs", "submit", "--task", "hi", "--kind", "tsumgi"]) == 0
+    assert subagent_cli.main([*db, "jobs", "submit", "--task", "hi", "--kind", "openai"]) == 0
     assert "egress=lan" in capsys.readouterr().out
     runner = SubAgentRunner(tmp_path / "s.sqlite3")
     port = WorkerPort(runner)
-    lease = port.claim("box-1", ("claude",), 60, accepts_external=True)
+    lease = port.claim("box-1", ("anthropic",), 60, accepts_external=True)
     assert lease is not None and lease.job_id == job_id
     port.submit(job_id, lease.lease_id, "\x1b[31mred\nline2", "model-ok")
     assert subagent_cli.main([*db, "jobs", "list"]) == 0
@@ -349,3 +349,17 @@ def test_the_lease_module_imports_no_model_runtime_network_or_process_module() -
               "multiprocessing", "asyncio", "tempfile", "pickle", "marshal", "runpy", "signal", "threading"}
     assert not banned & {m.split(".")[0] for m in imported}
     assert "Thread(" not in MODULE.read_text(encoding="utf-8")
+
+
+def test_remote_kinds_are_api_classes_and_any_worker_or_model_name_is_accepted(env) -> None:
+    from suzka.delegation.subagent import REMOTE_KINDS
+
+    assert REMOTE_KINDS == ("openai", "anthropic")  # the class is the API spoken, not a product name
+    runner = env[2]()
+    for kind in ("tsumgi", "claude", "gpt-5"):
+        with pytest.raises(ContractRefusal):
+            runner.submit(task="x", kind=kind)  # a product name is not a class
+    runner.submit(task="x", kind="openai")
+    port = WorkerPort(runner)
+    got = port.claim("tsumgi-box-3", ("openai",), 60)  # any worker name
+    assert got is not None and port.submit(got.job_id, got.lease_id, "ok", "Qwen3-32B-Q4")  # any model name

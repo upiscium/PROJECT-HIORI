@@ -59,7 +59,9 @@ MAX_QUEUED: Final = 32
 MIN_LEASE_S: Final = 1
 MAX_LEASE_S: Final = 300
 EGRESS: Final = ("lan", "external")
-REMOTE_KINDS: Final = ("tsumgi", "claude")  # worker classes that live on another host (X0: no transport yet)
+# Remote worker CLASSES, by the API they speak (any endpoint compatible with it, whatever the product or host: a local TSUMGI
+# model, a hosted one, Claude ...).  The worker name and model are free provenance labels, never part of the class.  X0: no transport yet.
+REMOTE_KINDS: Final = ("openai", "anthropic")
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 IN_HOST: Final = "in-host"
 STATES: Final = ("QUEUED", "LEASED", "RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED")
