@@ -100,6 +100,7 @@ from suzka.runtime.domain_quarantine import DomainQuarantinePolicy
 from suzka.runtime.event_journal import EventJournalAdmissionBand
 from suzka.delegation.ledger import DelegationLedger
 from suzka.delegation.trigger import DelegationTrigger
+from suzka.delegation.subagent import SubAgentLimits, SubAgentRunner
 from suzka.delegation.watcher import FileWatcher, WatchLimits
 from suzka.runtime.hard_band_watcher import HARD_BAND_LOG_NAME, HardBandWatcher
 from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
@@ -354,6 +355,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Delegation S1 (#430): off by default (no thread, no file).  The Trigger never touches the model or the
         # Runtime, so a failure here only means no one-shot notifications; it never blocks the subject.
         app.state.delegation_trigger = None
+        app.state.delegation_subagent = None
         if not app_settings.delegation.enabled:
             return
         try:
@@ -369,6 +371,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     ).tick)
                 except Exception:  # a bad watch config costs the Watcher only, never the one-shot Trigger
                     logging.getLogger(__name__).warning("File Watcher could not start; watches are off in this cycle", exc_info=True)
+            sub = app_settings.delegation_subagent
+            if sub.enabled:  # S4: the stub SubAgent also rides the tick; jobs run on short-lived threads
+                try:
+                    runner = SubAgentRunner(sub.path, limits=SubAgentLimits(sub.max_concurrent, sub.max_output_bytes))
+                    trigger.add_tick_hook(runner.tick)
+                    app.state.delegation_subagent = runner
+                except Exception:  # a bad sub-agent config costs the SubAgent only
+                    logging.getLogger(__name__).warning("Sub-agent runner could not start; jobs are off in this cycle", exc_info=True)
             trigger.start()
         except Exception:
             logging.getLogger(__name__).warning(
@@ -1686,6 +1696,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.delegation_trigger.stop()
                 except Exception:  # stop() joins for a bounded time (busy timeout + grace) and returns even if the thread is stuck; it stays in threads_alive()
                     logging.getLogger(__name__).warning("Delegation Trigger did not stop cleanly", exc_info=True)
+            if getattr(app.state, "delegation_subagent", None) is not None:
+                try:
+                    app.state.delegation_subagent.stop()
+                except Exception:
+                    logging.getLogger(__name__).warning("Sub-agent runner did not stop cleanly", exc_info=True)
             hard_band_watcher = getattr(app.state, "hard_band_watcher", None)
             if hard_band_watcher is not None:
                 hard_band_watcher.stop()
