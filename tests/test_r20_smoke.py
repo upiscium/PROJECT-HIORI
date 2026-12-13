@@ -154,6 +154,7 @@ def test_the_launcher_module_names_the_smoke_and_the_binding_is_the_model_digest
     from r20_ip23_helpers import real_model
 
     assert launch.LAUNCHER_MODULE == "experiments.r20.smoke"
+    assert launch.LAUNCHER_MODULES == ("experiments.r20.smoke", "experiments.r20.s1_fence")  # an explicit allowlist
     assert model_digest(real_model()) != model_digest(real_model(load_in_4bit=False))
     assert model_digest(real_model()) != model_digest(real_model(revision="1" * 40))
     assert len(model_digest(real_model())) == 64

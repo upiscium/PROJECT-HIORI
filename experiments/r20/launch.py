@@ -50,6 +50,8 @@ from typing import Protocol
 from experiments.r20.guards import GuardRefusal
 
 LAUNCHER_MODULE = "experiments.r20.smoke"
+# The Human-launched lab entry points that may start a real-model subject child (#523: the S1 fence experiment).
+LAUNCHER_MODULES = (LAUNCHER_MODULE, "experiments.r20.s1_fence")
 AGENT_ENV_PREFIXES = ("CLAUDE",)
 AGENT_COMMANDS = ("claude",)
 UNREADABLE = "<unreadable>"
@@ -171,7 +173,7 @@ def harness_ancestry(ancestors: list[tuple[str, list[str]]]) -> list[str]:
         if comm in AGENT_COMMANDS or program in AGENT_COMMANDS or any("claude-code" in word for word in argv[:3]):
             reasons.append(f"agent CLI ({comm or program})")
         if "-m" in argv and any(
-            argv[index + 1].startswith("experiments.r20.") and argv[index + 1] != LAUNCHER_MODULE
+            argv[index + 1].startswith("experiments.r20.") and argv[index + 1] not in LAUNCHER_MODULES
             for index in range(len(argv) - 1)
             if argv[index] == "-m"
         ):
@@ -296,7 +298,7 @@ def check_launch_record(path: Path, nonce: str | None, parent_pid: int) -> None:
     if record.get("launcher_pid") != parent_pid:
         raise GuardRefusal("LAUNCH_PARENT_MISMATCH")
     _comm, argv = _command_words(parent_pid)
-    if not (len(argv) >= 3 and "-m" in argv and LAUNCHER_MODULE in argv):
+    if not (len(argv) >= 3 and "-m" in argv and any(m in argv for m in LAUNCHER_MODULES)):
         raise GuardRefusal("LAUNCH_PARENT_NOT_THE_LAUNCHER")
 
 
