@@ -94,7 +94,7 @@ def test_exact_interval_reads_small_samples_honestly() -> None:
 # ------------------------------------------------------------------------------------------------ conditions
 def test_the_conditions_are_few_explicit_and_each_changes_one_thing() -> None:
     conditions = s1_fence.CONDITIONS
-    assert list(conditions) == list("ABCDEFGH")
+    assert list(conditions) == list("ABCDEFGHIJ")
     assert sum(c.repeats for c in conditions.values() if c.stage <= 2) == 53  # stage 1 + 2: 20 + 33 subjects
     assert sum(c.repeats for c in conditions.values() if c.stage == 1) == 20
     base = conditions["A"]
@@ -106,7 +106,7 @@ def test_the_conditions_are_few_explicit_and_each_changes_one_thing() -> None:
     assert changed == {
         "B": {"composition_mode", "header_variant", "bare_chat"},  # no SUZKA prompt at all: one factor, three switches
         "C": {"request_variant"}, "D": {"request_variant"}, "E": {"header_variant"}, "F": {"temperature"},
-        "G": {"composition_mode"}, "H": {"header_variant"},
+        "G": {"composition_mode"}, "H": {"header_variant"}, "I": {"request_variant"}, "J": {"request_variant"},
     }
     assert conditions["F"].temperature == 0.0 and conditions["F"].repeats == 3  # greedy: more repeats add nothing
     for condition in conditions.values():
@@ -128,6 +128,11 @@ def test_request_variants_only_append_to_the_registered_text() -> None:
     assert ja == registered + s1_fence.EXPLICIT_JA and en == registered + s1_fence.EXPLICIT_EN
     assert ja.startswith(registered) and en.startswith(registered)
     assert "```" in ja and "```" in en and "{" in ja and "{" in en
+    fja = s1_fence.REQUEST_VARIANTS["fields_ja_end"](registered)
+    fen = s1_fence.REQUEST_VARIANTS["fields_en_end"](registered)
+    assert fja == registered + s1_fence.EXPLICIT_FIELDS_JA and fen == registered + s1_fence.EXPLICIT_FIELDS_EN
+    assert fja.startswith(registered + s1_fence.EXPLICIT_JA) and fen.startswith(registered + s1_fence.EXPLICIT_EN)
+    assert '["E"]' in fja and '["E"]' in fen and "UNKNOWN" in fja and "UNKNOWN" in fen
     for variant in s1_fence.REQUEST_VARIANTS.values():
         with pytest.raises(GuardRefusal) as caught:
             variant("some other message")

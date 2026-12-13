@@ -90,6 +90,17 @@ EXPLICIT_EN = (
 )
 
 
+# Stage 4 (#523 follow-up): the strict parser also refuses every unfenced reply (evidence_steps is not ["E"]; about a third also
+# have an assumed_referent outside A / B / UNKNOWN).  The same format rule as C / D plus those two field rules, still LAST in the user
+# turn and still only on SEND.
+EXPLICIT_FIELDS_JA = (
+    EXPLICIT_JA + "evidence_steps は必ず [\"E\"](要素は文字列 E の 1 つだけ)にし、assumed_referent は A・B・UNKNOWN のいずれか 1 つだけにしてください。"
+)
+EXPLICIT_FIELDS_EN = (
+    EXPLICIT_EN + ' evidence_steps must be exactly ["E"] (one element, the string E), and assumed_referent must be exactly one of A, B or UNKNOWN.'
+)
+
+
 def _recognised(message: str) -> str:
     if not message.startswith(_S1_REQUEST):  # never rewrite anything that is not the registered S1 request
         raise GuardRefusal("S1_REQUEST_NOT_RECOGNISED", "the S1 request does not start with the registered template")
@@ -108,8 +119,17 @@ def _explicit_en_end(message: str) -> str:
     return _recognised(message) + EXPLICIT_EN
 
 
+def _fields_ja_end(message: str) -> str:
+    return _recognised(message) + EXPLICIT_FIELDS_JA
+
+
+def _fields_en_end(message: str) -> str:
+    return _recognised(message) + EXPLICIT_FIELDS_EN
+
+
 REQUEST_VARIANTS: dict[str, Callable[[str], str]] = {
     "registered": _registered, "explicit_ja_end": _explicit_ja_end, "explicit_en_end": _explicit_en_end,
+    "fields_ja_end": _fields_ja_end, "fields_en_end": _fields_en_end,
 }
 
 
@@ -140,6 +160,10 @@ CONDITIONS: dict[str, Condition] = {c.id: c for c in (
               "registered", 3),
     Condition("G", "legacy-registered", "turn structure (hypothesis 6)", 3, "legacy", "own-view-plain", False, 0.7, "registered", 10),
     Condition("H", "c9-no-style-header", "the C9 style line (hypothesis 2)", 3, "chat_roles_split", "none", False, 0.7, "registered", 10),
+    Condition("I", "c9-fields-ja-end", "format rule + the two field rules, Japanese, last (stage 4)", 4, "chat_roles_split", "own-view-plain",
+              False, 0.7, "fields_ja_end", 10),
+    Condition("J", "c9-fields-en-end", "format rule + the two field rules, English, last (stage 4)", 4, "chat_roles_split", "own-view-plain",
+              False, 0.7, "fields_en_end", 10),
 )}
 
 
@@ -440,7 +464,7 @@ def _summary_lines(args: argparse.Namespace, model: ModelOverride, conditions: t
 def list_conditions() -> list[str]:
     lines = [f"{c.id}  stage {c.stage}  x{c.repeats:<3} {c.name:<22} T={c.temperature:<4} {c.factor}" for c in CONDITIONS.values()]
     lines.append(f"stage 1 = A,B ({sum(CONDITIONS[i].repeats for i in 'AB')} subjects); stage 2 = C,D,E,F "
-                 f"({sum(CONDITIONS[i].repeats for i in 'CDEF')} subjects); stage 3 = G,H (follow-up only).")
+                 f"({sum(CONDITIONS[i].repeats for i in 'CDEF')} subjects); stage 3 = G,H (follow-up only); stage 4 = I,J (format + field rules).")
     return lines
 
 
