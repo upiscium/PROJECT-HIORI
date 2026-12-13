@@ -477,3 +477,15 @@ def test_r15_shaped_turn_without_episode(
         x = _source_ref(client, response.json()["episode_id"])
         assert _r16_read(client, x).outcome == outcome
         break
+
+
+def test_s1_request_ends_with_the_measured_format_rules_and_s2_is_unchanged() -> None:
+    """#523: the S1 rules are the LAST text of the turn (as measured in the lab); they restate the closed field values."""
+    from suzka.r15 import request_templates as templates
+
+    request = templates.s1_request("案AとBのどちらですか？", "案Bにします。")
+    assert request.endswith(templates._S1_FORMAT_RULES)  # noqa: SLF001
+    assert request.startswith(templates._S1_REQUEST)  # noqa: SLF001
+    for needle in ("コードブロック(```)", "最初の文字を { に", '["E"]', "A・B・UNKNOWN"):
+        assert needle in templates._S1_FORMAT_RULES  # noqa: SLF001
+    assert "出力の形式" not in templates.s2_request("{}", "q", "a", e2_input=None)
