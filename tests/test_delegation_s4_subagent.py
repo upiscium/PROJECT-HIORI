@@ -183,6 +183,29 @@ def test_concurrency_cap_and_queue_limit(env) -> None:
             runner.submit(task="a", executor="hold")
 
 
+def test_threads_alive_lists_job_threads_and_stop_cancels_them(env) -> None:
+    _, _, make = env
+    seen: list[Event] = []
+
+    def waiter(task: str, cancel: Event) -> str:
+        seen.append(cancel)
+        cancel.wait(5)
+        return "x"
+
+    runner = make({"wait": waiter})
+    runner.submit(task="a", executor="wait")
+    runner.tick()
+    for _ in range(100):
+        if seen:
+            break
+        Event().wait(0.02)
+    assert len(runner.threads_alive()) == 1
+    runner.stop()
+    assert runner.threads_alive() == () and seen[0].is_set()
+    runner.submit(task="b", executor="wait")
+    assert runner.tick() == 0  # stopped: starts nothing
+
+
 def test_requests_are_validated(env) -> None:
     _, _, make = env
     runner = make()
@@ -284,7 +307,7 @@ def test_the_subagent_imports_no_model_runtime_network_or_process_module() -> No
             imported.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom):
             imported.add(node.module or "")
-    assert {m for m in imported if m.startswith("suzka")} == {"suzka.delegation.contracts", "suzka.delegation.ledger"}
+    assert {m for m in imported if m.startswith("suzka")} == {"suzka.delegation.contracts", "suzka.delegation.ledger", "suzka.runtime.thread_liveness"}
     banned = {"subprocess", "socket", "ssl", "http", "urllib", "requests", "httpx", "shutil", "ctypes", "importlib",
               "multiprocessing", "asyncio", "tempfile", "pickle", "marshal", "runpy", "signal"}
     assert not banned & {m.split(".")[0] for m in imported}

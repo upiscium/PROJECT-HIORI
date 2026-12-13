@@ -39,6 +39,7 @@ from typing import Final
 
 from suzka.delegation.contracts import ContractRefusal
 from suzka.delegation.ledger import utc_now
+from suzka.runtime.thread_liveness import ThreadLedger
 
 _LOG = logging.getLogger(__name__)
 SCHEMA_VERSION: Final = 1
@@ -188,6 +189,8 @@ class SubAgentRunner:
         # job_id -> [thread, cancel flag, deadline or None once timed out].  An entry lives until its THREAD ends, so a
         # stuck executor keeps occupying a concurrency slot instead of letting threads pile up.
         self._running: dict[str, list] = {}
+        self._thread_ledger = ThreadLedger()
+        self._stopped = False
         if path.is_symlink():
             raise ContractRefusal("STORE_INVALID", "the sub-agent store must not be a symlink")
         directory = path.parent
@@ -312,6 +315,8 @@ class SubAgentRunner:
     def tick(self) -> int:
         """Time out overdue jobs, then start queued ones up to the concurrency cap.  Returns how many were started."""
 
+        if self._stopped:
+            return 0
         now = self._now()
         with self._lock:
             overdue = [job_id for job_id, entry in self._running.items() if entry[2] is not None and now >= entry[2]]
@@ -345,6 +350,7 @@ class SubAgentRunner:
             with self._lock:
                 self._running[r["job_id"]] = [thread, cancel, now + timedelta(seconds=r["timeout_s"])]
             thread.start()
+            self._thread_ledger.register(thread)
             started += 1
         return started
 
@@ -388,6 +394,23 @@ class SubAgentRunner:
             _LOG.warning("sub-agent job %s could not be finished", job_id, exc_info=True)
             return False
         return bool(changed)
+
+    def threads_alive(self) -> tuple[str, ...]:
+        """Names of this owner's job threads that are still alive (read-only)."""
+
+        return self._thread_ledger.alive()
+
+    def stop(self, grace: float = 3.0) -> None:
+        """Start nothing more, set every running job's cancel flag and wait a bounded time.  A job thread that ignores
+        its flag stays in ``threads_alive()``; its late result is still discarded if the row is no longer RUNNING, and a
+        row left RUNNING is failed INTERRUPTED by the next start."""
+
+        with self._lock:
+            self._stopped = True
+            flags = [entry[1] for entry in self._running.values()]
+        for flag in flags:
+            flag.set()
+        self.join(grace)
 
     def join(self, timeout: float = 5.0) -> None:
         """Wait for the running job threads (tests and teardown)."""
