@@ -61,7 +61,7 @@ def forms_by_label(provider: VaryingProvider, turns: tuple[tuple[str, str], ...]
 
 def test_at_the_recall_turn_only_the_last_six_exchanges_are_chat_history_and_setup_is_not_one_of_them(tmp_path: Path) -> None:
     turns = smoke.LONG_TURNS
-    provider = run_long_script(tmp_path, turns)  # prompt_composition.history_window = 6 (repository default)
+    provider = run_long_script(tmp_path, turns, history_window=6)  # the former repository default (now 20, #516): pinned here on purpose
     last = provider.message_calls[-1]
     assert [m["role"] for m in last] == ["system"] + ["user", "assistant"] * 6 + ["user"]
     assert last[-1]["content"] == turns[-1][1]  # the final message is the recall request only
@@ -81,11 +81,11 @@ def test_at_the_recall_turn_only_the_last_six_exchanges_are_chat_history_and_set
 
 def test_setup_leaves_the_history_window_one_turn_after_it_fits(tmp_path: Path) -> None:
     turns = smoke.long_turns(0)  # recall is turn 7: history = turns 1..6, so setup is still chat history
-    provider = run_long_script(tmp_path, turns)
+    provider = run_long_script(tmp_path, turns, history_window=6)
     forms = forms_by_label(provider, turns)
     assert "history" in forms["setup"] and "history" in forms["E"] and "history" in forms["identity"]
     turns = smoke.long_turns(1)  # recall is turn 8: history = turns 2..7, setup is out of the window
-    provider = run_long_script(tmp_path / "again", turns)
+    provider = run_long_script(tmp_path / "again", turns, history_window=6)
     assert "history" not in forms_by_label(provider, turns)["setup"]
 
 

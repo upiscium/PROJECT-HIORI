@@ -122,7 +122,7 @@ prompt_composition:
   # history_window <= conversation_trace.max_items_per_context. No AgentState
   # impact from this section. All values below are provisional defaults.
   mode: legacy  # legacy | chat_roles | chat_roles_split
-  history_window: 6  # 0..64
+  history_window: 20  # 0..64 (#516: 6 lost the first-stated options by ~turn 8; 20 recalled 5/5 at filler 10, no measurable change in question rate, length, latency or VRAM)
   max_history_bytes: 32768  # 0..16777216
   max_state_block_bytes: 32768  # 0..16777216
   evidence_top_k: 3  # 1..50, null = no limit

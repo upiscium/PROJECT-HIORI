@@ -30,7 +30,7 @@ def _settings(composition: dict[str, Any] | None = None, **trace: Any) -> Settin
 def test_defaults_are_the_documented_provisional_values() -> None:
     cfg = PromptCompositionSettings()
     assert cfg.mode == "legacy"
-    assert cfg.history_window == 6
+    assert cfg.history_window == 20
     assert cfg.max_history_bytes == 32768
     assert cfg.max_state_block_bytes == 32768
     assert cfg.evidence_top_k == 3
