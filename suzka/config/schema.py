@@ -244,7 +244,7 @@ class PromptCompositionSettings(StrictBaseModel):
     """
 
     mode: Literal["legacy", "chat_roles", "chat_roles_split"] = "legacy"
-    history_window: StrictInt = Field(default=6, ge=0, le=64)
+    history_window: StrictInt = Field(default=20, ge=0, le=64)
     max_history_bytes: StrictInt = Field(default=32_768, ge=0, le=16_777_216)
     max_state_block_bytes: StrictInt = Field(default=32_768, ge=0, le=16_777_216)
     evidence_top_k: StrictInt | None = Field(default=3, ge=1, le=50)
