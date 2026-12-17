@@ -70,7 +70,7 @@ def test_authoritative_domain_constants_use_hiori_namespace() -> None:
         b"PROJECT-SUZKA:event-journal:v3\0",
         b"PROJECT-SUZKA:R07:STARTUP-PARTICIPANT-AGGREGATE:V1\x00",
         b"PROJECT-SUZKA:R07:SESSION-TURN:V1\x00",
-        b"hiori-working-memory-item-v1\0",
+        b"suzka-working-memory-item-v1\0",
     )
 
 

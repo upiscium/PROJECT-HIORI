@@ -421,7 +421,7 @@ def test_ledger_digest_in_other_accepted_domain_restores() -> None:
 
 def test_calibration_and_r13_model_key_aliases() -> None:
     old_key = calc.model_key("p", "m")
-    new_key = calc.model_key("p", "m", b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0")
+    new_key = calc.model_key("p", "m", b"PROJECT-HIORI:R10:CALIBRATION-MODEL:V1\0")
     assert old_key != new_key
     assert calc.model_key_aliases("p", "m") == (old_key, new_key)
     assert r13.model_identity_key("p", "m") == old_key

@@ -1344,7 +1344,7 @@ def _archive(tmp_path: Path) -> Path:
         pytest.skip(f"{DEPLOYED} is not in this clone")
     target = tmp_path / "deployed"
     target.mkdir()
-    archive = subprocess.run(["git", "-C", str(root), "archive", DEPLOYED, "hiori", "tests", "config.yaml"], check=True, capture_output=True).stdout
+    archive = subprocess.run(["git", "-C", str(root), "archive", DEPLOYED, "suzka", "tests", "config.yaml"], check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
     return target
 
@@ -1368,7 +1368,7 @@ import json, sys
 sys.path[:0] = [{str(deployed)!r}, {str(deployed / "tests")!r}]
 from pathlib import Path
 from fastapi.testclient import TestClient
-from hiori.r16.history_store import SCHEMA_STATEMENTS, HISTORY_SCHEMA_VERSION
+from suzka.r16.history_store import SCHEMA_STATEMENTS, HISTORY_SCHEMA_VERSION
 from test_r16_ip10_decision_issuer import _app, _issue, _reader_head, _settings
 from test_r16_u3a_plan_preview import _qualified_goal
 assert HISTORY_SCHEMA_VERSION == 3

@@ -117,7 +117,7 @@ def test_legacy_modules_reexport_identical_source_contracts() -> None:
     assert LegacyMaxItemCapacity is MAX_ITEM_CAPACITY == 4_096
     assert LegacyMaxProjectionBytes is MAX_PROJECTION_BYTES == 16 * 1024 * 1024
     assert LegacyMaxSourceIdBytes is MAX_SOURCE_ID_BYTES == 128
-    assert legacy_item_id_domain is _ITEM_ID_DOMAIN == b"hiori-working-memory-item-v1\0"
+    assert legacy_item_id_domain is _ITEM_ID_DOMAIN == b"suzka-working-memory-item-v1\0"
     assert legacy_source_id_pattern is _SOURCE_ID
     assert (
         legacy_validate_working_memory_source

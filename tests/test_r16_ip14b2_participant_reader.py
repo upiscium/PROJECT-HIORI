@@ -722,14 +722,14 @@ import json, logging, sys
 sys.path[:0] = [{code!r}, {tests!r}]
 from pathlib import Path
 from fastapi.testclient import TestClient
-from hiori.r16.history_reader import SubjectHistoryReader
+from suzka.r16.history_reader import SubjectHistoryReader
 from test_r16_ip10_decision_issuer import _app, _issue, _settings
 from test_r16_u3a_plan_preview import _qualified_goal
 
 logs = []
 class _Capture(logging.Handler):
     def emit(self, record):
-        if record.name.startswith("hiori.r16") and record.levelno >= logging.WARNING:
+        if record.name.startswith("suzka.r16") and record.levelno >= logging.WARNING:
             logs.append([record.name, record.levelname, record.getMessage()])
 logging.getLogger().addHandler(_Capture())
 
@@ -777,7 +777,7 @@ def _code(tmp_path: Path) -> Path:
         pytest.skip(f"{BASE} is not in this clone")
     target = tmp_path / "base"
     target.mkdir()
-    archive = subprocess.run(["git", "-C", str(root), "archive", BASE, "hiori", "tests", "config.yaml"], check=True, capture_output=True).stdout
+    archive = subprocess.run(["git", "-C", str(root), "archive", BASE, "suzka", "tests", "config.yaml"], check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
     return target
 

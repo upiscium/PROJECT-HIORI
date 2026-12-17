@@ -37,7 +37,7 @@ TARGET_BLOCKED_REF_KIND: Final = "r18-target-blocked"
 # process-based, so the evidence fingerprint does not move while it holds.
 TARGET_BLOCKED_REF_ID: Final = "target"
 _REF_REVISION: Final = 1
-_DOMAIN: Final = b"hiori.r18.target-facts.v1\x00"
+_DOMAIN: Final = b"suzka.r18.target-facts.v1\x00"
 
 
 class TargetFact(str, Enum):
