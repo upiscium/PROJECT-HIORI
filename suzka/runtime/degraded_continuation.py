@@ -74,6 +74,7 @@ __all__ = [
     "HashMismatch",
     "IntegrityVerdict",
     "MANIFEST_SCHEMA",
+    "MANIFEST_SCHEMAS_ACCEPTED",
     "ManifestError",
     "ManifestState",
     "QUARANTINE_NAME_INFIX",
@@ -536,7 +537,14 @@ class DegradedContinuationStatus:
 # Quarantine (D1 sec. 4.2 steps 1-2, 5.1)
 # --------------------------------------------------------------------------
 
+#: Rename dual-read phase: the WRITE side stays the legacy spelling; flipping it
+#: to ``"hiori.dc.manifest.v1"`` is the one-constant change of a later PR.
+#: READ accepts both; any third value is corruption.
 MANIFEST_SCHEMA = "suzka.dc.manifest.v1"
+MANIFEST_SCHEMAS_ACCEPTED: tuple[str, ...] = (
+    "suzka.dc.manifest.v1",
+    "hiori.dc.manifest.v1",
+)
 MANIFEST_NAME = "manifest.json"
 #: Marker DC-4 puts in the empty root it creates after a quarantine.  DC-1 only
 #: reads it, to plan a resume.
@@ -731,14 +739,19 @@ class QuarantineManifest:
 
     @classmethod
     def from_json(cls, raw: object) -> "QuarantineManifest":
-        if not isinstance(raw, dict) or raw.get("schema") != MANIFEST_SCHEMA:
-            raise ManifestError("manifest schema is not suzka.dc.manifest.v1")
+        if not isinstance(raw, dict) or (
+            raw.get("schema") not in MANIFEST_SCHEMAS_ACCEPTED
+        ):
+            raise ManifestError(
+                "manifest schema is not one of " + ", ".join(MANIFEST_SCHEMAS_ACCEPTED)
+            )
         try:
             epoch_id = _str(raw["epoch_id"])
             if _EPOCH_ID.match(epoch_id) is None:
                 raise ManifestError("manifest epoch_id is invalid")
             return cls(
                 epoch_id=epoch_id,
+                schema=raw["schema"],
                 state=ManifestState(_str(raw["state"])),
                 created_at=_str(raw["created_at"]),
                 participant_id=_str(raw["participant_id"]),

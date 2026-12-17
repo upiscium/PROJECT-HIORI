@@ -80,7 +80,12 @@ EVENT_REF_KIND: Final = "event"
 # admits to :8080), acknowledged this message. It is neither proof that a
 # person read it nor an approval. (#373 A1-3's SO_PEERCRED operator socket was
 # dropped by the 2026-11-18 scope decision, so its value would be false.)
+#
+# Rename dual-read phase: ``INBOX_ASSURANCE`` is the WRITE value (legacy); a
+# later PR flips it to ``HIORI_API_CLIENT_V1``.  Validation accepts both and a
+# record keeps the spelling it was read with (its digest covers it).
 INBOX_ASSURANCE: Final = "SUZKA_API_CLIENT_V1"
+INBOX_ASSURANCES_ACCEPTED: Final = ("SUZKA_API_CLIENT_V1", "HIORI_API_CLIENT_V1")
 
 # HP-5 (#411, 2026-11-15).
 MAX_ATTEMPTS: Final = 3
@@ -1254,6 +1259,11 @@ def _inbox_common(message_id: object, context_id: object, session_selector: obje
     identifier(session_selector, "session_selector")
 
 
+def _assurance(value: object) -> None:
+    if type(value) is not str or value not in INBOX_ASSURANCES_ACCEPTED:
+        raise ValueError("unknown inbox assurance")
+
+
 @dataclass(frozen=True, slots=True)
 class InboxAckV1:
     """ACK / REJECT of one message (#369 D1, #373 A1-3).
@@ -1269,9 +1279,11 @@ class InboxAckV1:
     event_id: str
     event_sequence: int
     occurred_utc: str
+    inbox_assurance: str = INBOX_ASSURANCE
 
     def __post_init__(self) -> None:
         _inbox_common(self.message_id, self.context_id, self.session_selector)
+        _assurance(self.inbox_assurance)
         if type(self.status) is not AckStatus:
             raise TypeError("status must be an AckStatus")
         _event(self.event_id, self.event_sequence, "ack")
@@ -1282,7 +1294,7 @@ class InboxAckV1:
             "context_id": self.context_id,
             "event_id": self.event_id,
             "event_sequence": self.event_sequence,
-            "inbox_assurance": INBOX_ASSURANCE,
+            "inbox_assurance": self.inbox_assurance,
             "message_id": self.message_id,
             "occurred_utc": self.occurred_utc,
             "schema_version": SCHEMA_VERSION,
@@ -1320,7 +1332,7 @@ class InboxAckV1:
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
         row = _parse(payload, (*_ACK_BODY, "ack_digest", "ack_id"), "inbox ack")
-        if row["inbox_assurance"] != INBOX_ASSURANCE:
+        if row["inbox_assurance"] not in INBOX_ASSURANCES_ACCEPTED:
             raise ValueError("unknown inbox assurance")
         value = cls(
             message_id=_str(row["message_id"]),
@@ -1330,6 +1342,7 @@ class InboxAckV1:
             event_id=_str(row["event_id"]),
             event_sequence=_int(row["event_sequence"]),
             occurred_utc=_str(row["occurred_utc"]),
+            inbox_assurance=_str(row["inbox_assurance"]),
         )
         if value.canonical_bytes() != payload:
             raise ValueError("inbox ack bytes are not canonical")
@@ -1362,9 +1375,11 @@ class InboxReplyV1:
     received_event_id: str
     received_sequence: int
     observation_ref: PolicyRef
+    inbox_assurance: str = INBOX_ASSURANCE
 
     def __post_init__(self) -> None:
         _inbox_common(self.message_id, self.context_id, self.session_selector)
+        _assurance(self.inbox_assurance)
         _event(self.received_event_id, self.received_sequence, "received")
         _ref(self.observation_ref, "observation_ref")
         if self.observation_ref.kind != OBSERVATION_REF_KIND:
@@ -1373,7 +1388,7 @@ class InboxReplyV1:
     def _body(self) -> dict[str, object]:
         return {
             "context_id": self.context_id,
-            "inbox_assurance": INBOX_ASSURANCE,
+            "inbox_assurance": self.inbox_assurance,
             "message_id": self.message_id,
             "observation_ref": self.observation_ref.canonical_value(),
             "received_event_id": self.received_event_id,
@@ -1403,7 +1418,7 @@ class InboxReplyV1:
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
         row = _parse(payload, (*_REPLY_BODY, "reply_digest", "reply_id"), "inbox reply")
-        if row["inbox_assurance"] != INBOX_ASSURANCE:
+        if row["inbox_assurance"] not in INBOX_ASSURANCES_ACCEPTED:
             raise ValueError("unknown inbox assurance")
         value = cls(
             message_id=_str(row["message_id"]),
@@ -1412,6 +1427,7 @@ class InboxReplyV1:
             received_event_id=_str(row["received_event_id"]),
             received_sequence=_int(row["received_sequence"]),
             observation_ref=PolicyRef.from_value(row["observation_ref"]),
+            inbox_assurance=_str(row["inbox_assurance"]),
         )
         if value.canonical_bytes() != payload:
             raise ValueError("inbox reply bytes are not canonical")
