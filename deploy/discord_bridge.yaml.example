@@ -1,0 +1,10 @@
+# Discord interface for SUZKA (chat only).  Run:  uv run --with discord.py python -m suzka.discord_bridge --config discord_bridge.yaml
+# The bridge is a separate process and a plain client of the HTTP API; the SUZKA app itself never connects to Discord.
+api_base: http://127.0.0.1:8000        # loopback only (allow_remote_api: true to override)
+mode: sync                              # sync: POST /api/chat (works now)   turns: durable /api/chat/turns (needs chat_turns.enabled)
+token_file: discord.token               # the bot token, ALONE in this file, chmod 600 (never put it in this YAML)
+state_path: discord_bridge_state.json   # remembers the transcript session ("Discord") shown in the WebUI
+session_title: Discord
+allowed:                                # only these Discord user ids, only in a DM; everyone else is ignored silently
+  - {user_id: 123456789012345678, role: owner}   # the owner shares the WebUI's default context (one continuing conversation)
+  # - {user_id: 234567890123456789, role: guest} # a guest is its own participant: interlocutor_key discord-<id>
