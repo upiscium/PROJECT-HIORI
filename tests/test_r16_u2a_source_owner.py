@@ -174,7 +174,7 @@ def test_prior_committed_source_exact_ledger_v10_and_restart(isolated_app):
             expected, authority_witness_digest=experience_record_digest(record)
         )
         independent_hash = sha256(
-            b"PROJECT-HIORI:R13:MOTIVATION-EVIDENCE:V1\0"
+            b"PROJECT-SUZKA:R13:MOTIVATION-EVIDENCE:V1\0"
             + canonical_json(evidence.canonical_value())
         ).hexdigest()
         receipt = exact.event_receipts[0]

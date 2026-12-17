@@ -263,7 +263,7 @@ def test_artifact_round_trips_and_binds_its_payload_digest() -> None:
     payload = artifact.payload_bytes()
     assert ReviewArtifactV1.from_payload(payload) == artifact
     assert artifact.payload_digest == payload_digest(payload)
-    assert artifact.payload_digest == sha256(b"PROJECT-HIORI:R18:REVIEW-ARTIFACT:V1\0" + payload).hexdigest()
+    assert artifact.payload_digest == sha256(b"PROJECT-SUZKA:R18:REVIEW-ARTIFACT:V1\0" + payload).hexdigest()
     assert json.loads(payload)["summary"] == "PASS"
     assert len(payload) <= MAX_ARTIFACT_BYTES
     # No raw subject ID or text goes in: only the group key and digests.

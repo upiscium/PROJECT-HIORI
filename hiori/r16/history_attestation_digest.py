@@ -16,8 +16,8 @@ from typing import Final
 from hiori.r16.history_codec import CommittedDecisionV1
 from hiori.r16.history_store import HistoryOperationRow
 
-_OPERATIONS_DOMAIN: Final = b"PROJECT-HIORI:R16:HISTORY-ATTESTED-OPERATIONS:V1\0"
-_SCOPES_DOMAIN: Final = b"PROJECT-HIORI:R16:HISTORY-ATTESTED-SCOPES:V1\0"
+_OPERATIONS_DOMAIN: Final = b"PROJECT-SUZKA:R16:HISTORY-ATTESTED-OPERATIONS:V1\0"
+_SCOPES_DOMAIN: Final = b"PROJECT-SUZKA:R16:HISTORY-ATTESTED-SCOPES:V1\0"
 
 
 @dataclass(frozen=True, slots=True)

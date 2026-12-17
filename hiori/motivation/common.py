@@ -71,7 +71,7 @@ R13_AGENT_STATE_CAP_BYTES: Final = 128 * 1024 * 1024
 # future R13 v8 root and reserves the requested R14+ capacity.
 R12_BELIEF_SCHEMA_MAX_BYTES: Final = 47_541_622
 
-R13_REFERENCE_DOMAIN: Final = b"PROJECT-HIORI:R13:REFERENCE:V1\0"
+R13_REFERENCE_DOMAIN: Final = b"PROJECT-SUZKA:R13:REFERENCE:V1\0"
 # Dual-read rename phase: single WRITE constant plus the accepted tuple.
 # NOTE: unlike the R10 calibration key, this key feeds persisted R13
 # ``candidate_digest`` values (IDs, sort order, receipt input digests); do
@@ -79,7 +79,7 @@ R13_REFERENCE_DOMAIN: Final = b"PROJECT-HIORI:R13:REFERENCE:V1\0"
 R13_MODEL_KEY_DOMAIN: Final = b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0"
 R13_MODEL_KEY_DOMAINS: Final[tuple[bytes, ...]] = (
     b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
-    b"PROJECT-HIORI:R10:CALIBRATION-MODEL:V1\0",
+    b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
 )
 _DIGEST_PATTERN: Final = re.compile(r"[0-9a-f]{64}\Z")
 _MODEL_KEY_PATTERN: Final = re.compile(r"model\.[0-9a-f]{64}\Z")

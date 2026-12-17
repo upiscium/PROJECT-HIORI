@@ -63,7 +63,7 @@ from hiori.working_memory_contracts import (
 
 
 _ATTENTION_PROMPT_RENDER_DOMAIN: Final[bytes] = (
-    b"PROJECT-HIORI:R14:ATTENTION-PROMPT-RENDER:V1\0"
+    b"PROJECT-SUZKA:R14:ATTENTION-PROMPT-RENDER:V1\0"
 )
 
 

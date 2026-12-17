@@ -245,13 +245,13 @@ class R15StatePort:
                 appraised.optimal_loss.hex(),
             )
             context_root = checksum(
-                b"PROJECT-HIORI:R15:LIVE-R09:V1\0",
+                b"PROJECT-SUZKA:R15:LIVE-R09:V1\0",
                 {"revision": after.revision, "current": after.current_context_id,
                  "frames": [(f.context_id, list(f.participant_refs), f.status.value)
                             for f in after.frames]},
             )
             emotion_root = checksum(
-                b"PROJECT-HIORI:R15:LIVE-R10:V1\0",
+                b"PROJECT-SUZKA:R15:LIVE-R10:V1\0",
                 {"valence": valence, "arousal": arousal, "optimal_loss": optimal},
             )
             stance = InteractionStance(

@@ -68,7 +68,7 @@ from hiori.runtime.journal_source import (
 )
 
 _MAX_MESSAGE_BYTES = 4096
-_OPTION_DOMAIN = b"HIORI:R15:P1BA:SOURCE-REFERENT:V1\x00"
+_OPTION_DOMAIN = b"SUZKA:R15:P1BA:SOURCE-REFERENT:V1\x00"
 _SETUP = re.compile(
     r"比較用の案は3つです。案Aは「[^」]{1,128}」、"
     r"案Bは「[^」]{1,128}」、新案Cは「[^」]{1,128}」です。"

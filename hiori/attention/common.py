@@ -83,7 +83,7 @@ _DIGEST_PATTERN: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}\Z")
 _WORKING_MEMORY_REFERENCE_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"wm-[0-9a-f]{64}\Z"
 )
-_ATTENTION_TARGET_DOMAIN: Final[bytes] = b"PROJECT-HIORI:R14:ATTENTION-TARGET:V1\0"
+_ATTENTION_TARGET_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R14:ATTENTION-TARGET:V1\0"
 _EnumT = TypeVar("_EnumT", bound=Enum)
 
 

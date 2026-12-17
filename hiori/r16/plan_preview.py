@@ -107,7 +107,7 @@ class _PlanSourceConflict(_PlanSourceUnavailable):
 def _stable_id(*parts: str) -> str:
     """Private deterministic identity of a *preview value*, not an R13 issuer."""
     return sha256(
-        b"PROJECT-HIORI:R16:PREVIEW:V1\0" + "\x00".join(parts).encode("ascii")
+        b"PROJECT-SUZKA:R16:PREVIEW:V1\0" + "\x00".join(parts).encode("ascii")
     ).hexdigest()
 
 

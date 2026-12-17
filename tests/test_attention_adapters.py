@@ -283,7 +283,7 @@ def test_selected_working_memory_row_is_exact_and_may_exceed_prompt_budget() -> 
     assert projection.rendered_bytes > ATTENTION_PROMPT_BUDGET_BYTES
     assert projection.rendered_bytes <= ATTENTION_MAX_RENDERED_ITEM_BYTES
     assert projection.rendered_digest == digest_payload(
-        b"PROJECT-HIORI:R14:ATTENTION-WM-ROW:V1\0", row
+        b"PROJECT-SUZKA:R14:ATTENTION-WM-ROW:V1\0", row
     )
     assert content not in repr(projection)
 

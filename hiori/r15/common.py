@@ -512,7 +512,7 @@ class RevisionProof:
 
     @property
     def record_digest(self) -> str:
-        return checksum(b"PROJECT-HIORI:R15:INTERPRETATION-REVISION:V1\0", encode(self))
+        return checksum(b"PROJECT-SUZKA:R15:INTERPRETATION-REVISION:V1\0", encode(self))
 
     @classmethod
     def from_value(cls, value: object) -> RevisionProof:

@@ -53,7 +53,7 @@ from hiori.attention.policy import (
 )
 
 
-_REFRESH_INPUT_DOMAIN = b"PROJECT-HIORI:R14:ATTENTION-REFRESH-INPUT:V1\0"
+_REFRESH_INPUT_DOMAIN = b"PROJECT-SUZKA:R14:ATTENTION-REFRESH-INPUT:V1\0"
 
 
 class AttentionSystemError(ValueError):

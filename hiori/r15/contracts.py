@@ -47,9 +47,9 @@ from hiori.r15.common import (
 )
 
 
-RELATIONSHIP_DOMAIN: Final[bytes] = b"PROJECT-HIORI:R15:RELATIONSHIP-ROOT:V1\0"
-NARRATIVE_DOMAIN: Final[bytes] = b"PROJECT-HIORI:R15:NARRATIVE-ROOT:V1\0"
-SELF_MODEL_DOMAIN: Final[bytes] = b"PROJECT-HIORI:R15:SELF-MODEL-ROOT:V1\0"
+RELATIONSHIP_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R15:RELATIONSHIP-ROOT:V1\0"
+NARRATIVE_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R15:NARRATIVE-ROOT:V1\0"
+SELF_MODEL_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R15:SELF-MODEL-ROOT:V1\0"
 
 
 class SemanticReferentKind(str, Enum):
@@ -136,7 +136,7 @@ class ClaimMeaning:
         if domain == "self_model" and episode_ids:
             raise ValueError("SelfModel does not own narrative episode links")
         return checksum(
-            b"PROJECT-HIORI:R15:SEMANTIC-CLAIM:V1\0",
+            b"PROJECT-SUZKA:R15:SEMANTIC-CLAIM:V1\0",
             {"domain": domain, "kind": kind, "meaning": encode(self), "episode_ids": list(episode_ids)},
         )
 

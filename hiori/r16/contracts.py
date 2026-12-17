@@ -263,7 +263,7 @@ class PlanStep(_Contract):
     step_id: str
     kind: StepKind
     depends_on: tuple[str, ...]
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:PLAN-STEP:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:PLAN-STEP:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -315,7 +315,7 @@ class PlanDAG(_Contract):
 
     plan_id: str
     steps: tuple[PlanStep, ...]
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:PLAN-DAG:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:PLAN-DAG:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -361,7 +361,7 @@ class GoalEvidenceRef(_Contract):
     goal_id: str
     revision: int
     goal_digest: str
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:GOAL-EVIDENCE-REF:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:GOAL-EVIDENCE-REF:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -387,7 +387,7 @@ class ValueEvidenceRef(_Contract):
     value_id: str
     revision: int
     value_digest: str
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:VALUE-EVIDENCE-REF:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:VALUE-EVIDENCE-REF:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -414,7 +414,7 @@ class PlanCandidate(_Contract):
     goal: GoalEvidenceRef
     value: ValueEvidenceRef
     plan: PlanDAG | None
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:PLAN-CANDIDATE:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:PLAN-CANDIDATE:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -453,7 +453,7 @@ class CandidateSelection(_Contract):
 
     candidate_id: str
     candidate_digest: str
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:CANDIDATE-SELECTION:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:CANDIDATE-SELECTION:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -484,7 +484,7 @@ class DecisionRecord(_Contract):
     selected: CandidateSelection
     reason: ReasonCode
     uncertainty: int
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:DECISION-RECORD:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:DECISION-RECORD:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -572,7 +572,7 @@ class HoldAssessment(_Contract):
 
     reason: ReasonCode
     uncertainty: int
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:HOLD-ASSESSMENT:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:HOLD-ASSESSMENT:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)
@@ -615,7 +615,7 @@ class ExplanationProjection(_Contract):
     status: ExplanationStatus
     reason: ReasonCode
     uncertainty: int
-    _domain: ClassVar[bytes] = b"PROJECT-HIORI:R16:EXPLANATION-PROJECTION:V1\0"
+    _domain: ClassVar[bytes] = b"PROJECT-SUZKA:R16:EXPLANATION-PROJECTION:V1\0"
 
     def __post_init__(self) -> None:
         _Contract.__post_init__(self)

@@ -152,7 +152,7 @@ from hiori.runtime.transaction_coordinator import (
 LOGGER = logging.getLogger(__name__)
 
 _EVENT_TYPES: Final = frozenset({AgentEventType.R19_WAKE_MATERIALIZE})
-_EVENT_REF_DOMAIN: Final = b"PROJECT-HIORI:R19:WAKE-EVENT-REF:V1\0"
+_EVENT_REF_DOMAIN: Final = b"PROJECT-SUZKA:R19:WAKE-EVENT-REF:V1\0"
 # The terminal R17 verdicts of "this Outcome is not eligible for positive
 # Feedback" (#373 A1-8): the only Assessments that start OUTCOME_VERIFIED_NO_FEEDBACK.
 _NO_FEEDBACK_STATES: Final = frozenset(

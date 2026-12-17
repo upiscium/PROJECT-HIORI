@@ -37,20 +37,20 @@ from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEvent
 
 CURRENT_EVENT_JOURNAL_SCHEMA_VERSION: Literal[4] = 4
 _HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
-_HASH_DOMAIN_V1 = b"PROJECT-HIORI:event-journal:v1\0"
-_HASH_DOMAIN_V2 = b"PROJECT-HIORI:event-journal:v2\0"
+_HASH_DOMAIN_V1 = b"PROJECT-SUZKA:event-journal:v1\0"
+_HASH_DOMAIN_V2 = b"PROJECT-SUZKA:event-journal:v2\0"
 LOGGER = logging.getLogger(__name__)
-_HASH_DOMAIN_V3 = b"PROJECT-HIORI:event-journal:v3\0"
-_HASH_DOMAIN_V4 = b"PROJECT-HIORI:event-journal:v4\0"
-_ARCHIVE_ROOT_DOMAIN = b"HIORI:R07:JOURNAL-ARCHIVE:V1\0"
+_HASH_DOMAIN_V3 = b"PROJECT-SUZKA:event-journal:v3\0"
+_HASH_DOMAIN_V4 = b"PROJECT-SUZKA:event-journal:v4\0"
+_ARCHIVE_ROOT_DOMAIN = b"SUZKA:R07:JOURNAL-ARCHIVE:V1\0"
 _ARCHIVE_NAME_PATTERN = re.compile(r"(\d+)-(\d+)-([0-9a-f-]{36})\.jsonl\.gz")
 # C10 (#376 SubjectHistory compaction attestation): the Journal decides from
 # its own records whether ``subject.history`` is adopted and must be attested.
 HISTORY_PARTICIPANT_ID = "subject.history"
 COMPACTION_CARRY_VERSION = 10
 MAX_ATTESTED_POISONED_SCOPES = 1024
-_HISTORY_R07_DOMAIN = b"PROJECT-HIORI:R07:SUBJECT-HISTORY-R07-LAYER:V1\0"
-_HISTORY_ATTESTATION_DOMAIN = b"PROJECT-HIORI:R07:SUBJECT-HISTORY-ATTESTATION:V1\0"
+_HISTORY_R07_DOMAIN = b"PROJECT-SUZKA:R07:SUBJECT-HISTORY-R07-LAYER:V1\0"
+_HISTORY_ATTESTATION_DOMAIN = b"PROJECT-SUZKA:R07:SUBJECT-HISTORY-ATTESTATION:V1\0"
 # Fields introduced by schema 4. They are absent from (and excluded when
 # hashing or serialising) every record of an older schema, so v1-v3 record
 # hashes and bytes are unchanged.
@@ -63,7 +63,7 @@ _V4_FIELDS = (
     "compaction",
 )
 _STARTUP_AGGREGATE_DOMAIN = (
-    b"PROJECT-HIORI:R07:STARTUP-PARTICIPANT-AGGREGATE:V1\x00"
+    b"PROJECT-SUZKA:R07:STARTUP-PARTICIPANT-AGGREGATE:V1\x00"
 )
 _PARTICIPANT_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:\.[a-z0-9]+)*$")
 # F15 DC-4: the only participants that may carry a QUARANTINED outcome.

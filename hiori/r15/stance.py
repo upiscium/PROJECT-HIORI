@@ -176,7 +176,7 @@ def context_projection_checksum(event: EventRef, context_id: str, revision: int,
     if participant_refs != tuple(sorted(set(participant_refs))):
         raise ValueError("R09 participant projection is not canonical")
     return checksum(
-        b"PROJECT-HIORI:R15:EVENT-CONTEXT-PROJECTION:V1\0",
+        b"PROJECT-SUZKA:R15:EVENT-CONTEXT-PROJECTION:V1\0",
         {"event": encode(event), "context_id": context_id, "revision": revision, "participant_refs": list(participant_refs)},
     )
 
@@ -186,7 +186,7 @@ def emotion_projection_checksum(event: EventRef, valence_hex: str, arousal_hex: 
 
     event.__post_init__()
     return checksum(
-        b"PROJECT-HIORI:R15:EVENT-GLOBAL-EMOTION-PROJECTION:V1\0",
+        b"PROJECT-SUZKA:R15:EVENT-GLOBAL-EMOTION-PROJECTION:V1\0",
         {
             "event": encode(event),
             "valence_hex": _hex_float(valence_hex, "valence", minimum=-1.0, maximum=1.0),

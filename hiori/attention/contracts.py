@@ -48,7 +48,7 @@ from hiori.attention.common import (
 )
 
 
-_ATTENTION_STATE_DOMAIN: Final[bytes] = b"PROJECT-HIORI:R14:ATTENTION-STATE:V1\0"
+_ATTENTION_STATE_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R14:ATTENTION-STATE:V1\0"
 _ATTENTION_MAX_CANONICAL_VALUE_BYTES: Final[int] = 7_866_805
 _ATTENTION_MAX_JSON_NESTING: Final[int] = 64
 
@@ -349,7 +349,7 @@ class AttentionSourceWitness:
         """Checksum all witness fields; this does not authenticate a producer."""
 
         return digest_payload(
-            b"PROJECT-HIORI:R14:ATTENTION-SOURCE-WITNESS:V1\0",
+            b"PROJECT-SUZKA:R14:ATTENTION-SOURCE-WITNESS:V1\0",
             self._payload(),
         )
 
@@ -595,7 +595,7 @@ class AttentionCandidateProjection:
         object.__setattr__(
             result,
             "projection_digest",
-            digest_payload(b"PROJECT-HIORI:R14:ATTENTION-PROJECTION:V1\0", payload),
+            digest_payload(b"PROJECT-SUZKA:R14:ATTENTION-PROJECTION:V1\0", payload),
         )
         return result
 
@@ -790,7 +790,7 @@ class AttentionCandidateContinuity:
             self,
             "record_digest",
             digest_payload(
-                b"PROJECT-HIORI:R14:ATTENTION-CANDIDATE:V1\0",
+                b"PROJECT-SUZKA:R14:ATTENTION-CANDIDATE:V1\0",
                 self._payload(),
             ),
         )
@@ -890,7 +890,7 @@ class AttentionRevisionAnchor:
             self,
             "anchor_digest",
             digest_payload(
-                b"PROJECT-HIORI:R14:ATTENTION-REVISION-ANCHOR:V1\0",
+                b"PROJECT-SUZKA:R14:ATTENTION-REVISION-ANCHOR:V1\0",
                 self._payload(),
             ),
         )
@@ -965,7 +965,7 @@ class AttentionReceiptAnchor:
             self,
             "anchor_digest",
             digest_payload(
-                b"PROJECT-HIORI:R14:ATTENTION-RECEIPT-ANCHOR:V1\0",
+                b"PROJECT-SUZKA:R14:ATTENTION-RECEIPT-ANCHOR:V1\0",
                 self._payload(),
             ),
         )
@@ -1059,7 +1059,7 @@ class AttentionRevisionEvidence:
             self,
             "record_digest",
             digest_payload(
-                b"PROJECT-HIORI:R14:ATTENTION-REVISION:V1\0",
+                b"PROJECT-SUZKA:R14:ATTENTION-REVISION:V1\0",
                 self._payload(),
             ),
         )
@@ -1148,7 +1148,7 @@ class AttentionEventReceipt:
             self,
             "receipt_digest",
             digest_payload(
-                b"PROJECT-HIORI:R14:ATTENTION-RECEIPT:V1\0",
+                b"PROJECT-SUZKA:R14:ATTENTION-RECEIPT:V1\0",
                 self._payload(),
             ),
         )
@@ -1371,7 +1371,7 @@ class AttentionContinuity:
     @property
     def authority_digest(self) -> str:
         return digest_payload(
-            b"PROJECT-HIORI:R14:ATTENTION-AUTHORITY:V1\0",
+            b"PROJECT-SUZKA:R14:ATTENTION-AUTHORITY:V1\0",
             self._authority_payload(),
         )
 
