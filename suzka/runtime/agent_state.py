@@ -81,8 +81,10 @@ from suzka.identity.origin import (
     IdentityOrigin,
     ORIGIN_MAX_EVENT_SEQUENCE,
     OriginActor,
+    OriginDomainMismatch,
     OriginInputKind,
     ValueAdmissionStatus,
+    build_origin_matching,
 )
 from suzka.identity.value_system import (
     VALUE_MAX_APPLIED_EVIDENCE_REFS,
@@ -106,9 +108,11 @@ from suzka.identity.value_system import (
     ValueScope,
     ValueState,
     ValueSystem,
-    recompute_seed_contract_digest,
+    RecordDomainMismatch,
+    build_revision_record_matching,
+    seed_contract_digest_matches,
     validate_value_history_immutable_basis,
-    value_state_digest,
+    value_state_digest_matches,
 )
 from suzka.privacy import normalize_private_key
 from suzka.identifiers import MAX_IDENTIFIER_CODEPOINTS
@@ -2768,19 +2772,27 @@ def _domain_belief_system(snapshot: BeliefSystemStateSnapshot) -> BeliefSystem:
 
 
 def _identity_origin(snapshot: IdentityOriginSnapshot) -> IdentityOrigin:
-    origin = IdentityOrigin(
-        OriginActor(snapshot.actor),
-        OriginInputKind(snapshot.input_kind),
-        ValueAdmissionStatus(snapshot.admission),
-        source_ref=snapshot.source_ref,
-        event_id=snapshot.event_id,
-        context_id=snapshot.context_id,
-        event_sequence=snapshot.event_sequence,
-        confidence=snapshot.confidence,
-    )
-    if origin.origin_id != snapshot.origin_id:
-        raise ValueDomainError("Value origin witness does not match provenance")
-    return origin
+    # The persisted origin id carries no domain marker: accept it under any
+    # accepted domain (per record), never a third.
+    actor = OriginActor(snapshot.actor)
+    input_kind = OriginInputKind(snapshot.input_kind)
+    admission = ValueAdmissionStatus(snapshot.admission)
+    try:
+        return build_origin_matching(
+            snapshot.origin_id,
+            actor,
+            input_kind,
+            admission,
+            source_ref=snapshot.source_ref,
+            event_id=snapshot.event_id,
+            context_id=snapshot.context_id,
+            event_sequence=snapshot.event_sequence,
+            confidence=snapshot.confidence,
+        )
+    except OriginDomainMismatch as error:
+        raise ValueDomainError(
+            "Value origin witness does not match provenance"
+        ) from error
 
 
 def _domain_value(snapshot: ValueStateSnapshot) -> ValueState:
@@ -2807,25 +2819,28 @@ def _domain_value(snapshot: ValueStateSnapshot) -> ValueState:
 
 
 def _domain_record(snapshot: ValueRevisionRecordSnapshot) -> ValueRevisionRecord:
-    record = ValueRevisionRecord(
-        value_id=snapshot.value_id,
-        from_revision=snapshot.from_revision,
-        to_revision=snapshot.to_revision,
-        before_digest=snapshot.before_digest,
-        after_state_projection=_domain_value(snapshot.after_state_projection),
-        after_digest=snapshot.after_digest,
-        operation=ValueRevisionOperation(snapshot.operation),
-        origin_id=snapshot.origin_id,
-        evidence_refs=snapshot.evidence_refs,
-        event_id=snapshot.event_id,
-        event_sequence=snapshot.event_sequence,
-        recorded_at=snapshot.recorded_at,
-        previous_record_digest=snapshot.previous_record_digest,
-        target_revision=snapshot.target_revision,
-    )
-    if record.record_digest != snapshot.record_digest:
-        raise ValueDomainError("revision record digest does not match persisted record")
-    return record
+    try:
+        return build_revision_record_matching(
+            snapshot.record_digest,
+            value_id=snapshot.value_id,
+            from_revision=snapshot.from_revision,
+            to_revision=snapshot.to_revision,
+            before_digest=snapshot.before_digest,
+            after_state_projection=_domain_value(snapshot.after_state_projection),
+            after_digest=snapshot.after_digest,
+            operation=ValueRevisionOperation(snapshot.operation),
+            origin_id=snapshot.origin_id,
+            evidence_refs=snapshot.evidence_refs,
+            event_id=snapshot.event_id,
+            event_sequence=snapshot.event_sequence,
+            recorded_at=snapshot.recorded_at,
+            previous_record_digest=snapshot.previous_record_digest,
+            target_revision=snapshot.target_revision,
+        )
+    except RecordDomainMismatch as error:
+        raise ValueDomainError(
+            "revision record digest does not match persisted record"
+        ) from error
 
 
 def _domain_history(snapshot: ValueRevisionHistorySnapshot) -> ValueRevisionHistory:
@@ -2877,27 +2892,30 @@ def _domain_revision_v7(
         seed_contract_digest=basis.seed_contract_digest,
         opposition_count=delta.opposition_count,
     )
-    if value_state_digest(after_state) != snapshot.after_digest:
+    if not value_state_digest_matches(after_state, snapshot.after_digest):
         raise ValueDomainError("Value revision after-state digest does not match")
-    record = ValueRevisionRecord(
-        value_id=snapshot.value_id,
-        from_revision=snapshot.from_revision,
-        to_revision=snapshot.to_revision,
-        before_digest=snapshot.before_digest,
-        after_state_projection=after_state,
-        after_digest=snapshot.after_digest,
-        operation=ValueRevisionOperation(snapshot.operation),
-        origin_id=snapshot.origin_id,
-        evidence_refs=_ledger_references(snapshot.evidence_ref_indices, ledger),
-        event_id=snapshot.event_id,
-        event_sequence=snapshot.event_sequence,
-        recorded_at=snapshot.recorded_at,
-        previous_record_digest=snapshot.previous_record_digest,
-        target_revision=snapshot.target_revision,
-    )
-    if record.record_digest != snapshot.record_digest:
-        raise ValueDomainError("Value revision record digest does not match")
-    return record
+    try:
+        return build_revision_record_matching(
+            snapshot.record_digest,
+            value_id=snapshot.value_id,
+            from_revision=snapshot.from_revision,
+            to_revision=snapshot.to_revision,
+            before_digest=snapshot.before_digest,
+            after_state_projection=after_state,
+            after_digest=snapshot.after_digest,
+            operation=ValueRevisionOperation(snapshot.operation),
+            origin_id=snapshot.origin_id,
+            evidence_refs=_ledger_references(snapshot.evidence_ref_indices, ledger),
+            event_id=snapshot.event_id,
+            event_sequence=snapshot.event_sequence,
+            recorded_at=snapshot.recorded_at,
+            previous_record_digest=snapshot.previous_record_digest,
+            target_revision=snapshot.target_revision,
+        )
+    except RecordDomainMismatch as error:
+        raise ValueDomainError(
+            "Value revision record digest does not match"
+        ) from error
 
 
 def _domain_history_v7(
@@ -3583,7 +3601,7 @@ class AgentStateStore:
                 raise AgentStateConfigurationDrift(
                     "Value configuration collides with persisted non-system state"
                 )
-            if value.seed_contract_digest != recompute_seed_contract_digest(seed):
+            if not seed_contract_digest_matches(seed, value.seed_contract_digest):
                 raise AgentStateConfigurationDrift(
                     "Persisted system Value seed declaration has drifted"
                 )

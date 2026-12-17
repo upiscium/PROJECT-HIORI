@@ -29,6 +29,7 @@ from suzka.identity import (
     ValueState,
     ValueSystem,
     recompute_seed_contract_digest,
+    seed_contract_digest_matches,
 )
 from suzka.identifiers import validate_identifier
 from suzka.runtime import (
@@ -125,8 +126,9 @@ def list_config_seeds(
             seed_contract_digest=recompute_seed_contract_digest(seed.to_declaration()),
             adopted=(
                 seed.value_id in values
-                and values[seed.value_id].seed_contract_digest
-                == recompute_seed_contract_digest(seed.to_declaration())
+                and seed_contract_digest_matches(
+                    seed.to_declaration(), values[seed.value_id].seed_contract_digest
+                )
             ),
         )
         for seed in sorted(settings.values.seeds, key=lambda item: item.value_id)

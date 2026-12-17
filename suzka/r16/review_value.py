@@ -18,7 +18,7 @@ from suzka.identity.origin import (
     validate_origin_id,
 )
 from suzka.identity.value_system import (
-    recompute_seed_contract_digest,
+    seed_contract_digest_matches,
     value_state_digest,
 )
 
@@ -60,7 +60,7 @@ def qualify_review_value(loop: SuzkaMainLoop, context_id: str) -> tuple[int, str
     )
     if (
         len(seed) != 1
-        or recompute_seed_contract_digest(seed[0]) != value.seed_contract_digest
+        or not seed_contract_digest_matches(seed[0], value.seed_contract_digest)
     ):
         raise ReviewValueUnavailable("review Value has unqualified seed origin")
     return value.revision, value_state_digest(value), validate_origin_id(value.origin)

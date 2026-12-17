@@ -47,7 +47,15 @@ class ValueAdmissionStatus(_ClosedStrEnum):
     UNCERTAIN = "uncertain"
 
 
+# Dual-read rename phase: ``_ORIGIN_DOMAIN`` is the single WRITE constant (the
+# domain new origin ids are derived under).  ``_ORIGIN_DOMAINS`` lists every
+# domain verification accepts; it is deliberately independent of the write
+# constant so flipping the write side never narrows what can be read.
 _ORIGIN_DOMAIN: Final = "suzka.identity.origin/v1"
+_ORIGIN_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.origin/v1",
+    "hiori.identity.origin/v1",
+)
 ORIGIN_MAX_EVENT_SEQUENCE: Final[int] = MAX_PERSISTED_EVENT_SEQUENCE
 _ACTIVE: Final = frozenset(
     {ValueAdmissionStatus.SELF_ENDORSED, ValueAdmissionStatus.SYSTEM_AUTHORIZED}
@@ -75,7 +83,14 @@ def _bounded_event_sequence(value: object) -> int:
     return value
 
 
-def _canonical_provenance(origin: IdentityOrigin) -> bytes:
+def accepted_origin_domains() -> tuple[str, ...]:
+    """Return every origin-id domain verification accepts (never a third)."""
+
+    return _ORIGIN_DOMAINS
+
+
+def _canonical_provenance_fields(origin: IdentityOrigin) -> bytes:
+    # Domain-free canonical provenance bytes; shared by every accepted domain.
     # Admission is deliberately absent: changing a decision cannot create a new
     # provenance identity. JSON is used only as a deterministic byte encoding.
     fields = {
@@ -87,27 +102,94 @@ def _canonical_provenance(origin: IdentityOrigin) -> bytes:
         "event_sequence": origin.event_sequence,
         "confidence": origin.confidence.hex(),
     }
-    encoded = json.dumps(
+    return json.dumps(
         fields, ensure_ascii=True, separators=(",", ":"), sort_keys=True
     ).encode("ascii")
-    return _ORIGIN_DOMAIN.encode("ascii") + b"\0" + encoded
 
 
-def recompute_origin_id(origin: IdentityOrigin) -> str:
-    """Recompute the content address from an origin's immutable provenance."""
+def _canonical_provenance(origin: IdentityOrigin, domain: str | None = None) -> bytes:
+    chosen = _ORIGIN_DOMAIN if domain is None else domain
+    return chosen.encode("ascii") + b"\0" + _canonical_provenance_fields(origin)
+
+
+def provenance_basis(origin: IdentityOrigin) -> bytes:
+    """Domain-independent provenance bytes (equal across accepted domains)."""
 
     if not isinstance(origin, IdentityOrigin):
         raise TypeError("origin must be an IdentityOrigin")
-    return hashlib.sha256(_canonical_provenance(origin)).hexdigest()
+    return _canonical_provenance_fields(origin)
+
+
+def recompute_origin_id(origin: IdentityOrigin, domain: str | None = None) -> str:
+    """Recompute the content address from an origin's immutable provenance.
+
+    ``domain`` defaults to the origin's own domain, else the write domain.
+    """
+
+    if not isinstance(origin, IdentityOrigin):
+        raise TypeError("origin must be an IdentityOrigin")
+    if domain is None:
+        domain = origin.origin_domain
+    return hashlib.sha256(_canonical_provenance(origin, domain)).hexdigest()
+
+
+def origin_id_matches(origin: IdentityOrigin, origin_id: str) -> bool:
+    """True when ``origin_id`` is the provenance digest under ANY accepted domain."""
+
+    if not isinstance(origin, IdentityOrigin):
+        raise TypeError("origin must be an IdentityOrigin")
+    return any(
+        recompute_origin_id(origin, domain) == origin_id for domain in _ORIGIN_DOMAINS
+    )
 
 
 def validate_origin_id(origin: IdentityOrigin) -> str:
     """Validate and return an origin's stored content address."""
 
-    expected = recompute_origin_id(origin)
-    if origin.origin_id != expected:
+    if not isinstance(origin, IdentityOrigin):
+        raise TypeError("origin must be an IdentityOrigin")
+    if not origin_id_matches(origin, origin.origin_id):
         raise ValueError("origin_id does not match immutable provenance")
     return origin.origin_id
+
+
+class OriginDomainMismatch(ValueError):
+    """The stored origin id matches no accepted origin domain."""
+
+
+def build_origin_matching(
+    origin_id: str,
+    actor: OriginActor,
+    input_kind: OriginInputKind,
+    admission: ValueAdmissionStatus,
+    *,
+    source_ref: str | None = None,
+    event_id: str | None = None,
+    context_id: str | None = None,
+    event_sequence: int | None = None,
+    confidence: float = 1.0,
+) -> IdentityOrigin:
+    """Build an origin whose id equals ``origin_id`` under some accepted domain.
+
+    For decoders: a persisted origin id carries no domain marker, so each
+    accepted domain is tried per record.  A third domain is rejected.
+    """
+
+    for domain in _ORIGIN_DOMAINS:
+        candidate = IdentityOrigin(
+            actor,
+            input_kind,
+            admission,
+            source_ref=source_ref,
+            event_id=event_id,
+            context_id=context_id,
+            event_sequence=event_sequence,
+            confidence=confidence,
+            origin_domain=domain,
+        )
+        if candidate.origin_id == origin_id:
+            return candidate
+    raise OriginDomainMismatch("origin_id does not match immutable provenance")
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +206,7 @@ class IdentityOrigin:
     context_id: str | None = None
     event_sequence: int | None = None
     confidence: float = 1.0
+    origin_domain: str | None = field(default=None, repr=False, compare=False)
     origin_id: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -148,7 +231,11 @@ class IdentityOrigin:
         self._validate_admission(
             actor, input_kind, admission, self.event_id, self.event_sequence
         )
-        object.__setattr__(self, "origin_id", recompute_origin_id(self))
+        domain = _ORIGIN_DOMAIN if self.origin_domain is None else self.origin_domain
+        if domain not in _ORIGIN_DOMAINS:
+            raise ValueError("origin_domain is not an accepted origin domain")
+        object.__setattr__(self, "origin_domain", domain)
+        object.__setattr__(self, "origin_id", recompute_origin_id(self, domain))
 
     @staticmethod
     def _validate_admission(
