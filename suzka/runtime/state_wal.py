@@ -252,6 +252,44 @@ def _domain_hash(domain: str, value: Any) -> str:
     return hashlib.sha256(domain.encode() + b"\0" + _canonical(value)).hexdigest()
 
 
+# Hash-domain prefix migration (SUZKA -> HIORI, dual-read phase).
+# ``_WRITE_PREFIX`` is the ONLY place deciding which prefix newly written
+# hashes use; flipping it to "hiori" later switches the write side.
+# Verification accepts every prefix in ``_ACCEPTED_PREFIXES`` (and no other).
+_WRITE_PREFIX = "suzka"
+_ACCEPTED_PREFIXES: tuple[str, ...] = ("suzka", "hiori")
+
+
+def _wal_domain(prefix: str, kind: str) -> str:
+    return f"{prefix}.state-wal.{kind}"
+
+
+def _write_domain(kind: str) -> str:
+    return _wal_domain(_WRITE_PREFIX, kind)
+
+
+def _verification_hashes(kind: str, value: Any) -> tuple[str, ...]:
+    """Hashes of ``value`` under every accepted domain prefix."""
+    return tuple(
+        _domain_hash(_wal_domain(prefix, kind), value)
+        for prefix in _ACCEPTED_PREFIXES
+    )
+
+
+def _hash_is_valid(kind: str, value: Any, stored: object) -> bool:
+    """True iff ``stored`` equals the hash of ``value`` under an accepted domain."""
+    return isinstance(stored, str) and stored in _verification_hashes(kind, value)
+
+
+def _unsigned_record(model: BaseModel) -> dict[str, Any]:
+    raw = model.model_dump(mode="json")
+    return {key: value for key, value in raw.items() if key != "record_hash"}
+
+
+def _record_hash_is_valid(model: BaseModel, kind: str, stored: object) -> bool:
+    return _hash_is_valid(kind, _unsigned_record(model), stored)
+
+
 def _record_json(model: BaseModel, domain: str) -> tuple[dict[str, Any], str]:
     raw = model.model_dump(mode="json")
     unsigned = {key: value for key, value in raw.items() if key != "record_hash"}
@@ -647,7 +685,7 @@ class StateWAL:
             previous_record_hash=None,
             record_hash="0" * 64,
         )
-        raw, baseline_hash = _record_json(baseline, "suzka.state-wal.baseline")
+        raw, baseline_hash = _record_json(baseline, _write_domain("baseline"))
         self._write_new_generation(path, raw)
         if invalid_current_detected:
             assert prepared_recovery_id is not None
@@ -743,7 +781,7 @@ class StateWAL:
                 previous_record_hash=None,
                 record_hash="0" * 64,
             )
-            raw, baseline_hash = _record_json(baseline, "suzka.state-wal.baseline")
+            raw, baseline_hash = _record_json(baseline, _write_domain("baseline"))
             self._write_new_generation(self._generation_path(generation_id), raw)
             return BaselineRecord.model_validate_json(_canonical(raw)), baseline_hash
 
@@ -811,15 +849,15 @@ class StateWAL:
                 raise StateWALIntegrityError("WAL manifest is invalid") from None
             try:
                 manifest = Manifest.model_validate_json(_canonical(manifest_raw))
-                expected = _domain_hash(
-                    "suzka.state-wal.manifest",
+                if not _hash_is_valid(
+                    "manifest",
                     {
                         key: value
                         for key, value in manifest_raw.items()
                         if key != "manifest_hash"
                     },
-                )
-                if manifest.manifest_hash != expected:
+                    manifest.manifest_hash,
+                ):
                     raise ValueError
             except Exception:
                 raise StateWALIntegrityError("WAL manifest is invalid") from None
@@ -949,7 +987,7 @@ class StateWAL:
         )
         manifest_raw = manifest_base.model_dump(mode="json")
         manifest_raw["manifest_hash"] = _domain_hash(
-            "suzka.state-wal.manifest",
+            _write_domain("manifest"),
             {
                 key: value
                 for key, value in manifest_raw.items()
@@ -973,10 +1011,10 @@ class StateWAL:
             preflight_attention_json(lines[0])
             raw = json.loads(lines[0])
             baseline = BaselineRecord.model_validate_json(_canonical(raw))
-            record_hash = _record_json(baseline, "suzka.state-wal.baseline")[1]
+            record_hash = baseline.record_hash
             if (
                 baseline.generation_id != generation_id
-                or baseline.record_hash != record_hash
+                or not _record_hash_is_valid(baseline, "baseline", record_hash)
                 or baseline.baseline_snapshot_sequence
                 != baseline.baseline_snapshot.last_processed_event_sequence
                 or baseline.baseline_snapshot_hash
@@ -1155,15 +1193,15 @@ class StateWAL:
             raise StateWALIntegrityError("WAL manifest is invalid") from None
         try:
             manifest = Manifest.model_validate_json(_canonical(manifest_raw))
-            expected = _domain_hash(
-                "suzka.state-wal.manifest",
+            if not _hash_is_valid(
+                "manifest",
                 {
                     key: value
                     for key, value in manifest_raw.items()
                     if key != "manifest_hash"
                 },
-            )
-            if manifest.manifest_hash != expected:
+                manifest.manifest_hash,
+            ):
                 raise ValueError
             scan = (
                 self._read_generation(manifest)
@@ -1213,12 +1251,12 @@ class StateWAL:
         """
         with self._lock:
             expected_raw = expected.model_dump(mode="json")
-            expected_hash = _domain_hash(
-                "suzka.state-wal.manifest",
+            if not _hash_is_valid(
+                "manifest",
                 {key: value for key, value in expected_raw.items()
                  if key != "manifest_hash"},
-            )
-            if expected.manifest_hash != expected_hash:
+                expected.manifest_hash,
+            ):
                 raise StateWALGateClearProofError("WAL manifest proof is invalid")
             current = self.inspect()
             manifest = current.active_manifest
@@ -1246,7 +1284,7 @@ class StateWAL:
                 return manifest
             raw = clear_base.model_dump(mode="json")
             raw["manifest_hash"] = _domain_hash(
-                "suzka.state-wal.manifest",
+                _write_domain("manifest"),
                 {key: value for key, value in raw.items() if key != "manifest_hash"},
             )
             self._atomic_write(self.root / "manifest.json", raw)
@@ -1426,10 +1464,9 @@ class StateWAL:
                 if model is None:
                     raise ValueError
                 record = model.model_validate_json(_canonical(raw))
-                record_hash = _record_json(record, f"suzka.state-wal.{kind}")[1]
-                if (
-                    not _HASH_RE.fullmatch(record.record_hash)
-                    or record.record_hash != record_hash
+                record_hash = record.record_hash
+                if not _HASH_RE.fullmatch(record_hash) or not _record_hash_is_valid(
+                    record, str(kind), record_hash
                 ):
                     raise ValueError
                 if record.record_id in ids or (
@@ -1557,7 +1594,7 @@ class StateWAL:
             previous_record_hash=inspection.record_hashes[-1],
             record_hash="0" * 64,
         )
-        raw, record_hash = _record_json(record, "suzka.state-wal.transition")
+        raw, record_hash = _record_json(record, _write_domain("transition"))
         record = record.model_copy(update={"record_hash": record_hash})
         path = self._generation_path(inspection.active_manifest.active_generation_id)
         parent_descriptor = -1
@@ -1675,7 +1712,7 @@ class StateWAL:
         )
         raw = anchor_base.model_dump(mode="json")
         raw["anchor_hash"] = _domain_hash(
-            "suzka.state-wal.boot-anchor",
+            _write_domain("boot-anchor"),
             {key: value for key, value in raw.items() if key != "anchor_hash"},
         )
         self._atomic_write(self.root / "boot_anchor.json", raw)
@@ -1685,11 +1722,11 @@ class StateWAL:
         try:
             raw = json.loads(self._read_regular(self.root / "boot_anchor.json"))
             anchor = BootAnchor.model_validate_json(_canonical(raw))
-            expected = _domain_hash(
-                "suzka.state-wal.boot-anchor",
+            if not _hash_is_valid(
+                "boot-anchor",
                 {key: value for key, value in raw.items() if key != "anchor_hash"},
-            )
-            if anchor.anchor_hash != expected:
+                anchor.anchor_hash,
+            ):
                 raise ValueError
             return anchor
         except Exception:
@@ -1762,11 +1799,12 @@ class StateWAL:
                 if model is None:
                     raise ValueError
                 record = model.model_validate_json(_canonical(raw))
-                computed_hash = _record_json(record, f"suzka.state-wal.{kind}")[1]
                 if (
                     record.record_id in seen
                     or not _HASH_RE.fullmatch(record.record_hash)
-                    or record.record_hash != computed_hash
+                    or not _record_hash_is_valid(
+                        record, str(kind), record.record_hash
+                    )
                     or (
                         isinstance(record, TransitionRecord)
                         and record.event_id in seen_events
@@ -1830,7 +1868,7 @@ class StateWAL:
                 previous_hash = record.record_hash
                 if record.record_id == record_id:
                     if (
-                        computed_hash != record_hash
+                        record.record_hash != record_hash
                         or snapshot.last_processed_event_sequence != snapshot_sequence
                         or self._snapshot_hash_value(snapshot) != snapshot_hash
                     ):
