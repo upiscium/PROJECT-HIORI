@@ -65,6 +65,13 @@ class PropositionPolarity(str, Enum):
     DENIES = "denies"
 
 
+# Rename dual-read phase: the WRITE spelling stays the legacy value; the new
+# spelling is read as the same member (``SemanticCode._missing_``).  A later PR
+# flips ``_SELF_IDENTITY_WRITE`` and swaps the roles.
+_SELF_IDENTITY_WRITE: Final = "subject_identity_suzka"
+SELF_IDENTITY_ACCEPTED: Final = ("subject_identity_suzka", "subject_identity_hiori")
+
+
 class SemanticCode(str, Enum):
     """Finite semantic atoms, not text, source proof or operator-authored traits."""
 
@@ -73,7 +80,7 @@ class SemanticCode(str, Enum):
     NARRATIVE_ROLE_PARTNER = "conversation_partner_role_in_episode"
     NARRATIVE_REINTERPRETATION = "reinterpret_episode_as_subjectively_uncertain"
     NARRATIVE_CONTRADICTION = "conflicting_first_person_interpretations"
-    SELF_IDENTITY_SUZKA = "subject_identity_suzka"
+    SELF_IDENTITY_SUZKA = _SELF_IDENTITY_WRITE
     SELF_ROLE_ASSISTANT = "subject_role_assistant"
     SELF_ROLE_PARTNER = "subject_role_conversation_partner"
     SELF_TRAIT_CAUTIOUS = "subject_possibly_cautious"
@@ -81,6 +88,12 @@ class SemanticCode(str, Enum):
     SELF_LIMITATION_UNVERIFIED_COMPETENCE = "subject_lacks_verified_task_competence"
     SELF_LIMITATION_DIRECT_ACTION = "subject_lacks_independent_external_action"
     SELF_EPISTEMIC_TASK_UNVERIFIED = "subject_task_competence_is_unknown"
+
+    @classmethod
+    def _missing_(cls, value: object) -> SemanticCode | None:
+        if type(value) is str and value in SELF_IDENTITY_ACCEPTED:
+            return cls.SELF_IDENTITY_SUZKA
+        return None
 
 
 @dataclass(frozen=True, slots=True)

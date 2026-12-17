@@ -96,7 +96,10 @@ API_PREFIX: Final = "/api/r18"
 PAGE_PATH: Final = "/api/r18/approve"
 SCRIPT_PATH: Final = "/api/r18/approve.js"
 STATIC_PATHS: Final = frozenset({PAGE_PATH, SCRIPT_PATH})
+# Rename dual-read phase: ``DATA_HEADER`` is the legacy (written / documented)
+# name; a request may carry EITHER name.  A later PR flips the primary.
 DATA_HEADER: Final = "x-suzka-r18"
+DATA_HEADERS_ACCEPTED: Final = ("x-suzka-r18", "x-hiori-r18")
 MAX_BODY_BYTES: Final = 16 * 1024
 # Hard limits (§4): every accepted data request, and confirms.  Reviews use
 # ``R18Settings.approval_reviews_per_minute``.
@@ -235,7 +238,10 @@ def check_request(
     if method == "GET" and path in STATIC_PATHS:
         return None
     # 2. data requests.
-    if headers.get(DATA_HEADER) != ["1"]:
+    # Both names count as ONE header: all values pooled must be exactly one "1",
+    # so a pair (even equal, even conflicting) or a repeat is refused.
+    data_values = [v for name in DATA_HEADERS_ACCEPTED for v in headers.get(name, [])]
+    if data_values != ["1"]:
         return Refusal.DATA_HEADER
     origins = headers.get("origin", [])
     if len(origins) > 1 or (origins and origins[0] not in config.origins):
