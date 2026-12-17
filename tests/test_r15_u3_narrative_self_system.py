@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import suzka.r15.narrative_self_system as narrative_module
-from suzka.r15.bounds import derive_r15_schema_budget
-from suzka.r15.common import (
+import hiori.r15.narrative_self_system as narrative_module
+from hiori.r15.bounds import derive_r15_schema_budget
+from hiori.r15.common import (
     Accessibility,
     ClaimedOrigin,
     EventRef,
@@ -25,7 +25,7 @@ from suzka.r15.common import (
     SourceLifecycle,
     SourceWitness,
 )
-from suzka.r15.contracts import (
+from hiori.r15.contracts import (
     ClaimMeaning,
     NarrativeClaim,
     NarrativeClaimKind,
@@ -36,7 +36,7 @@ from suzka.r15.contracts import (
     SemanticReferentKind,
     current_semantic_producer,
 )
-from suzka.r15.narrative_self_system import (
+from hiori.r15.narrative_self_system import (
     MAX_NARRATIVE_BOUNDARY_RECEIPTS,
     NarrativeAvailability,
     NarrativeBoundaryResult,
@@ -295,13 +295,13 @@ def test_r15_u3_test_only_conflict_and_accessibility_representations_do_not_admi
 
 
 def test_r15_u3_scope_excludes_effectful_sources_and_later_owner_writes() -> None:
-    module = ROOT / "suzka" / "r15" / "narrative_self_system.py"
+    module = ROOT / "hiori" / "r15" / "narrative_self_system.py"
     tree = ast.parse(module.read_text(encoding="utf-8"))
     imports = [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     assert not any(name.startswith((
-        "suzka.runtime", "suzka.memory", "suzka.api", "suzka.models",
-        "suzka.cognition", "suzka.motivation", "suzka.attention",
-        "suzka.metacognition", "suzka.identity", "suzka.r15.relationship_system",
+        "hiori.runtime", "hiori.memory", "hiori.api", "hiori.models",
+        "hiori.cognition", "hiori.motivation", "hiori.attention",
+        "hiori.metacognition", "hiori.identity", "hiori.r15.relationship_system",
     )) for name in imports)
     assert not any(isinstance(node, ast.Name) and node.id in {
         "uuid4", "datetime", "AgentStateSnapshotV10", "GoalSystem", "Decision",
@@ -309,7 +309,7 @@ def test_r15_u3_scope_excludes_effectful_sources_and_later_owner_writes() -> Non
     assert not any(hasattr(NarrativeSelfSystem(), name) for name in (
         "adopt_claim", "create_episode", "restore_snapshot", "set_importance", "change_accessibility"
     ))
-    assert "suzka.r15.narrative_self_system" not in (ROOT / "suzka" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
+    assert "hiori.r15.narrative_self_system" not in (ROOT / "hiori" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
     budget = derive_r15_schema_budget()
     assert budget.v10_with_reserve_bytes == 133_726_597
     assert budget.remaining_beyond_reserve_bytes == 491_131

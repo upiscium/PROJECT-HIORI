@@ -11,27 +11,27 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.successor_policy import SuccessorRow
-from suzka.r17 import expectation_issuer as expectation_module
-from suzka.r17.contracts import ExpectedObservationV1
-from suzka.r17.expectation_issuer import (
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.successor_policy import SuccessorRow
+from hiori.r17 import expectation_issuer as expectation_module
+from hiori.r17.contracts import ExpectedObservationV1
+from hiori.r17.expectation_issuer import (
     MAX_SCANS_PER_STARTUP,
     ExpectationCommitStatus,
     ExpectationIssuerV1,
     R17ExpectationReason,
     _ExpectationResult,
 )
-from suzka.r18.contracts import payload_digest
-from suzka.r18.intent_issuer import IntentIssueStatus, R18IntentReason, _IntentIssueResult
-from suzka.runtime.agent_runtime import (
+from hiori.r18.contracts import payload_digest
+from hiori.r18.intent_issuer import IntentIssueStatus, R18IntentReason, _IntentIssueResult
+from hiori.runtime.agent_runtime import (
     AgentEventOutcome,
     AgentEventType,
     AgentRuntimeDurabilityError,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
     EventJournalAdmissionStatus,
@@ -325,7 +325,7 @@ def test_crash_after_prepare_is_tombstoned_then_recommitted(tmp_path) -> None:  
 
 
 def test_crash_after_internal_commit_rolls_forward_then_existing(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_participant import SubjectHistoryRecordParticipant
+    from hiori.r16.history_participant import SubjectHistoryRecordParticipant
 
     settings = _settings(tmp_path / "crash-finalize")
     with TestClient(_app(settings)) as client:
@@ -511,7 +511,7 @@ class _FakeExpectation(ip16a2._FakeOwner):
 
 
 def _driver():  # type: ignore[no-untyped-def]
-    from suzka.r16.driver import R16Driver
+    from hiori.r16.driver import R16Driver
 
     intent = ip16a2._FakeOwner()
     expectation = _FakeExpectation()

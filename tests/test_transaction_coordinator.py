@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 
-from suzka.runtime import (
+from hiori.runtime import (
     AbortOutcome,
     AgentEvent,
     AgentEventSource,
@@ -32,7 +32,7 @@ from suzka.runtime import (
     TransactionPreparationError,
     TransactionKind,
 )
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
 
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)

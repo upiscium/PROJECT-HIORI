@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     GlobalEmotionProjection,
     project_attention_candidates,
     project_commitment,
@@ -20,7 +20,7 @@ from suzka.attention.adapters import (
     project_motivation,
     project_working_memory,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_MAX_RENDERED_ITEM_BYTES,
     ATTENTION_PROMPT_BUDGET_BYTES,
     AttentionSourceKind,
@@ -30,23 +30,23 @@ from suzka.attention.common import (
     canonical_json,
     digest_payload,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateProjection,
     AttentionContinuity,
     AttentionEvent,
     AttentionSignalVector,
     AttentionTarget,
 )
-from suzka.attention.policy import AttentionSignalDimension, compete_attention
-from suzka.context_contracts import ContextRelation
-from suzka.emotion_contracts import EmotionState
-from suzka.motivation.common import Deadline
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.motivation.commitment_system import CommitmentSystemSnapshot
-from suzka.motivation.goal import GoalLifecycle
-from suzka.motivation.goal_system import GoalSystemSnapshot
-from suzka.motivation.motivation import MotivationLifecycle
-from suzka.motivation.projection import (
+from hiori.attention.policy import AttentionSignalDimension, compete_attention
+from hiori.context_contracts import ContextRelation
+from hiori.emotion_contracts import EmotionState
+from hiori.motivation.common import Deadline
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.motivation.commitment_system import CommitmentSystemSnapshot
+from hiori.motivation.goal import GoalLifecycle
+from hiori.motivation.goal_system import GoalSystemSnapshot
+from hiori.motivation.motivation import MotivationLifecycle
+from hiori.motivation.projection import (
     CommitmentPromptEntry,
     GoalPromptEntry,
     MotivationPromptEntry,
@@ -54,8 +54,8 @@ from suzka.motivation.projection import (
     _goal_value,
     _motivation_value,
 )
-from suzka.motivation.system import MotivationSystemSnapshot
-from suzka.working_memory_contracts import (
+from hiori.motivation.system import MotivationSystemSnapshot
+from hiori.working_memory_contracts import (
     MAX_ITEM_CAPACITY,
     MAX_PROJECTION_BYTES,
     WorkingMemoryDecision,
@@ -199,13 +199,13 @@ def test_adapter_import_is_dependency_neutral_in_a_fresh_process() -> None:
     script = """
 import sys
 from datetime import UTC, datetime
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     GlobalEmotionProjection,
     project_attention_candidates,
     project_global_emotion,
 )
-from suzka.attention.contracts import AttentionEvent
-from suzka.emotion_contracts import EmotionState
+from hiori.attention.contracts import AttentionEvent
+from hiori.emotion_contracts import EmotionState
 
 assert GlobalEmotionProjection is not None
 assert project_attention_candidates is not None
@@ -214,15 +214,15 @@ assert project_global_emotion(
     event=AttentionEvent('attention:clean', 1, datetime(2026, 1, 1, tzinfo=UTC)),
 )
 for prefix in (
-    'suzka.runtime', 'suzka.models', 'suzka.body', 'suzka.cognition',
-    'suzka.scheduler', 'torch', 'transformers', 'peft',
+    'hiori.runtime', 'hiori.models', 'hiori.body', 'hiori.cognition',
+    'hiori.scheduler', 'torch', 'transformers', 'peft',
 ):
     assert not any(
         name == prefix or name.startswith(prefix + '.') for name in sys.modules
     ), prefix
 """
     environment = os.environ.copy()
-    environment.pop("SUZKA_CONFIG_PATH", None)
+    environment.pop("HIORI_CONFIG_PATH", None)
     result = subprocess.run(
         [sys.executable, "-c", script],
         check=False,
@@ -283,7 +283,7 @@ def test_selected_working_memory_row_is_exact_and_may_exceed_prompt_budget() -> 
     assert projection.rendered_bytes > ATTENTION_PROMPT_BUDGET_BYTES
     assert projection.rendered_bytes <= ATTENTION_MAX_RENDERED_ITEM_BYTES
     assert projection.rendered_digest == digest_payload(
-        b"PROJECT-SUZKA:R14:ATTENTION-WM-ROW:V1\0", row
+        b"PROJECT-HIORI:R14:ATTENTION-WM-ROW:V1\0", row
     )
     assert content not in repr(projection)
 

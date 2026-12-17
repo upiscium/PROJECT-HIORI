@@ -14,9 +14,9 @@ from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
-from suzka.r16.driver import IDLE_WAIT_LIMIT_SECONDS
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r16.driver import IDLE_WAIT_LIMIT_SECONDS
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 from test_r16_ip4c_past_retention import app  # noqa: F401
 from test_r16_ip6b_driver import (  # noqa: F401

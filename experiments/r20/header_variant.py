@@ -1,4 +1,4 @@
-"""Lab-only REPLY-STYLE header variants (observation only; nothing under ``suzka/`` changes).
+"""Lab-only REPLY-STYLE header variants (observation only; nothing under ``hiori/`` changes).
 
 ``HeaderVariantProvider`` wraps a model provider and appends the lines of a NAMED preset to the SYSTEM
 header text right before the model call, for every path the production chat uses:
@@ -22,7 +22,7 @@ import threading
 from typing import Any
 
 from experiments.r20.guards import GuardRefusal
-from suzka.persona.prompt_builder import PROMPT_HEADER
+from hiori.persona.prompt_builder import PROMPT_HEADER
 
 NO_FORCED_QUESTION = (
     "Do not end every reply with a question. Ask a question only when you need information or are "

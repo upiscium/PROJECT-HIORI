@@ -8,8 +8,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.experience import (
+from hiori.config import Settings, load_settings
+from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceAppraisalReasonCode,
     ExperienceEmotionContributions,
@@ -23,26 +23,26 @@ from suzka.experience import (
     ExperienceRevisionRecord,
     experience_record_digest,
 )
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.episodic_participant import (
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.episodic_participant import (
     EpisodicWrite,
     MemoryEpisodicParticipant,
 )
-from suzka.memory.experience_store import ExperienceStore
-from suzka.memory.semantic_lifecycle import (
+from hiori.memory.experience_store import ExperienceStore
+from hiori.memory.semantic_lifecycle import (
     SemanticLifecycle,
     SemanticRevision,
     SemanticRevisionOperation,
     SemanticRevisionReason,
     semantic_content_digest,
 )
-from suzka.memory.semantic_store import SemanticStore
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
-from suzka.models import ModelProvider
-from suzka.persona.prompt_builder import PromptBuilder
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.memory.semantic_store import SemanticStore
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.models import ModelProvider
+from hiori.persona.prompt_builder import PromptBuilder
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateSnapshotV2,
     AgentStateSnapshotV3,
     AgentStateStore,
@@ -52,8 +52,8 @@ from suzka.runtime.agent_state import (
     WorkingMemoryItemSnapshot,
     WorkingMemorySnapshot,
 )
-from suzka.runtime.context import ContextRegistry
-from suzka.runtime.event_journal import (
+from hiori.runtime.context import ContextRegistry
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalAppendError,
     EventJournalAppendStage,
@@ -64,18 +64,18 @@ from suzka.runtime.event_journal import (
     ParticipantRequirement,
     TransactionKind,
 )
-from suzka.runtime.startup_reconciliation import (
+from hiori.runtime.startup_reconciliation import (
     StartupReconciliationCoordinator,
     StartupReconciliationError,
 )
-from suzka.runtime.state_recovery import StateRecoveryCoordinator, StateRecoveryError
-from suzka.runtime.state_wal import StateWAL
-from suzka.runtime.transaction_coordinator import (
+from hiori.runtime.state_recovery import StateRecoveryCoordinator, StateRecoveryError
+from hiori.runtime.state_wal import StateWAL
+from hiori.runtime.transaction_coordinator import (
     CoordinatedResult,
     TransactionBinding,
     TransactionCoordinator,
 )
-from suzka.runtime.working_memory import (
+from hiori.runtime.working_memory import (
     WorkingMemory,
     WorkingMemorySourceKind,
     working_memory_item_id,

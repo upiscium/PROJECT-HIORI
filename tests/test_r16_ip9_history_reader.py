@@ -11,18 +11,18 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_codec import GENESIS  # noqa: E402
-from suzka.r16.history_participant import (  # noqa: E402
+from hiori.r16.history_codec import GENESIS  # noqa: E402
+from hiori.r16.history_participant import (  # noqa: E402
     JournalCommitProofSource,
     SubjectHistoryParticipant,
 )
-from suzka.r16.history_reader import (  # noqa: E402
+from hiori.r16.history_reader import (  # noqa: E402
     HeadBlockReason,
     HeadStatus,
     SubjectHistoryReader,
     project_head,
 )
-from suzka.r16.history_store import SubjectHistoryStore  # noqa: E402
+from hiori.r16.history_store import SubjectHistoryStore  # noqa: E402
 from test_r16_ip9_history_adoption import PAGES, _adopt  # noqa: E402
 from test_r16_ip9_subject_history import (  # noqa: E402
     OTHER_INCARNATION,
@@ -181,7 +181,7 @@ def test_lineage_gap_and_other_incarnations_are_not_sources(tmp_path: Path) -> N
 
 def test_aborted_operations_are_ignored(tmp_path: Path) -> None:
     world = _World(tmp_path)
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
     event, decision = world.decision("aborted", intent="a" * 64)
     _prepared(world.journal, event, world.participant(decision))

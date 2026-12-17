@@ -13,13 +13,13 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import qlora_worker as worker
-from suzka.learning.qlora_command import FIXED, training_command, training_environment
-from suzka.learning.training_bundle import BundleSpec, build_bundle, verify_bundle, write_bundle
-from suzka.learning.training_governance import Adoption, CandidateRecord, govern
-from suzka.learning.training_job_runner import JobRunner
-from suzka.learning.training_job_store import JobState, JobStore, Requester
-from suzka.learning.training_result import ResultRefusal, validate_result
+from hiori.learning import qlora_worker as worker
+from hiori.learning.qlora_command import FIXED, training_command, training_environment
+from hiori.learning.training_bundle import BundleSpec, build_bundle, verify_bundle, write_bundle
+from hiori.learning.training_governance import Adoption, CandidateRecord, govern
+from hiori.learning.training_job_runner import JobRunner
+from hiori.learning.training_job_store import JobState, JobStore, Requester
+from hiori.learning.training_result import ResultRefusal, validate_result
 
 REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,11 +158,11 @@ def test_the_command_has_no_shell_and_only_an_allow_listed_environment(tmp_path:
     secrets = {"PATH": "/bin", "LD_LIBRARY_PATH": "/lib", "ANTHROPIC_API_KEY": "x", "GITHUB_TOKEN": "y", "HTTPS_PROXY": "z", "HOME": "/home/u"}
     build = training_command(ROOT, tmp_path / "hf", backend="fixture", python="/usr/bin/python3", parent_environment=secrets,
                              extra_environment={"CUDA_VISIBLE_DEVICES": ""})
-    from suzka.learning.training_job_store import TrainingJob
+    from hiori.learning.training_job_store import TrainingJob
 
     job = TrainingJob("job-" + "1" * 32, "bundle-" + "a" * 32, Requester.HUMAN, JobState.QUEUED, "t", "t", "REQUESTED", None, None, None, None, None, None)
     command = build(job, tmp_path / "b" / job.bundle_id, tmp_path / "jobs" / job.job_id)
-    assert list(command.argv)[:3] == ["/usr/bin/python3", "-m", "suzka.learning.qlora_worker"]
+    assert list(command.argv)[:3] == ["/usr/bin/python3", "-m", "hiori.learning.qlora_worker"]
     assert "--backend" in command.argv and "fixture" in command.argv and all(isinstance(a, str) for a in command.argv)
     environment = dict(command.env)
     assert set(environment) == {"PATH", "LD_LIBRARY_PATH", *FIXED, "HF_HOME", "PYTHONPATH", "CUDA_VISIBLE_DEVICES", "HOME", "TRITON_CACHE_DIR"}

@@ -14,10 +14,10 @@ import time
 
 import pytest
 
-from suzka.delegation import cli
-from suzka.delegation.contracts import ContractRefusal, Reason, State
-from suzka.delegation.ledger import DelegationLedger
-from suzka.delegation.trigger import DelegationTrigger
+from hiori.delegation import cli
+from hiori.delegation.contracts import ContractRefusal, Reason, State
+from hiori.delegation.ledger import DelegationLedger
+from hiori.delegation.trigger import DelegationTrigger
 
 T0 = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
 
@@ -344,7 +344,7 @@ def test_stop_is_prompt_and_a_repeated_error_is_logged_once(tmp_path: Path, capl
 
 
 def test_stop_gives_up_on_a_stuck_tick_and_reports_it_alive(tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch) -> None:
-    from suzka.delegation import trigger as trigger_module
+    from hiori.delegation import trigger as trigger_module
 
     monkeypatch.setattr(trigger_module, "_JOIN_GRACE_S", 0.0)
     ledger = DelegationLedger(tmp_path / "stuck.sqlite3", busy_timeout=0.2)
@@ -365,7 +365,7 @@ def test_stop_gives_up_on_a_stuck_tick_and_reports_it_alive(tmp_path: Path, capl
         trigger.stop()
     assert time.monotonic() - started < 3
     assert len([r for r in caplog.records if "did not stop in time" in r.getMessage()]) == 1
-    assert trigger.threads_alive() == ("suzka-delegation-trigger",)
+    assert trigger.threads_alive() == ("hiori-delegation-trigger",)
     release.set()
     deadline = time.monotonic() + 5
     while trigger.threads_alive() and time.monotonic() < deadline:
@@ -385,7 +385,7 @@ def test_thread_fires_on_its_own_and_stops_cleanly(tmp_path: Path) -> None:
     trigger.start()
     trigger.start()  # no second thread
     try:
-        assert trigger.threads_alive() == ("suzka-delegation-trigger",)
+        assert trigger.threads_alive() == ("hiori-delegation-trigger",)
         end = time.monotonic() + 10
         while not ledger.list_notifications() and time.monotonic() < end:
             time.sleep(0.02)
@@ -514,14 +514,14 @@ def test_cli_follows_the_config_flag(tmp_path: Path) -> None:
 # ------------------------------------------------------------------------ firing never calls the model (inference 0)
 
 
-ALLOWED_SUZKA = ("suzka.delegation", "suzka.runtime.thread_liveness", "suzka.config")  # everything else in suzka is forbidden
+ALLOWED_HIORI = ("hiori.delegation", "hiori.runtime.thread_liveness", "hiori.config")  # everything else in hiori is forbidden
 
 
 def imported_modules(path: Path) -> tuple[set[str], list[str]]:
     """Every module a file may import (absolute and relative, ``from m import x`` as both ``m`` and ``m.x``) and the
     dynamic-import spellings it uses."""
 
-    package = "suzka.delegation"
+    package = "hiori.delegation"
     modules: set[str] = set()
     dynamic: list[str] = []
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -542,11 +542,11 @@ def imported_modules(path: Path) -> tuple[set[str], list[str]]:
 
 
 def stray_modules(modules: set[str]) -> set[str]:
-    return {m for m in modules if m.startswith("suzka") and not m.startswith(ALLOWED_SUZKA) and m != "suzka"}
+    return {m for m in modules if m.startswith("hiori") and not m.startswith(ALLOWED_HIORI) and m != "hiori"}
 
 
 def test_the_delegation_package_imports_no_model_runtime_api_or_journal_module() -> None:
-    root = Path(__file__).resolve().parents[1] / "suzka" / "delegation"
+    root = Path(__file__).resolve().parents[1] / "hiori" / "delegation"
     for path in root.glob("*.py"):
         modules, dynamic = imported_modules(path)
         assert dynamic == [], (path.name, dynamic)
@@ -555,12 +555,12 @@ def test_the_delegation_package_imports_no_model_runtime_api_or_journal_module()
 
 def test_the_import_guard_catches_the_spellings_it_must(tmp_path: Path) -> None:
     sample = tmp_path / "x.py"
-    sample.write_text("from suzka.runtime import agent_runtime\nfrom ..r19 import contracts\nfrom . import ledger\nimport importlib\n"
-                      "importlib.import_module('suzka.api')\nfrom suzka.api import server\nimport suzka.journal\n", encoding="utf-8")
+    sample.write_text("from hiori.runtime import agent_runtime\nfrom ..r19 import contracts\nfrom . import ledger\nimport importlib\n"
+                      "importlib.import_module('hiori.api')\nfrom hiori.api import server\nimport hiori.journal\n", encoding="utf-8")
     modules, dynamic = imported_modules(sample)
     stray = stray_modules(modules)
-    assert {"suzka.runtime.agent_runtime", "suzka.r19.contracts", "suzka.api.server", "suzka.journal"} <= stray
-    assert "suzka.delegation.ledger" in modules and "suzka.delegation.ledger" not in stray
+    assert {"hiori.runtime.agent_runtime", "hiori.r19.contracts", "hiori.api.server", "hiori.journal"} <= stray
+    assert "hiori.delegation.ledger" in modules and "hiori.delegation.ledger" not in stray
     assert set(dynamic) == {"importlib", "import_module"}
 
 
@@ -584,7 +584,7 @@ def test_firing_in_the_real_app_makes_zero_model_calls(tmp_path: Path) -> None:
     provider = RecordingProvider()
     with _client(tmp_path, settings=settings, provider=provider) as client:
         trigger = client.app.state.delegation_trigger
-        assert trigger.threads_alive() == ("suzka-delegation-trigger",)
+        assert trigger.threads_alive() == ("hiori-delegation-trigger",)
         provider.calls.clear()  # startup may touch the provider; only what happens from here counts
         ledger = DelegationLedger(settings.delegation.path)
         now = datetime.now(UTC)

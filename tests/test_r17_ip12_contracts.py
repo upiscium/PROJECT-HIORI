@@ -1,6 +1,6 @@
 """IP-12: R17 pure forecast / assessment / feedback values (D-R17 D1, #367).
 
-Every value built here is a FIXTURE ONLY. None of it is evidence that SUZKA
+Every value built here is a FIXTURE ONLY. None of it is evidence that HIORI
 learned anything from a real environment (#367 D0 acceptance matrix).
 """
 
@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-import suzka.r17 as r17
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.successor_policy import FeedbackState, LedgerState
-from suzka.r17 import contracts
-from suzka.r17.contracts import (
+import hiori.r17 as r17
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.successor_policy import FeedbackState, LedgerState
+from hiori.r17 import contracts
+from hiori.r17.contracts import (
     MAX_RECORD_BYTES,
     Comparison,
     Contributor,
@@ -664,10 +664,10 @@ def test_r17_imports_stay_pure() -> None:
         "dataclasses",
         "enum",
         "typing",
-        "suzka.limits",
-        "suzka.r16.contracts",
-        "suzka.r16.history_codec",
-        "suzka.r16.successor_policy",
+        "hiori.limits",
+        "hiori.r16.contracts",
+        "hiori.r16.history_codec",
+        "hiori.r16.successor_policy",
     }
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     assert set(r17.__all__) == {

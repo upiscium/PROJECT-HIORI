@@ -8,13 +8,13 @@ from threading import Event, Thread
 
 import pytest
 
-import suzka.attention.system as system_module
-from suzka.attention.adapters import project_working_memory
-from suzka.attention.bounds import maximum_attention_continuity_fixture
-from suzka.attention.contracts import AttentionContinuity, AttentionEvent
-from suzka.attention.system import AttentionSystem
-from suzka.working_memory_contracts import WorkingMemoryDecisionReason
-from suzka.runtime.attention_state_port import (
+import hiori.attention.system as system_module
+from hiori.attention.adapters import project_working_memory
+from hiori.attention.bounds import maximum_attention_continuity_fixture
+from hiori.attention.contracts import AttentionContinuity, AttentionEvent
+from hiori.attention.system import AttentionSystem
+from hiori.working_memory_contracts import WorkingMemoryDecisionReason
+from hiori.runtime.attention_state_port import (
     AttentionRestoreTransaction,
     AttentionStatePort,
 )

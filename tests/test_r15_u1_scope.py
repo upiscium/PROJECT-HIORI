@@ -4,18 +4,18 @@ import ast
 from pathlib import Path
 import re
 
-from suzka.r15.bounds import derive_r15_schema_budget
+from hiori.r15.bounds import derive_r15_schema_budget
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCUMENT = ROOT / "docs" / "r15-u1-contract.md"
-R15 = ROOT / "suzka" / "r15"
+R15 = ROOT / "hiori" / "r15"
 
 
 def test_r15_u1_pure_modules_are_not_runtime_producers() -> None:
     forbidden = (
-        "suzka.runtime", "suzka.memory", "suzka.api", "suzka.models",
-        "suzka.cognition", "suzka.decision", "suzka.action", "suzka.scheduler",
+        "hiori.runtime", "hiori.memory", "hiori.api", "hiori.models",
+        "hiori.cognition", "hiori.decision", "hiori.action", "hiori.scheduler",
         "k" + "agya", "fastapi", "torch", "transformers", "requests",
     )
     for path in (R15 / "__init__.py", R15 / "common.py", R15 / "contracts.py", R15 / "stance.py", R15 / "bounds.py"):
@@ -45,49 +45,49 @@ def test_r15_u1_pure_modules_are_not_runtime_producers() -> None:
     # deliberately narrow, private U5 state-port consumer. New r15 imports
     # outside these exact three runtime owners remain forbidden.
     permitted_r15_runtime_imports = {
-        ROOT / "suzka" / "api" / "server.py": {
-            "suzka.r15.qualified_proposal": {
+        ROOT / "hiori" / "api" / "server.py": {
+            "hiori.r15.qualified_proposal": {
                 "QualifiedNarrativeSourceGate", "QualifiedProposalUnavailable",
             },
         },
-        ROOT / "suzka" / "runtime" / "r15_interpretation_reader.py": {
-            "suzka.r15.state_port": {"R15StatePort", "R15InterpretationRead"},
+        ROOT / "hiori" / "runtime" / "r15_interpretation_reader.py": {
+            "hiori.r15.state_port": {"R15StatePort", "R15InterpretationRead"},
         },
-        ROOT / "suzka" / "runtime" / "main_loop.py": {
-            "suzka.r15.state_port": {"R15StatePort"},
-            "suzka.r15.scoped_interaction": {"neutral_prompt_line"},
+        ROOT / "hiori" / "runtime" / "main_loop.py": {
+            "hiori.r15.state_port": {"R15StatePort"},
+            "hiori.r15.scoped_interaction": {"neutral_prompt_line"},
         },
-        ROOT / "suzka" / "runtime" / "agent_state.py": {
-            "suzka.r15.contracts": {
+        ROOT / "hiori" / "runtime" / "agent_state.py": {
+            "hiori.r15.contracts": {
                 "NarrativeSelfState", "RelationshipState", "SelfModelState",
             },
-            "suzka.r15.state_port": {
+            "hiori.r15.state_port": {
                 "R15StatePort", "R15TechnicalSnapshot",
             },
-            "suzka.r15.bounds": {"derive_r15_schema_budget"},
-            "suzka.r15.continuity_state": {
+            "hiori.r15.bounds": {"derive_r15_schema_budget"},
+            "hiori.r15.continuity_state": {
                 "NarrativeContinuation", "MAX_CHECKPOINT_BYTES", "checkpoint_max_bytes",
             },
         },
     }
-    for path in (ROOT / "suzka").rglob("*.py"):
+    for path in (ROOT / "hiori").rglob("*.py"):
         if R15 in path.parents:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                assert all(not alias.name.startswith("suzka.r15") for alias in node.names), path
+                assert all(not alias.name.startswith("hiori.r15") for alias in node.names), path
             elif isinstance(node, ast.ImportFrom):
                 module_name = node.module or ""
-                if module_name.startswith("suzka.r15"):
+                if module_name.startswith("hiori.r15"):
                     approved = permitted_r15_runtime_imports.get(path, {}).get(module_name)
                     assert approved is not None, (path, module_name)
                     assert all(alias.name in approved for alias in node.names), (path, module_name)
-                if node.module == "suzka":
+                if node.module == "hiori":
                     assert all(alias.name != "r15" for alias in node.names), path
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "__import__":
-                assert not any(isinstance(arg, ast.Constant) and arg.value == "suzka.r15" for arg in node.args), path
-    main_loop = (ROOT / "suzka" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
+                assert not any(isinstance(arg, ast.Constant) and arg.value == "hiori.r15" for arg in node.args), path
+    main_loop = (ROOT / "hiori" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
     assert "RelationshipSystem(" not in main_loop
     assert "NarrativeSelfSystem(" not in main_loop
     assert "_review_committed_turns(" not in main_loop

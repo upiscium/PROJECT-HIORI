@@ -11,7 +11,7 @@ import chromadb
 import pytest
 from chromadb.config import Settings
 
-from suzka import chroma_catalog_preflight as p
+from hiori import chroma_catalog_preflight as p
 
 
 def _identity(path: Path) -> p.Identity:

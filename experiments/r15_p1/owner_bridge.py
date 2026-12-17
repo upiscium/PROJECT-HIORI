@@ -21,16 +21,16 @@ from experiments.r15_p1.protocol import (
     parse_candidate,
     s1_request,
 )
-from suzka.experience import ExperienceLifecycle, experience_record_digest
-from suzka.memory import DualMemorySystem, ExperienceStore
-from suzka.memory.dual_memory_system import (
+from hiori.experience import ExperienceLifecycle, experience_record_digest
+from hiori.memory import DualMemorySystem, ExperienceStore
+from hiori.memory.dual_memory_system import (
     EpisodicMemoryReadError,
     EpisodicMemoryFormatError,
 )
-from suzka.memory.experience_store import ExperienceStoreError
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.memory.memory_schema import MemoryRecordType
-from suzka.r15.common import (
+from hiori.memory.experience_store import ExperienceStoreError
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.memory.memory_schema import MemoryRecordType
+from hiori.r15.common import (
     Accessibility,
     ClaimedOrigin,
     EventRef,
@@ -43,16 +43,16 @@ from suzka.r15.common import (
     SourceLifecycle,
     SourceWitness,
 )
-from suzka.r15.contracts import (
+from hiori.r15.contracts import (
     NarrativeEpisode,
     NarrativeLink,
     NarrativeLinkKind,
     NarrativeSelfState,
 )
-from suzka.runtime.event_journal import EventJournal, EventLifecycle, EventJournalError
+from hiori.runtime.event_journal import EventJournal, EventLifecycle, EventJournalError
 
 ZERO_DIGEST = "0" * 64
-DOMAIN = b"SUZKA:R15:P1b:EXPERIMENTAL-OPTION:V1\0"
+DOMAIN = b"HIORI:R15:P1b:EXPERIMENTAL-OPTION:V1\0"
 AUTHORITATIVE = False  # deliberately never an R15 owner or SourceSetVerified
 MAX_TEST_EXPERIENCES = 16
 

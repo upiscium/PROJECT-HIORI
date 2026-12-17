@@ -11,15 +11,15 @@ from threading import Event, Thread
 
 import pytest
 
-import suzka.attention.system as system_module
-from suzka.attention.adapters import GlobalEmotionProjection
-from suzka.attention.bounds import (
+import hiori.attention.system as system_module
+from hiori.attention.adapters import GlobalEmotionProjection
+from hiori.attention.bounds import (
     ATTENTION_STATE_MAX_VALUE_BYTES,
     attention_candidate_capacity_by_kind,
     derive_attention_schema_size_budget,
     maximum_attention_continuity_fixture,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_MAX_COUNTER,
     ATTENTION_MAX_EVENT_RECEIPTS,
     ATTENTION_MAX_EVENT_SEQUENCE,
@@ -31,7 +31,7 @@ from suzka.attention.common import (
     CandidateAvailability,
     SourceDigestKind,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateContinuity,
     AttentionCandidateProjection,
     AttentionContinuity,
@@ -44,11 +44,11 @@ from suzka.attention.contracts import (
     AttentionTarget,
     attention_state_digest,
 )
-from suzka.attention.policy import (
+from hiori.attention.policy import (
     AttentionCompetitionResult,
     AttentionUnfinishedOverflowError,
 )
-from suzka.attention.system import AttentionReplayConflict, AttentionSystem
+from hiori.attention.system import AttentionReplayConflict, AttentionSystem
 
 
 NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
@@ -900,19 +900,19 @@ def test_full_schema_fixture_fits_value_bound_and_system_import_stays_local() ->
 import importlib
 import sys
 
-module = importlib.import_module("suzka.attention.system")
+module = importlib.import_module("hiori.attention.system")
 system = module.AttentionSystem
 allowed = {"refresh", "restore_snapshot", "selected_view", "snapshot"}
 public = {name for name in vars(system) if not name.startswith("_")}
 assert public == allowed, public
 for prefix in (
-    "suzka.runtime",
-    "suzka.memory",
-    "suzka.cognition",
-    "suzka.models",
+    "hiori.runtime",
+    "hiori.memory",
+    "hiori.cognition",
+    "hiori.models",
     "torch",
     "transformers",
-    "suzka.scheduler",
+    "hiori.scheduler",
 ):
     assert not any(name == prefix or name.startswith(prefix + ".") for name in sys.modules), prefix
 assert not hasattr(module, "AgentState")

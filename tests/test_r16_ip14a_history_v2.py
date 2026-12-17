@@ -6,7 +6,7 @@ is a FIXTURE ONLY; nothing comes from a real Decision, operator or target.
 
 from __future__ import annotations
 
-from suzka.r18.contracts import ApprovalChannel
+from hiori.r18.contracts import ApprovalChannel
 
 from dataclasses import replace
 import os
@@ -17,10 +17,10 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.r16 import history_migration
-from suzka.r16.history_codec import PolicyKind, PostcommitReceiptV1
-from suzka.r16.history_migration import HistoryMigrationError, migrate
-from suzka.r16.history_records import (
+from hiori.r16 import history_migration
+from hiori.r16.history_codec import PolicyKind, PostcommitReceiptV1
+from hiori.r16.history_migration import HistoryMigrationError, migrate
+from hiori.r16.history_records import (
     MAX_CHALLENGES_PER_INTENT,
     ApprovalExpirationV1,
     ExpirationReason,
@@ -28,9 +28,9 @@ from suzka.r16.history_records import (
     HistoryRecordOperationV1,
     RecordKind,
 )
-from suzka.r16.history_schema_v1 import SCHEMA_HASH_V1, SCHEMA_STATEMENTS_V1
-from suzka.r16.history_schema_v2 import SCHEMA_HASH_V2, SCHEMA_STATEMENTS_V2
-from suzka.r16.history_store import (
+from hiori.r16.history_schema_v1 import SCHEMA_HASH_V1, SCHEMA_STATEMENTS_V1
+from hiori.r16.history_schema_v2 import SCHEMA_HASH_V2, SCHEMA_STATEMENTS_V2
+from hiori.r16.history_store import (
     _SCHEMA_QUERY,
     HISTORY_SCHEMA_VERSION,
     SCHEMA_STATEMENTS,
@@ -41,12 +41,12 @@ from suzka.r16.history_store import (
     SubjectHistoryStore,
     _expected_schema,
 )
-from suzka.r17.contracts import (
+from hiori.r17.contracts import (
     DecisionFeedbackV1,
     ExpectedObservationV1,
     OutcomeAssessmentV1,
 )
-from suzka.r18.contracts import (
+from hiori.r18.contracts import (
     ActionIntentV1,
     ApprovalChallengeV1,
     Direction,
@@ -106,7 +106,7 @@ def _receipt(transaction_id: str, event_id: str, sequence: int) -> PostcommitRec
 def _v2_store(tmp_path: Path, *, r18: bool = True, pages: int = PAGES) -> SubjectHistoryStore:
     store = SubjectHistoryStore.create(
         _private_dir(tmp_path) / "subject_history.sqlite3",
-        subject_id="suzka",
+        subject_id="hiori",
         journal_lineage_id="lineage-1",
         max_page_count=pages,
         r18_enabled=r18,
@@ -120,8 +120,8 @@ def _decision(
 ) -> Any:
     """A FINALIZED R16 Decision through the real participant."""
 
-    from suzka.r16.history_codec import GENESIS
-    from suzka.r16.history_participant import SubjectHistoryParticipant
+    from hiori.r16.history_codec import GENESIS
+    from hiori.r16.history_participant import SubjectHistoryParticipant
 
     event = _event(name, sequence)
     decision = _committed(
@@ -220,7 +220,7 @@ def test_a_v1_file_requires_migration_and_a_tampered_file_is_corrupt(tmp_path: P
 
 def test_v3_decisions_are_admitted_by_the_schema(tmp_path: Path) -> None:
     store = _v2_store(tmp_path)
-    from suzka.r16.history_participant import SubjectHistoryParticipant
+    from hiori.r16.history_participant import SubjectHistoryParticipant
 
     event = _event("v3", 3)
     decision = _committed(event, kind=PolicyKind.SUCCESSOR_POLICY_V3)
@@ -270,7 +270,7 @@ def test_a_killed_process_leaves_v1_and_a_rerun_migrates(tmp_path: Path, stage: 
     script = (
         "import os, sys\n"
         "from pathlib import Path\n"
-        "from suzka.r16 import history_migration as m\n"
+        "from hiori.r16 import history_migration as m\n"
         f"m._STAGE_HOOK = lambda name: os._exit(9) if name == {stage!r} else None\n"
         f"m.migrate(Path({str(path)!r}))\n"
     )
@@ -316,7 +316,7 @@ def test_migration_refuses_a_store_too_close_to_its_cap(tmp_path: Path) -> None:
 
 
 def test_prepared_aborted_and_provisional_stores_migrate(tmp_path: Path) -> None:
-    from suzka.r16.history_participant import SubjectHistoryParticipant
+    from hiori.r16.history_participant import SubjectHistoryParticipant
 
     store = _v2_store(tmp_path, r18=False)
     first = _decision(store, "first", 3)
@@ -340,7 +340,7 @@ def test_prepared_aborted_and_provisional_stores_migrate(tmp_path: Path) -> None
 
     provisional = SubjectHistoryStore.create(
         _private_dir(tmp_path / "provisional") / "subject_history.sqlite3",
-        subject_id="suzka", journal_lineage_id="lineage-1", max_page_count=PAGES,
+        subject_id="hiori", journal_lineage_id="lineage-1", max_page_count=PAGES,
     )
     provisional_path = provisional.path
     provisional.close()
@@ -442,8 +442,8 @@ def _all_rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
 
 
 def test_a_v2_store_requires_migration_and_startup_names_it(tmp_path: Path) -> None:
-    from suzka.r16 import history_adoption
-    from suzka.r16.history_adoption import HistoryAdoptionError, open_or_create_store
+    from hiori.r16 import history_adoption
+    from hiori.r16.history_adoption import HistoryAdoptionError, open_or_create_store
 
     path, _ = _v2_store_with_decisions(tmp_path)
     with pytest.raises(HistoryStoreMigrationRequired, match="v2"):
@@ -459,7 +459,7 @@ def test_a_v2_store_requires_migration_and_startup_names_it(tmp_path: Path) -> N
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with pytest.raises(HistoryAdoptionError, match="v2.*history_migration"):
-            open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
+            open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
 
@@ -542,7 +542,7 @@ def test_a_killed_v2_migration_leaves_v2_and_a_rerun_migrates(tmp_path: Path, st
     script = (
         "import os\n"
         "from pathlib import Path\n"
-        "from suzka.r16 import history_migration as m\n"
+        "from hiori.r16 import history_migration as m\n"
         f"m._STAGE_HOOK = lambda name: os._exit(9) if name == {stage!r} else None\n"
         f"m.migrate(Path({str(path)!r}))\n"
     )
@@ -602,7 +602,7 @@ class Chain:
             policy_row=decision.policy_row,
             selected_candidate_id="candidate-b",
             selected_candidate_digest=H,
-            goal_origin=__import__("suzka.r18.contracts", fromlist=["GoalOrigin"]).GoalOrigin.USER_REQUEST,
+            goal_origin=__import__("hiori.r18.contracts", fromlist=["GoalOrigin"]).GoalOrigin.USER_REQUEST,
             target_instance_id=TARGET,
             target_expected_revision=0,
             artifact=artifact,
@@ -1002,7 +1002,7 @@ def test_records_are_immutable_and_finalize_is_complete(tmp_path: Path) -> None:
 
 
 def test_record_capacity_refuses_before_prepare(tmp_path: Path) -> None:
-    from suzka.r16.history_store import HistoryStoreCapacityError
+    from hiori.r16.history_store import HistoryStoreCapacityError
 
     store = _v2_store(tmp_path, pages=112)  # an empty v4 store takes 99 pages
     chain = Chain(_committed(_event("capacity", 3)))
@@ -1020,7 +1020,7 @@ def test_startup_with_records_while_r18_is_disabled_starts_switched_off(
     """IP-16b (#411 D1 r3 §6) replaced §11-2's refusal: the store opens, the
     closed code is logged once, and PREPARE stays refused."""
 
-    from suzka.r16.history_adoption import open_or_create_store
+    from hiori.r16.history_adoption import open_or_create_store
 
     store = _v2_store(tmp_path)
     chain = Chain(_decision(store))
@@ -1034,20 +1034,20 @@ def test_startup_with_records_while_r18_is_disabled_starts_switched_off(
 
             return SimpleNamespace(journal_lineage_id="lineage-1", latest_compaction=None, baselines=(), active_baseline=None)
 
-    from suzka.r16 import history_adoption
+    from hiori.r16 import history_adoption
 
     original = history_adoption.adopted_history_baseline
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
-        with caplog.at_level("WARNING", logger="suzka.r16.history_adoption"):
-            switched_off = open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
+        with caplog.at_level("WARNING", logger="hiori.r16.history_adoption"):
+            switched_off = open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
         assert [r.getMessage() for r in caplog.records].count("R18_RECORDS_PRESENT_BUT_DISABLED") == 1
         with pytest.raises(HistoryStoreRecordsDisabled):
             _prepare(switched_off, _steps(chain)[1])
         switched_off.close()
         caplog.clear()
-        with caplog.at_level("WARNING", logger="suzka.r16.history_adoption"):
-            reopened = open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES, r18_enabled=True)  # type: ignore[arg-type]
+        with caplog.at_level("WARNING", logger="hiori.r16.history_adoption"):
+            reopened = open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES, r18_enabled=True)  # type: ignore[arg-type]
         assert caplog.records == []
         reopened.close()
     finally:
@@ -1055,8 +1055,8 @@ def test_startup_with_records_while_r18_is_disabled_starts_switched_off(
 
 
 def test_startup_names_the_migration(tmp_path: Path) -> None:
-    from suzka.r16 import history_adoption
-    from suzka.r16.history_adoption import HistoryAdoptionError, open_or_create_store
+    from hiori.r16 import history_adoption
+    from hiori.r16.history_adoption import HistoryAdoptionError, open_or_create_store
 
     path, _ = _v1_store_with_decisions(tmp_path)
 
@@ -1070,14 +1070,14 @@ def test_startup_names_the_migration(tmp_path: Path) -> None:
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with pytest.raises(HistoryAdoptionError, match="history_migration"):
-            open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
+            open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
     assert path.exists()  # never recreated
 
 
 def test_settings_default_off() -> None:
-    from suzka.config.schema import R18Settings, R19Settings
+    from hiori.config.schema import R18Settings, R19Settings
 
     assert R18Settings().enabled is False and R19Settings().enabled is False
 
@@ -1093,9 +1093,9 @@ def test_a_real_v1_store_migrates_and_keeps_its_head(tmp_path: Path, monkeypatch
 
     from fastapi.testclient import TestClient
 
-    from suzka.r16 import decision_issuer as issuer_module
-    from suzka.r16.decision_issuer import DecisionIssueStatus
-    from suzka.r16.history_reader import HeadStatus
+    from hiori.r16 import decision_issuer as issuer_module
+    from hiori.r16.decision_issuer import DecisionIssueStatus
+    from hiori.r16.history_reader import HeadStatus
 
     from test_r16_ip10_decision_issuer import _app, _issue, _reader_head, _settings
     from test_r16_u3a_plan_preview import _qualified_goal

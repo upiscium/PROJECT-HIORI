@@ -14,7 +14,7 @@ relative in the lab.  Every value is a ``str`` or a relative ``Path``, so the
 checks above still apply.  It also refuses a lab that does not listen on
 loopback, a production port among the approval origins, and a lab without
 subject.history.  A second output line, ``r18_target=<relative path>``, tells
-the shell where ``python -m suzka.r18.target_init`` creates the target.
+the shell where ``python -m hiori.r18.target_init`` creates the target.
 Without ``--r18`` the lab is exactly as before.
 
 ``--r19`` (alone or with ``--r18``) switches R19 on in the LAB config only:
@@ -40,10 +40,10 @@ from typing import Any
 import yaml  # type: ignore[import-untyped]
 from pydantic import BaseModel
 
-from suzka.config.settings import load_settings
+from hiori.config.settings import load_settings
 
 # The lab target when the production config does not name one (R18Settings).
-DEFAULT_R18_TARGET = ".suzka/private/r18/target.sqlite3"
+DEFAULT_R18_TARGET = ".hiori/private/r18/target.sqlite3"
 
 
 def _paths(value: Any, where: str):  # type: ignore[no-untyped-def]
@@ -114,8 +114,8 @@ def _chat_turns_overrides(raw: dict[str, Any]) -> None:
 
 
 # Where a lab's recall ledger and shadow files live: inside the lab directory (the lab server runs with it as its working directory).
-LAB_RECALL_LEDGER_PATH = ".suzka/private/recall_ledger/recall_ledger.sqlite3"
-LAB_RECALL_SHADOW_PATH = ".suzka/private/recall_ledger/retention_shadow.sqlite3"
+LAB_RECALL_LEDGER_PATH = ".hiori/private/recall_ledger/recall_ledger.sqlite3"
+LAB_RECALL_SHADOW_PATH = ".hiori/private/recall_ledger/retention_shadow.sqlite3"
 
 
 def _recall_ledger_overrides(raw: dict[str, Any]) -> None:
@@ -133,7 +133,7 @@ def _recall_ledger_overrides(raw: dict[str, Any]) -> None:
 def _r19_problems(settings: Any) -> list[str]:
     """The ``--r19`` checks, over the parsed lab settings."""
 
-    from suzka.config.schema import is_loopback_host
+    from hiori.config.schema import is_loopback_host
 
     problems = []
     if not settings.r19.enabled:
@@ -150,7 +150,7 @@ def _r18_problems(settings: Any, lab: Path, port: int, prod_port: int) -> list[s
 
     # Imported here: a lab without ``--r18`` must not depend on the deployed
     # code having these helpers.
-    from suzka.config.schema import is_loopback_host, parse_approval_origin
+    from hiori.config.schema import is_loopback_host, parse_approval_origin
 
     problems = []
     if not settings.r18.enabled:
@@ -247,7 +247,7 @@ def main(prod_config: str, lab_dir: str, port_text: str, *flags: str) -> int:
     if chat_turns and not settings.chat_turns.enabled:
         problems.append("lab chat_turns.enabled is not true")
     if chat_turns:
-        from suzka.config.schema import is_loopback_host
+        from hiori.config.schema import is_loopback_host
 
         if not is_loopback_host(settings.api.host):  # the lab API is for the Human's own browser: loopback only
             problems.append(f"lab api.host {settings.api.host} is not loopback")

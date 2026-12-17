@@ -51,7 +51,7 @@ from experiments.r20.kill import logical_counts, replay_all, run_kill_point
 from experiments.r20.manifest import HOLD_SEALED, HOLD_UNSEALED
 from experiments.r20.provider import NON_NEUTRAL_LOSS, ApprovalActor, ProviderMode
 from experiments.r20.s0 import FINALIZED, S0Session
-from suzka.r16.successor_policy import (
+from hiori.r16.successor_policy import (
     FeedbackState,
     Interpretation,
     InterpretationStage,
@@ -493,7 +493,7 @@ def receipt_runs(base: Path) -> tuple[Step, dict[str, Any]]:
 def _sealed_from_receipt(receipt: dict[str, Any]) -> SuccessorPolicyInputV2:
     """The receipt carries its sealed input as closed JSON (``policy_input``)."""
 
-    from suzka.r16.cycle_contracts import PlanHoldReceiptV1  # noqa: F401  (the closed record type)
+    from hiori.r16.cycle_contracts import PlanHoldReceiptV1  # noqa: F401  (the closed record type)
 
     raw = receipt.get("policy_input_bytes")
     if isinstance(raw, str):

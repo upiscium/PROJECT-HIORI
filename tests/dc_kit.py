@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 from typing import Any, Iterator
 
-from suzka.runtime.degraded_continuation import QUARANTINE_NAME_INFIX
+from hiori.runtime.degraded_continuation import QUARANTINE_NAME_INFIX
 
 Snapshot = dict[str, tuple[str, bytes | str | None]]
 
@@ -117,7 +117,7 @@ def QuarantineAccessSpy() -> Iterator[list[str]]:
 import threading  # noqa: E402
 import time  # noqa: E402
 
-from suzka.api.supervisor import Timebase  # noqa: E402
+from hiori.api.supervisor import Timebase  # noqa: E402
 
 
 class FakeTimebase(Timebase):

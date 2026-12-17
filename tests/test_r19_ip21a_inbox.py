@@ -16,14 +16,14 @@ from typing import Any
 
 import pytest
 
-from suzka.r16.cycle_contracts import (
+from hiori.r16.cycle_contracts import (
     ResultKind,
 )
-from suzka.r16.history_codec import PolicyRow
-from suzka.r16.history_reader import AdoptedRecord
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r19 import inbox
-from suzka.r19.contracts import (
+from hiori.r16.history_codec import PolicyRow
+from hiori.r16.history_reader import AdoptedRecord
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r19 import inbox
+from hiori.r19.contracts import (
     AckStatus,
     InboxAckV1,
     OutboxMessageV1,
@@ -33,7 +33,7 @@ from suzka.r19.contracts import (
     WakeTerminalKind,
     WakeTerminalV1,
 )
-from suzka.r19.inbox import (
+from hiori.r19.inbox import (
     AckEligibility,
     AckHold,
     MessageState,
@@ -43,7 +43,7 @@ from suzka.r19.inbox import (
     emission_candidates,
     plan_emission,
 )
-from suzka.r19.ledger import WakeEntry, WakeState, derive_wake_view
+from hiori.r19.ledger import WakeEntry, WakeState, derive_wake_view
 
 from test_r19_ip13b_contracts import EVENT_A, EVENT_T, FP, INC, _wake
 from test_r19_ip20a_ledger import (
@@ -140,7 +140,7 @@ def test_template_text_is_a_closed_set_of_five_plain_strings() -> None:
 def test_every_pair_the_dto_accepts_has_a_text() -> None:
     """The DTO's own pairing table and the text table cannot drift apart."""
 
-    from suzka.r19 import contracts
+    from hiori.r19 import contracts
 
     accepted = {
         (template, reason)
@@ -517,8 +517,8 @@ def test_lower_bound_comes_from_record_bytes() -> None:
 
 
 def test_the_lease_bound_matches_the_settings_cap_and_the_raw_state_cap() -> None:
-    from suzka.config.schema import R19Settings
-    from suzka.r19.raw_state import CLAIM_LEASE_CAP_S
+    from hiori.config.schema import R19Settings
+    from hiori.r19.raw_state import CLAIM_LEASE_CAP_S
 
     field = R19Settings.model_fields["claim_lease_s"]
     assert any(getattr(m, "le", None) == inbox.LEASE_BOUND_S for m in field.metadata)
@@ -773,15 +773,15 @@ def test_inbox_module_is_pure() -> None:
         assert module is not None
         assert module.split(".")[0] in {
             "__future__", "collections", "dataclasses", "datetime", "enum",
-            "re", "types", "typing", "suzka",
+            "re", "types", "typing", "hiori",
         }, module
         assert not module.startswith(
-            ("suzka.runtime", "suzka.api", "suzka.r16.history_store", "suzka.r16.history_reader_impl")
+            ("hiori.runtime", "hiori.api", "hiori.r16.history_store", "hiori.r16.history_reader_impl")
         ), module
     assert imported <= {
         m
         for m in imported
-        if m.startswith(("suzka.r16.", "suzka.r19.contracts", "suzka.r19.ledger"))
+        if m.startswith(("hiori.r16.", "hiori.r19.contracts", "hiori.r19.ledger"))
         or "." not in m
         or m in {"collections.abc"}
     }
@@ -799,8 +799,8 @@ def test_inbox_module_is_pure() -> None:
         for node in tree.body
         if isinstance(node, ast.ImportFrom) and node.module
     }
-    assert "suzka.r16.history_reader" not in top
-    assert "suzka.r16.history_codec" not in top
+    assert "hiori.r16.history_reader" not in top
+    assert "hiori.r16.history_codec" not in top
     source = inspect.getsource(inbox)
     for name in ("sqlite3", "threading", "logging", "subprocess"):
         assert name not in source
@@ -809,7 +809,7 @@ def test_inbox_module_is_pure() -> None:
 
 def test_scaffold_no_api_module_reads_outbox_and_ack_records() -> None:
     """The architecture guard of D1 §5-2 (scope amendment A-14), scaffold form:
-    among ``suzka``'s API-facing modules none touches the record kinds.
+    among ``hiori``'s API-facing modules none touches the record kinds.
     IP-21c extends it to the routes."""
 
     import pathlib
@@ -825,4 +825,4 @@ def test_scaffold_no_api_module_reads_outbox_and_ack_records() -> None:
     assert "r19/inbox.py" in offenders
     for forbidden in ("api/context_read_model.py", "api/routes/debug.py"):
         text = (root / forbidden).read_text()
-        assert "suzka.r19.inbox" not in text and "OutboxMessageV1" not in text
+        assert "hiori.r19.inbox" not in text and "OutboxMessageV1" not in text

@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import safetensors_header as sh
-from suzka.learning.safetensors_header import WeightsRefusal, check_lora, read_header, write_minimal
+from hiori.learning import safetensors_header as sh
+from hiori.learning.safetensors_header import WeightsRefusal, check_lora, read_header, write_minimal
 
 PREFIX = "base_model.model.model.language_model.layers.0.self_attn.q_proj"
 

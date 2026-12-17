@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-import suzka.runtime.attention_state_codec as codec
-from suzka.attention.bounds import (
+import hiori.runtime.attention_state_codec as codec
+from hiori.attention.bounds import (
     derive_attention_schema_size_budget,
     maximum_attention_continuity_fixture,
 )
-from suzka.attention.contracts import AttentionContinuity
+from hiori.attention.contracts import AttentionContinuity
 
 
 def _attention_root(**overrides: object) -> dict[str, object]:
@@ -327,7 +327,7 @@ def test_duplicate_wal_snapshot_envelopes_cannot_hide_a_v9_value(
 def test_duplicate_legacy_wal_snapshot_envelopes_keep_legacy_policy(
     tmp_path: Path,
 ) -> None:
-    from suzka.runtime.agent_state import AgentStateSnapshotV8
+    from hiori.runtime.agent_state import AgentStateSnapshotV8
 
     legacy = _legacy_v8_snapshot(tmp_path)
     for field, escaped in (

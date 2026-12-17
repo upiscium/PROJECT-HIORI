@@ -6,29 +6,29 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     project_attention_candidates,
     project_global_emotion,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_HIGH_AROUSAL_MAX_FOCUS,
     ATTENTION_MAX_FOCUS,
     AttentionTargetKind,
     CandidateAvailability,
 )
-from suzka.attention.contracts import AttentionEvent
-from suzka.attention.policy import (
+from hiori.attention.contracts import AttentionEvent
+from hiori.attention.policy import (
     ATTENTION_POLICY_SWITCH_COST_UNITS,
     AttentionCandidateReason,
     AttentionContinuityBaseline,
 )
-from suzka.attention.system import AttentionSystem
-from suzka.emotion_contracts import EmotionState
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.motivation.goal import GoalLifecycle
-from suzka.motivation.motivation import MotivationLifecycle
-from suzka.runtime.working_memory import WorkingMemory
-from suzka.working_memory_contracts import (
+from hiori.attention.system import AttentionSystem
+from hiori.emotion_contracts import EmotionState
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.motivation.goal import GoalLifecycle
+from hiori.motivation.motivation import MotivationLifecycle
+from hiori.runtime.working_memory import WorkingMemory
+from hiori.working_memory_contracts import (
     MAX_PROJECTION_BYTES,
     WorkingMemorySourceKind,
 )

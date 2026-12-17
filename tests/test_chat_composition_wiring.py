@@ -16,10 +16,10 @@ from typing import Any
 
 import pytest
 
-from suzka.config.schema import PromptCompositionSettings
-import suzka.persona.prompt_builder as prompt_builder_module
-from suzka.persona.prompt_builder import PROMPT_HEADER, RUNTIME_DATA_HEADING
-from suzka.runtime.main_loop import SuzkaMainLoop
+from hiori.config.schema import PromptCompositionSettings
+import hiori.persona.prompt_builder as prompt_builder_module
+from hiori.persona.prompt_builder import PROMPT_HEADER, RUNTIME_DATA_HEADING
+from hiori.runtime.main_loop import HioriMainLoop
 
 from chat_composition_scenarios import (
     GOLDEN,
@@ -40,7 +40,7 @@ R15_LINE = (
     "authenticated speaker or person; do not infer trust, familiarity, reciprocity, caution, "
     "or interpersonal causation.\n\n"
 )
-LOGGER_NAME = "suzka.runtime.main_loop"
+LOGGER_NAME = "hiori.runtime.main_loop"
 TURNS = ("my cat is called Mochi", "the weather is sunny today", "what is my cat called?")
 
 
@@ -105,12 +105,12 @@ def test_private_interpretation_prefix_refactor_keeps_the_legacy_bytes() -> None
         "Use the current provisional option, not a stale earlier one.\n\n"
     )
     args = ("A", "B", 2, True, "CONTESTED")
-    assert SuzkaMainLoop._private_interpretation_prefix(*args) == expected_prefix
-    assert SuzkaMainLoop._prepend_private_interpretation("PROMPT", *args) == expected_prefix + "PROMPT"
-    unknown = SuzkaMainLoop._prepend_private_interpretation("P", "A", "UNKNOWN", 2, True, "UNKNOWN")
+    assert HioriMainLoop._private_interpretation_prefix(*args) == expected_prefix
+    assert HioriMainLoop._prepend_private_interpretation("PROMPT", *args) == expected_prefix + "PROMPT"
+    unknown = HioriMainLoop._prepend_private_interpretation("P", "A", "UNKNOWN", 2, True, "UNKNOWN")
     assert "- Current interpretation: undetermined.\n" in unknown and unknown.endswith("\n\nP")
     with pytest.raises(ValueError):
-        SuzkaMainLoop._private_interpretation_prefix("A", "B", 1, True, "PRESENT")
+        HioriMainLoop._private_interpretation_prefix("A", "B", 1, True, "PRESENT")
 
 
 # ----------------------------------------------------------------- (b) non-legacy happy path
@@ -388,7 +388,7 @@ class _SpyHelper:
     """Records the arguments/results of ``_episodes_in_working_memory_prompt`` for one test."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from suzka.runtime.main_loop import SuzkaMainLoop as Loop
+        from hiori.runtime.main_loop import HioriMainLoop as Loop
 
         self.real = Loop._episodes_in_working_memory_prompt
         self.captured: list[tuple[Any, Any, Any, frozenset[str]]] = []
@@ -476,11 +476,11 @@ def test_evidence_limit_skipped_applies_no_overcount_fix(
 def test_row_limit_helper_fails_closed_when_rows_do_not_match_the_rendering(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import suzka.runtime.main_loop as main_loop_module
-    from suzka.attention.common import canonical_json
-    from suzka.runtime.main_loop import SuzkaMainLoop as Loop
-    from suzka.working_memory_contracts import WorkingMemorySourceKind, working_memory_item_id
-    from suzka.attention.contracts import AttentionTarget, AttentionTargetKind
+    import hiori.runtime.main_loop as main_loop_module
+    from hiori.attention.common import canonical_json
+    from hiori.runtime.main_loop import HioriMainLoop as Loop
+    from hiori.working_memory_contracts import WorkingMemorySourceKind, working_memory_item_id
+    from hiori.attention.contracts import AttentionTarget, AttentionTargetKind
 
     cid = AttentionTarget(
         AttentionTargetKind.WORKING_MEMORY,
@@ -600,7 +600,7 @@ def test_chat_mode_debug_response_has_the_three_optional_keys(tmp_path: Path) ->
 def test_private_interpretation_and_r15_lines_lead_the_system_message_in_legacy_order(
     tmp_path: Path,
 ) -> None:
-    prefix = SuzkaMainLoop._private_interpretation_prefix("A", "B", 2, True, "CONTESTED")
+    prefix = HioriMainLoop._private_interpretation_prefix("A", "B", 2, True, "CONTESTED")
     fake = SimpleNamespace(
         qualified=True, original_referent="A", current_referent="B", revision=2,
         later_user_reported=True, status_class="CONTESTED",
@@ -631,7 +631,7 @@ def test_a_forced_composition_error_falls_back_to_the_legacy_bytes_with_one_warn
     def boom(*_args: object, **_kwargs: object) -> None:
         raise ValueError("forced composition failure")
 
-    monkeypatch.setattr(SuzkaMainLoop, "_compose_chat_messages", boom)
+    monkeypatch.setattr(HioriMainLoop, "_compose_chat_messages", boom)
     provider = MessagesProvider()
     with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
         results = _run(tmp_path / "x", _settings(tmp_path / "x"), provider)
@@ -658,19 +658,19 @@ def test_the_model_call_itself_is_not_wrapped_or_repeated(tmp_path: Path) -> Non
 def test_every_settings_bound_composes_without_error() -> None:
     from pydantic import ValidationError
 
-    from suzka.attention.common import canonical_json
-    from suzka.attention.policy import (
+    from hiori.attention.common import canonical_json
+    from hiori.attention.policy import (
         ATTENTION_PROMPT_AUTHORITY_INTRO,
         ATTENTION_PROMPT_SECTION_HEADERS,
     )
-    from suzka.persona.chat_composition import (
+    from hiori.persona.chat_composition import (
         CompositionCaps,
         HistoryExchange,
         compose_with_report,
         composition_input_from_sections,
     )
-    from suzka.persona.evidence_limit import limit_sections
-    from suzka.persona.prompt_builder import PromptSection, PromptSections
+    from hiori.persona.evidence_limit import limit_sections
+    from hiori.persona.prompt_builder import PromptSection, PromptSections
 
     rows = [
         canonical_json({"source_kind": "episodic", "text": "x" * n}).decode("ascii")
@@ -727,10 +727,10 @@ def test_every_settings_bound_composes_without_error() -> None:
 def _direct_chat(settings, provider, builder=None, message="hello"):  # type: ignore[no-untyped-def]
     from test_main_loop import _materialize
 
-    from suzka.memory import DualMemorySystem
+    from hiori.memory import DualMemorySystem
 
     kwargs = {} if builder is None else {"prompt_builder": builder}
-    loop = SuzkaMainLoop(settings, provider, DualMemorySystem(settings), **kwargs)
+    loop = HioriMainLoop(settings, provider, DualMemorySystem(settings), **kwargs)
     return _materialize(loop.chat(message))
 
 
@@ -764,7 +764,7 @@ def test_no_event_means_no_attention_and_the_legacy_bytes(
 def test_an_injected_builder_keeps_the_legacy_prompt(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    from suzka.persona import PromptBuilder
+    from hiori.persona import PromptBuilder
 
     class Injected:
         def build(self, user_input, *_args, **_kwargs):  # type: ignore[no-untyped-def]

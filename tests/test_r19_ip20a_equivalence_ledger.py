@@ -5,7 +5,7 @@
 IP-17a: the approval window closes an unclaimed Intent (row 2c).
 IP-18:  TARGET_UNAVAILABLE / facts ledgers and a head sealed before the facts.
 IP-19:  the Feedback witness (row 5) through the driver.
-``SUZKA_ISSUER_EQUIVALENCE=1 pytest tests/`` runs the same gate over the whole suite.
+``HIORI_ISSUER_EQUIVALENCE=1 pytest tests/`` runs the same gate over the whole suite.
 """
 
 from __future__ import annotations

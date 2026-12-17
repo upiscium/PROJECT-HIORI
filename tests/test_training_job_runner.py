@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 
-from suzka.learning.training_bundle import BundleSpec, build_bundle, write_bundle
-from suzka.learning.training_governance import Adoption, CandidateRecord, govern
-from suzka.learning.training_job_runner import JobCommand, JobRunner, boot_id, process_start_ticks
-from suzka.learning.training_job_store import JobRefusal, JobState, JobStore, Requester, TrainingJob
+from hiori.learning.training_bundle import BundleSpec, build_bundle, write_bundle
+from hiori.learning.training_governance import Adoption, CandidateRecord, govern
+from hiori.learning.training_job_runner import JobCommand, JobRunner, boot_id, process_start_ticks
+from hiori.learning.training_job_store import JobRefusal, JobState, JobStore, Requester, TrainingJob
 
 REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
 WAIT = 20.0

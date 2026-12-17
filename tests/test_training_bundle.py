@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import training_bundle as tb
-from suzka.learning.training_bundle import BundleRefusal, BundleSpec, build_bundle, read_rows, verify_bundle, write_bundle
-from suzka.learning.training_governance import (
+from hiori.learning import training_bundle as tb
+from hiori.learning.training_bundle import BundleRefusal, BundleSpec, build_bundle, read_rows, verify_bundle, write_bundle
+from hiori.learning.training_governance import (
     Adoption,
     CandidateRecord,
     GovernanceRefusal,

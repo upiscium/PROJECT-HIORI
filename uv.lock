@@ -2125,7 +2125,7 @@ wheels = [
 ]
 
 [[package]]
-name = "project-suzka"
+name = "project-hiori"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

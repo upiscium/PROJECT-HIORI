@@ -17,20 +17,20 @@ import time
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.history_records import HistoryOperationKind
-from suzka.r16.history_store import HistoryPhase
-from suzka.r16.successor_policy import LedgerState, SuccessorRow
-from suzka.r18.approval_owner import ApprovalChallengeOwnerV1, ApprovalStatus, R18ApprovalReason
-from suzka.r18.contracts import (
+from hiori.r16.history_records import HistoryOperationKind
+from hiori.r16.history_store import HistoryPhase
+from hiori.r16.successor_policy import LedgerState, SuccessorRow
+from hiori.r18.approval_owner import ApprovalChallengeOwnerV1, ApprovalStatus, R18ApprovalReason
+from hiori.r18.contracts import (
     ExecutionClaimV1,
     VerifiedOutcomeV1,
     VerifiedState,
 )
-from suzka.r18.outcome_owner import OutcomeStatus, R18OutcomeReason
-from suzka.r18.sweep import GateState
-from suzka.r18.target import TargetStore
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r18.outcome_owner import OutcomeStatus, R18OutcomeReason
+from hiori.r18.sweep import GateState
+from hiori.r18.target import TargetStore
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 import test_r16_ip16b_ledger_reader as ip16b
 import test_r18_ip16a2_intent_issuer as ip16a2
@@ -122,7 +122,7 @@ def settings(tmp_path):  # type: ignore[no-untyped-def]
 
 
 def test_s0_confirm_claim_one_effect_and_an_independent_outcome(settings, monkeypatch, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18")
+    caplog.set_level(logging.INFO, logger="hiori.r18")
     spy = _Spy(monkeypatch)
     with TestClient(_live(settings)) as client:
         state = client.app.state
@@ -344,7 +344,7 @@ def test_p3_p4_effect_committed_but_the_outcome_never_ran_the_sweep_reads_it_bac
         _Clock(state)
         # The Outcome event is never admitted in this process (P4).
         def refuse(claim_id: str):  # type: ignore[no-untyped-def]
-            from suzka.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
+            from hiori.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
 
             raise AgentRuntimeAdmissionBlocked(None)  # type: ignore[arg-type]
 
@@ -369,7 +369,7 @@ def test_p3_p4_effect_committed_but_the_outcome_never_ran_the_sweep_reads_it_bac
 def test_p5_a_crash_inside_the_outcome_op_tombstones_then_exactly_one_outcome_exists(settings) -> None:  # type: ignore[no-untyped-def]
     """F06: the Outcome op rides the existing record-operation machinery."""
 
-    from suzka.runtime.agent_runtime import AgentRuntimeStopped
+    from hiori.runtime.agent_runtime import AgentRuntimeStopped
 
     with TestClient(_live(settings)) as client:
         state = client.app.state
@@ -424,7 +424,7 @@ def test_a_target_changed_before_the_verification_is_an_unauthorized_effect(sett
         _Clock(state)
 
         def refuse(claim_id: str):  # type: ignore[no-untyped-def]
-            from suzka.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
+            from hiori.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
 
             raise AgentRuntimeAdmissionBlocked(None)  # type: ignore[arg-type]
 
@@ -473,7 +473,7 @@ def test_the_outcome_holds_for_an_unknown_claim_and_writes_nothing(settings) -> 
 
 
 def test_the_soft_band_admits_the_outcome_and_still_refuses_new_forward_work() -> None:
-    from suzka.runtime.event_journal import (
+    from hiori.runtime.event_journal import (
         SOFT_BAND_ADMITTED_EVENT_TYPES,
         EventJournalAdmissionBand,
         EventJournalAdmissionStatus,
@@ -507,7 +507,7 @@ def test_r18_off_has_no_executor_no_thread_no_event_and_a_disabled_gate(tmp_path
         state = client.app.state
         assert state.r18_executor is None
         assert state.r18_gate.state is GateState.DISABLED and not state.r18_gate.is_open()
-        assert not [t for t in threading.enumerate() if t.name.startswith("suzka-r18")]
+        assert not [t for t in threading.enumerate() if t.name.startswith("hiori-r18")]
         for owner in (state.intent_issuer, state.policy_owner, state.approval_owner):
             assert owner._gate is state.r18_gate
         held = state.outcome_owner._submit_outcome("claim-" + "0" * 64).result(timeout=30).value

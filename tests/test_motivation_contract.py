@@ -7,13 +7,13 @@ from typing import cast
 
 import pytest
 
-from suzka.motivation.common import (
+from hiori.motivation.common import (
     MotivationModelIdentity,
     R13Reference,
     R13ReferenceKind,
     RevisionCompactionAnchor,
 )
-from suzka.motivation.motivation import (
+from hiori.motivation.motivation import (
     MotivationCandidateClassification,
     MotivationInterpretationCandidate,
     MotivationKind,

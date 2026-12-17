@@ -1,14 +1,14 @@
 """PromptBuilder contract tests."""
 
-from suzka.body import EmotionState
-from suzka.identity import (
+from hiori.body import EmotionState
+from hiori.identity import (
     ValueSeedDeclaration,
     ValuePromptView,
     ValueScope,
     ValueSystem,
 )
-from suzka.persona import PromptBuilder
-from suzka.runtime import (
+from hiori.persona import PromptBuilder
+from hiori.runtime import (
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,
     WorkingMemorySelection,

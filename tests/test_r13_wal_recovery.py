@@ -6,11 +6,11 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.motivation.commitment_system import CommitmentSystem
-from suzka.motivation.goal_system import GoalSystem
-from suzka.motivation.system import MotivationSystem
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.motivation.commitment_system import CommitmentSystem
+from hiori.motivation.goal_system import GoalSystem
+from hiori.motivation.system import MotivationSystem
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateLoadError,
     AgentStateSaveError,
     AgentStateSaveStage,
@@ -18,9 +18,9 @@ from suzka.runtime.agent_state import (
     AgentStateSnapshotV8,
     AgentStateStore,
 )
-from suzka.runtime.event_journal import EventJournal
-from suzka.runtime.state_recovery import StateRecoveryCoordinator, StateRecoveryError
-from suzka.runtime.state_wal import StateWAL, StateWALError, StateWALConflictError
+from hiori.runtime.event_journal import EventJournal
+from hiori.runtime.state_recovery import StateRecoveryCoordinator, StateRecoveryError
+from hiori.runtime.state_wal import StateWAL, StateWALError, StateWALConflictError
 from test_agent_state_v8 import (
     NOW,
     _Loop,

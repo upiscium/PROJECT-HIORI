@@ -9,8 +9,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from suzka.discord_bridge.bridge import ApiError, Bridge, ChatApi, Incoming, split_message
-from suzka.discord_bridge.settings import Allowed, BridgeConfigError, BridgeSettings, load_settings, read_token
+from hiori.discord_bridge.bridge import ApiError, Bridge, ChatApi, Incoming, split_message
+from hiori.discord_bridge.settings import Allowed, BridgeConfigError, BridgeSettings, load_settings, read_token
 
 OWNER, GUEST, STRANGER = 111, 222, 333
 
@@ -22,7 +22,7 @@ def settings(tmp_path: Path, mode: str = "sync", **kw) -> BridgeSettings:
 
 
 class FakeServer:
-    """A stand-in for the SUZKA API: records bodies, answers like the real routes."""
+    """A stand-in for the HIORI API: records bodies, answers like the real routes."""
 
     def __init__(self, replies=None, turn_states=("COMPLETED",)) -> None:
         self.chat_bodies: list[dict] = []
@@ -219,29 +219,29 @@ def test_the_token_file_must_be_private(tmp_path: Path) -> None:
 
 # -- architecture ---------------------------------------------------------------------------------------------------
 
-PKG = Path(__file__).resolve().parents[1] / "suzka" / "discord_bridge"
+PKG = Path(__file__).resolve().parents[1] / "hiori" / "discord_bridge"
 
 
 def _imports(path: Path) -> set[str]:
-    """Full dotted module names for suzka imports, top-level names for everything else."""
+    """Full dotted module names for hiori imports, top-level names for everything else."""
     out: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
-        out.update(n if n.startswith("suzka") else n.split(".")[0] for n in names)
+        out.update(n if n.startswith("hiori") else n.split(".")[0] for n in names)
     return out
 
 
 def test_the_bridge_is_a_pure_api_client_and_the_app_never_imports_it() -> None:
     for path in PKG.glob("*.py"):
         imported = _imports(path)
-        assert not {m for m in imported if m.startswith("suzka") and not m.startswith("suzka.discord_bridge")}, path.name
+        assert not {m for m in imported if m.startswith("hiori") and not m.startswith("hiori.discord_bridge")}, path.name
         assert not {"torch", "transformers", "sqlite3", "subprocess", "socket", "pickle"} & imported, path.name
     assert "discord" not in _imports(PKG / "bridge.py") | _imports(PKG / "settings.py")  # only bot.py (lazily) touches the library
     root = PKG.parents[1]
-    for path in (root / "suzka").rglob("*.py"):
+    for path in (root / "hiori").rglob("*.py"):
         if "discord_bridge" in path.parts:
             continue
-        assert "suzka.discord_bridge" not in path.read_text(encoding="utf-8"), path
+        assert "hiori.discord_bridge" not in path.read_text(encoding="utf-8"), path
 
 
 def test_discord_is_imported_lazily_inside_run() -> None:

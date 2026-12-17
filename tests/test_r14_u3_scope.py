@@ -4,11 +4,11 @@ import ast
 from dataclasses import fields
 from pathlib import Path
 
-import suzka.metacognition as metacognition
-from suzka.attention.bounds import derive_attention_schema_size_budget
-from suzka.attention.contracts import AttentionContinuity
-from suzka.metacognition.assessment import METACOGNITION_QUALITY_WEIGHTS
-from suzka.metacognition.evidence import (
+import hiori.metacognition as metacognition
+from hiori.attention.bounds import derive_attention_schema_size_budget
+from hiori.attention.contracts import AttentionContinuity
+from hiori.metacognition.assessment import METACOGNITION_QUALITY_WEIGHTS
+from hiori.metacognition.evidence import (
     METACOGNITION_MAX_OBSERVATION_BYTES,
     MetacognitionObservation,
     derive_metacognition_observation_max_bytes,
@@ -31,24 +31,24 @@ def test_u3_documented_policy_and_ephemeral_envelope_match_derivation() -> None:
 
 
 def test_u3_facade_exports_only_the_pure_producer_and_assessor() -> None:
-    assert metacognition.observe_metacognition.__module__ == "suzka.metacognition.evidence"
-    assert metacognition.assess_metacognition.__module__ == "suzka.metacognition.assessment"
+    assert metacognition.observe_metacognition.__module__ == "hiori.metacognition.evidence"
+    assert metacognition.assess_metacognition.__module__ == "hiori.metacognition.assessment"
     assert metacognition.MetacognitionObservation is MetacognitionObservation
     assert not hasattr(metacognition, "MetacognitionSystem")
 
 
 def test_u3_modules_have_no_runtime_or_mutation_authority() -> None:
     prefixes = (
-        "suzka.runtime", "suzka.memory", "suzka.cognition", "suzka.models",
-        "suzka.providers", "suzka.decision", "suzka.action", "suzka.self_model",
-        "suzka.scheduler", "torch", "transformers", "sqlite3", "pickle",
+        "hiori.runtime", "hiori.memory", "hiori.cognition", "hiori.models",
+        "hiori.providers", "hiori.decision", "hiori.action", "hiori.self_model",
+        "hiori.scheduler", "torch", "transformers", "sqlite3", "pickle",
     )
     forbidden_calls = {
         "refresh", "restore_snapshot", "compete_attention", "select_attention_prompt",
         "tick", "schedule", "commit", "persist", "open", "write_text", "write_bytes",
     }
     for name in ("evidence.py", "assessment.py", "__init__.py"):
-        path = ROOT / "suzka" / "metacognition" / name
+        path = ROOT / "hiori" / "metacognition" / name
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from suzka.body import (
+from hiori.body import (
     ArousalContributions,
     EmotionEngineAllostasis,
     EmotionState,
@@ -12,7 +12,7 @@ from suzka.body import (
     EmotionUpdateReasonCode,
     ValenceContributions,
 )
-from suzka.cognition import AppraisalResult
+from hiori.cognition import AppraisalResult
 
 
 UTC = timezone.utc

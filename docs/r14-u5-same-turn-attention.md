@@ -1,13 +1,13 @@
 # R14 U5 — production same-turn Attention / prompt integration
 
 U4 is accepted at `ee7e9f849e0b6f0f3ccbd455a7acae9800a8a056`,
-[Human review 6035601273](https://github.com/upiscium/PROJECT-SUZKA/pull/282#issuecomment-6035601273).
+[Human review 6035601273](https://github.com/upiscium/PROJECT-HIORI/pull/282#issuecomment-6035601273).
 U5 implements production wiring only. Human U5 focused review is pending.
 U6, Ready, and Merge remain unauthorized; PR #282 remains Draft.
 
 ## Narrow U5 HOLD correction — ordered runtime event time
 
-Human [HOLD 6048936189](https://github.com/upiscium/PROJECT-SUZKA/pull/282#issuecomment-6048936189)
+Human [HOLD 6048936189](https://github.com/upiscium/PROJECT-HIORI/pull/282#issuecomment-6048936189)
 identified one concurrency blocker at `d86d172fe6ffa16f095f6780251193682352cebc`:
 the runtime sampled `requested_at` before the queue lock, so an older producer
 could enqueue after a newer producer and deliver a later sequence with an older
@@ -222,9 +222,9 @@ codec was weakened to disguise that cost. No live-model/hardware benchmark is
 claimed by these deterministic checks.
 
 ```sh
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_attention_prompt.py tests/test_attention_main_loop.py tests/test_attention_production.py tests/test_r14_u5_scope.py -q
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_main_loop.py tests/test_r13_integration.py tests/test_fastapi_backend.py tests/test_prompt_builder.py tests/test_agent_state_v9.py tests/test_r13_evidence_matrix.py -q
-env -u SUZKA_CONFIG_PATH just check-all
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_attention_prompt.py tests/test_attention_main_loop.py tests/test_attention_production.py tests/test_r14_u5_scope.py -q
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_main_loop.py tests/test_r13_integration.py tests/test_fastapi_backend.py tests/test_prompt_builder.py tests/test_agent_state_v9.py tests/test_r13_evidence_matrix.py -q
+env -u HIORI_CONFIG_PATH just check-all
 git diff --check
 ```
 
@@ -234,7 +234,7 @@ git diff --check
 - Accepted U1–U4/source-import/scope suites: **285 passed**.
 - MainLoop/R13 production/FastAPI/legacy builder/v9/R13 evidence/scope subset:
   **183 passed**. Explicit retained-v8 and eventless fixtures remain covered.
-- Final `env -u SUZKA_CONFIG_PATH just check-all`: **1895 backend tests passed**,
+- Final `env -u HIORI_CONFIG_PATH just check-all`: **1895 backend tests passed**,
   Ruff **PASS**, Mypy **118 source files PASS**, Frontend **6 tests / build PASS**.
 - The full 4192-source handler, model-time prior-view visibility, post-success
   non-chat/failure visibility, pre-durability read-view rejection, published-save

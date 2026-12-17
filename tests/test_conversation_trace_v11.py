@@ -8,23 +8,23 @@ from pathlib import Path
 
 import pytest
 
-from suzka.api.server import create_app
-from suzka.identifiers import MAX_IDENTIFIER_CODEPOINTS
-from suzka.learning import AdapterRegistry
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.memory import DualMemorySystem
-from suzka.runtime import (
+from hiori.api.server import create_app
+from hiori.identifiers import MAX_IDENTIFIER_CODEPOINTS
+from hiori.learning import AdapterRegistry
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.memory import DualMemorySystem
+from hiori.runtime import (
     AgentStateLoadError,
     AgentStateSnapshotV10,
     AgentStateSnapshotV11,
     project_agent_state_v10_schema_max_bytes,
     project_agent_state_v11_schema_max_bytes,
 )
-from suzka.runtime.agent_state import (
+from hiori.runtime.agent_state import (
     AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
     AGENT_STATE_MAX_SERIALIZED_BYTES,
 )
-from suzka.runtime.conversation_trace import (
+from hiori.runtime.conversation_trace import (
     MAX_TRACE_CONTEXTS,
     MAX_TRACE_COUNTER,
     MAX_TRACE_ITEMS_TOTAL,
@@ -164,7 +164,7 @@ def test_restoring_an_older_schema_clears_the_v11_flag(tmp_path: Path) -> None:
 
 
 def test_a_failed_restore_rolls_the_trace_back(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime import agent_state
+    from hiori.runtime import agent_state
 
     with _client(tmp_path, settings=_settings_with(tmp_path, enabled=True)) as client:
         _chat(client)
@@ -204,7 +204,7 @@ def test_a_v11_commit_durable_before_a_crash_is_restored(tmp_path: Path) -> None
 
     from fastapi.testclient import TestClient
 
-    from suzka.runtime import AgentEventSource, AgentEventType
+    from hiori.runtime import AgentEventSource, AgentEventType
 
     from test_fastapi_backend import RecordingRuntime
 

@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from suzka.body import EmotionState
-from suzka.config import Settings, load_settings
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
-from suzka.persona import ContextPromptView, PromptBuilder
-from suzka.runtime import (
+from hiori.body import EmotionState
+from hiori.config import Settings, load_settings
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.persona import ContextPromptView, PromptBuilder
+from hiori.runtime import (
     ChatContextSelectors,
     ContextConflict,
     ContextNotFound,
@@ -74,7 +74,7 @@ def test_session_context_id_is_deterministic_and_never_falls_back() -> None:
     expected = (
         "conversation.session."
         + hashlib.sha256(
-            b"PROJECT-SUZKA:R09:CHAT-SESSION:V1\0" + session_id.encode("ascii")
+            b"PROJECT-HIORI:R09:CHAT-SESSION:V1\0" + session_id.encode("ascii")
         ).hexdigest()
     )
 

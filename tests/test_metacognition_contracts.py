@@ -10,14 +10,14 @@ import sys
 
 import pytest
 
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_MAX_FOCUS,
     AttentionSourceKind,
     SourceDigestKind,
 )
-from suzka.attention.contracts import AttentionEvent
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
-from suzka.metacognition.contracts import (
+from hiori.attention.contracts import AttentionEvent
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
+from hiori.metacognition.contracts import (
     METACOGNITION_MAX_ASSESSMENT_BYTES,
     METACOGNITION_MAX_EVIDENCE_WITNESSES,
     METACOGNITION_MAX_REASON_CODES,
@@ -536,10 +536,10 @@ def test_fresh_import_does_not_load_runtime_or_later_authorities() -> None:
     code = """
 import importlib
 import sys
-importlib.import_module('suzka.metacognition.contracts')
+importlib.import_module('hiori.metacognition.contracts')
 for prefix in (
-    'suzka.runtime', 'suzka.memory', 'suzka.cognition', 'suzka.models',
-    'suzka.provider', 'suzka.providers', 'suzka.scheduler',
+    'hiori.runtime', 'hiori.memory', 'hiori.cognition', 'hiori.models',
+    'hiori.provider', 'hiori.providers', 'hiori.scheduler',
     'torch', 'transformers',
 ):
     assert not any(name == prefix or name.startswith(prefix + '.') for name in sys.modules), prefix

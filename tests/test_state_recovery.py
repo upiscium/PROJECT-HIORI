@@ -8,9 +8,9 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 
-from suzka.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
-from suzka.cognition import CognitiveAppraiser, LossCalibration, SurprisalCalculator
-from suzka.identity import (
+from hiori.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
+from hiori.cognition import CognitiveAppraiser, LossCalibration, SurprisalCalculator
+from hiori.identity import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
@@ -22,13 +22,13 @@ from suzka.identity import (
     ValueSelfAdmission,
     ValueSystem,
 )
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.memory import DualMemorySystem
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
-from suzka.models import ModelProvider
-from suzka.persona.prompt_builder import PromptBuilder
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.memory import DualMemorySystem
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.models import ModelProvider
+from hiori.persona.prompt_builder import PromptBuilder
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateLoadError,
     AgentStateSaveError,
     AgentStateSaveStage,
@@ -47,13 +47,13 @@ from suzka.runtime.agent_state import (
     WorkingMemoryItemSnapshot,
     WorkingMemorySnapshot,
 )
-from suzka.runtime.context import ContextRegistry, ContextType
-from suzka.runtime.working_memory import (
+from hiori.runtime.context import ContextRegistry, ContextType
+from hiori.runtime.working_memory import (
     WorkingMemory,
     WorkingMemorySourceKind,
     working_memory_item_id,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventFailureCategory,
     EventJournalInspection,
     EventJournal,
@@ -66,13 +66,13 @@ from suzka.runtime.event_journal import (
     ParticipantRequirement,
     TransactionKind,
 )
-from suzka.runtime.state_recovery import (
+from hiori.runtime.state_recovery import (
     InternalCommitClassification,
     StateRecoveryCoordinator,
     StateRecoveryError,
     StateRecoveryResult,
 )
-from suzka.runtime.state_wal import (
+from hiori.runtime.state_wal import (
     RecoveryReason,
     StateWAL,
     StateWALError,

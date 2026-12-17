@@ -78,7 +78,7 @@ def test_the_real_terminal_reads_its_answer_from_dev_tty_not_from_stdin() -> Non
 
 def test_there_is_no_switch_that_turns_a_check_off() -> None:
     source = Path(launch.__file__).read_text(encoding="utf-8")
-    for name in ("environ.get(", "os.getenv", "R20_SKIP", "SUZKA_R20_ALLOW", "--force", "--yes", "bypass"):
+    for name in ("environ.get(", "os.getenv", "R20_SKIP", "HIORI_R20_ALLOW", "--force", "--yes", "bypass"):
         assert name not in source
 
 
@@ -192,7 +192,7 @@ def test_the_public_attestation_takes_no_seam_and_production_never_imports_the_p
     private = {"_attest", "_MINT"}
     owners = {"_attest": "launch.py", "_MINT": "launch.py"}
     offenders: list[str] = []
-    for root in (repo_root() / "experiments",):  # suzka/ never imports experiments (an existing architecture test)
+    for root in (repo_root() / "experiments",):  # hiori/ never imports experiments (an existing architecture test)
         for path in root.rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -211,7 +211,7 @@ def test_the_model_loader_never_trusts_remote_code() -> None:
     """A hostile snapshot would be code execution: ``from_pretrained`` is called without it, and the
     default is False."""
 
-    for path in (repo_root() / "suzka").rglob("*.py"):
+    for path in (repo_root() / "hiori").rglob("*.py"):
         assert "trust_remote_code" not in path.read_text(encoding="utf-8"), path
 
 

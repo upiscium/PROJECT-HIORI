@@ -14,17 +14,17 @@ from threading import Event
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.api.runtime_execution import execute_with_event
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.r16.activation import driver_activation
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.api.runtime_execution import execute_with_event
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.r16.activation import driver_activation
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalCompaction,
     EventJournalIntegrityError,
     EventLifecycle,
 )
-from suzka.runtime.journal_compaction import JournalCompactionPolicy
+from hiori.runtime.journal_compaction import JournalCompactionPolicy
 
 from test_r16_ip4c_past_retention import _archive, app  # noqa: F401
 from test_r16_u2a_source_owner import _app
@@ -144,7 +144,7 @@ def test_activation_survives_compaction_as_a_carried_record(app) -> None:  # noq
         assert client.post("/api/r16/driver/activate").status_code == 200
         record = driver_activation(state.event_journal.inspect())
         assert record is not None
-        from suzka.r16.source_owner import _MotivationSourceRef
+        from hiori.r16.source_owner import _MotivationSourceRef
 
         _archive(
             state,
@@ -175,7 +175,7 @@ def test_a_compaction_without_activation_keeps_its_bytes(app) -> None:  # noqa: 
             AgentEventSource.API_CHAT,
             lambda: state.main_loop.chat("an old turn"),
         )
-        from suzka.r16.source_owner import _MotivationSourceRef
+        from hiori.r16.source_owner import _MotivationSourceRef
 
         _archive(
             state,
@@ -193,7 +193,7 @@ def test_a_compaction_without_activation_keeps_its_bytes(app) -> None:  # noqa: 
 def test_a_neutral_turn_is_not_eligible_for_u2a(app, monkeypatch) -> None:  # noqa: F811
     """The False branch: a neutral appraisal (no valid novelty, no goal
     progress, no threat) is not eligible, exactly as U2a would decide."""
-    from suzka.experience.records import ExperienceAppraisalEvidence
+    from hiori.experience.records import ExperienceAppraisalEvidence
 
     original = ExperienceAppraisalEvidence.from_result.__func__  # type: ignore[attr-defined]
 

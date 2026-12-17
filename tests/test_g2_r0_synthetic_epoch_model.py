@@ -176,7 +176,7 @@ class SyntheticLedger:
 def verify_synthetic(data: dict[str, dict]) -> str:
     """Negative-only schema/relationship checks over fake source values.
 
-    It intentionally uses synthetic dict digests, not Suzka canonical encoders,
+    It intentionally uses synthetic dict digests, not Hiori canonical encoders,
     verified R07 Journal records, B operation or R12 runtime implementations.
     """
     try:

@@ -10,13 +10,13 @@ from threading import Event
 
 import pytest
 
-from suzka.api.context_read_model import (
+from hiori.api.context_read_model import (
     CommittedContextReadModel,
     ContextPublicationStatus,
     ContextPublicationUnavailable,
     PublishedContextView,
 )
-from suzka.runtime import ContextRegistry, ContextType
+from hiori.runtime import ContextRegistry, ContextType
 from test_fastapi_backend import ThinkingProvider, _client
 
 

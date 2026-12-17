@@ -10,17 +10,17 @@ import pytest
 from test_attention_prompt import _capture, _payload
 from test_prompt_builder import selection, view
 
-from suzka.body import EmotionState
-from suzka.identity import ValuePromptView, ValueScope, ValueSeedDeclaration, ValueSystem
-from suzka.motivation.projection import R13PromptView
-from suzka.persona.chat_composition import (
+from hiori.body import EmotionState
+from hiori.identity import ValuePromptView, ValueScope, ValueSeedDeclaration, ValueSystem
+from hiori.motivation.projection import R13PromptView
+from hiori.persona.chat_composition import (
     CompositionMode,
     HistoryExchange,
     compose,
     composition_input_from_sections,
     composition_input_from_split,
 )
-from suzka.persona.prompt_builder import (
+from hiori.persona.prompt_builder import (
     PROMPT_HEADER,
     RUNTIME_DATA_HEADING,
     ContextPromptView,
@@ -29,7 +29,7 @@ from suzka.persona.prompt_builder import (
     PromptSections,
     split_chat_prompt,
 )
-from suzka.runtime import WorkingMemorySourceKind
+from hiori.runtime import WorkingMemorySourceKind
 
 # ----------------------------------------------------------------------- frozen reference (old build)
 
@@ -45,7 +45,7 @@ def _legacy_build(
     attention_payload: Any = None,
     conversation_trace_text: str = "",
 ) -> str:
-    from suzka.persona import prompt_builder as pb
+    from hiori.persona import prompt_builder as pb
 
     def trace() -> list[str]:
         return [conversation_trace_text, ""] if conversation_trace_text else []

@@ -13,7 +13,7 @@ from experiments.r20 import factory, smoke
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.model_config import apply_config_overrides, validate_config_overrides
 from experiments.r20.recording_provider import assembly_numbers
-from suzka.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
+from hiori.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
 
 
 def results_of(base: Path) -> dict:
@@ -61,10 +61,10 @@ def test_a_disallowed_override_creates_nothing(r20_base: Path) -> None:
 def test_the_detector_matches_a_really_rendered_trace_block() -> None:
     from datetime import datetime, timedelta, timezone
 
-    from suzka.runtime import conversation_trace as ct
+    from hiori.runtime import conversation_trace as ct
 
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    parameters = ct.TraceParameters.from_settings(__import__("suzka.config.schema", fromlist=["x"]).ConversationTraceSettings())
+    parameters = ct.TraceParameters.from_settings(__import__("hiori.config.schema", fromlist=["x"]).ConversationTraceSettings())
 
     class _Item:
         turn_kind = ct.TraceTurnKind.CHAT

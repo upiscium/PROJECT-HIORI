@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from suzka.learning.adapter_evaluation import SUITE_V2, _is_question, load_suite
+from hiori.learning.adapter_evaluation import SUITE_V2, _is_question, load_suite
 
 TYPES = {"emp": "empathy", "share": "sharing an event", "plan": "a plan or a decision", "topic": "a topic"}
 

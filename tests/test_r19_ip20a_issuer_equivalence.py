@@ -9,7 +9,7 @@ two must agree on the Decision's canonical bytes (sealed policy input, decision
 id, review-intent key), the result, the pending state and any exception.  The
 whole suite can be run under the same gate:
 
-    SUZKA_ISSUER_EQUIVALENCE=1 pytest tests/
+    HIORI_ISSUER_EQUIVALENCE=1 pytest tests/
 
 (``tests/conftest.py``), which also covers the ledger, Feedback, V2 / V3 head and
 ``TARGET_UNAVAILABLE`` fixtures of IP-14a / IP-16b / IP-17 / IP-18 / IP-19.
@@ -23,8 +23,8 @@ from fastapi.testclient import TestClient
 import pytest
 
 from issuer_equivalence import Recorder, install
-from suzka.r16.decision_issuer import _DecisionIssuer
-from suzka.runtime.agent_runtime import AgentRuntimeExecutionError
+from hiori.r16.decision_issuer import _DecisionIssuer
+from hiori.runtime.agent_runtime import AgentRuntimeExecutionError
 from test_r16_ip10_decision_issuer import (  # noqa: F401  (re-run under the gate)
     _issue,
     _settings,

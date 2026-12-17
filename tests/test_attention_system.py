@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     project_attention_candidates,
     project_commitment,
     project_global_emotion,
@@ -14,7 +14,7 @@ from suzka.attention.adapters import (
     project_motivation,
     project_working_memory,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_FIXED_POINT_SCALE,
     ATTENTION_HIGH_AROUSAL_MAX_FOCUS,
     ATTENTION_MAX_FOCUS,
@@ -24,7 +24,7 @@ from suzka.attention.common import (
     CandidateAvailability,
     SourceDigestKind,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateContinuity,
     AttentionCandidateProjection,
     AttentionContinuity,
@@ -34,7 +34,7 @@ from suzka.attention.contracts import (
     AttentionSourceWitness,
     AttentionTarget,
 )
-from suzka.attention.policy import (
+from hiori.attention.policy import (
     ATTENTION_POLICY_HABITUATION_FOCUSED_DELTA_UNITS,
     ATTENTION_POLICY_HABITUATION_MAX_PENALTY_UNITS,
     ATTENTION_POLICY_HABITUATION_UNFOCUSED_DELTA_UNITS,
@@ -49,18 +49,18 @@ from suzka.attention.policy import (
     next_inhibition_units,
     next_streak_counts,
 )
-from suzka.attention.system import (
+from hiori.attention.system import (
     AttentionRefreshResult,
     AttentionSelectedView,
     AttentionSystem,
 )
-from suzka.context_contracts import ContextRelation
-from suzka.emotion_contracts import EmotionState
-from suzka.motivation.common import Deadline
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.motivation.goal import GoalLifecycle
-from suzka.motivation.motivation import MotivationLifecycle
-from suzka.working_memory_contracts import (
+from hiori.context_contracts import ContextRelation
+from hiori.emotion_contracts import EmotionState
+from hiori.motivation.common import Deadline
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.motivation.goal import GoalLifecycle
+from hiori.motivation.motivation import MotivationLifecycle
+from hiori.working_memory_contracts import (
     MAX_ITEM_CAPACITY,
     WorkingMemoryDecisionReason,
 )
@@ -335,16 +335,16 @@ def test_complete_4192_candidate_universe_is_retained_not_only_selected_rows() -
         _goal_proposal,
         _make_motivation_system,
     )
-    from suzka.motivation.commitment import (
+    from hiori.motivation.commitment import (
         CommitmentAdmissionReason,
         CommitmentSubjectAdmission,
     )
-    from suzka.motivation.commitment_system import (
+    from hiori.motivation.commitment_system import (
         CommitmentMutationEvidence,
         CommitmentSystem,
     )
-    from suzka.motivation.goal import GoalAdmissionReason, GoalSubjectAdmission
-    from suzka.motivation.goal_system import GoalMutationEvidence, GoalSystem
+    from hiori.motivation.goal import GoalAdmissionReason, GoalSubjectAdmission
+    from hiori.motivation.goal_system import GoalMutationEvidence, GoalSystem
 
     event = _event(1)
     items = tuple(
@@ -1082,7 +1082,7 @@ def test_attention_revision_one_accepts_source_revision_zero_from_a_real_adapter
 
 
 def test_input_conflicts_for_a_committed_event_are_rejected_without_state_change() -> None:
-    from suzka.attention.adapters import GlobalEmotionProjection
+    from hiori.attention.adapters import GlobalEmotionProjection
 
     event = _event(1)
     original = _goal_projection(
@@ -1162,7 +1162,7 @@ def test_historical_exact_retry_returns_current_state_and_original_accepted_rece
 def test_constructor_and_restore_retry_without_reranking_or_habituation_helpers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.attention.system as system_module
+    import hiori.attention.system as system_module
 
     event = _event(1)
     projection = _goal_projection(event)

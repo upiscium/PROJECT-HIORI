@@ -10,23 +10,23 @@ from datetime import timedelta
 from fastapi.testclient import TestClient
 import pytest
 
-import suzka.r16.commitment_owner as commitment_owner_module
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.r16.outcomes import R16OwnerReason, R16OwnerStatus
-from suzka.r16.commitment_owner import (
+import hiori.r16.commitment_owner as commitment_owner_module
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.r16.outcomes import R16OwnerReason, R16OwnerStatus
+from hiori.r16.commitment_owner import (
     _CommitmentSourceOwner,
     _CommitmentSourceSelection,
     _CommitmentSourceUnavailable,
 )
-from suzka.r16.source_owner import _MotivationSourceRef
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.runtime.agent_runtime import (
+from hiori.r16.source_owner import _MotivationSourceRef
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
 )
-from suzka.runtime.chat_context import ChatContextSelectors
-from suzka.runtime.context import ContextStatus
+from hiori.runtime.chat_context import ChatContextSelectors
+from hiori.runtime.context import ContextStatus
 
 from test_r16_u2a_source_owner import _app, settings_in
 

@@ -58,7 +58,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 // Per-viewer convenience: which session to reopen. Not authoritative state.
-export const SESSION_STORAGE_KEY = "suzka.chat.session";
+export const SESSION_STORAGE_KEY = "hiori.chat.session";
 
 function storedSession(): string | null {
   try {
@@ -156,7 +156,7 @@ export function ChatClient() {
   };
 
   const deleteSession = async (session: ChatSession) => {
-    if (!window.confirm(`Delete the chat "${session.title || "Untitled"}"? Only its transcript is removed; SUZKA's memory is not.`)) return;
+    if (!window.confirm(`Delete the chat "${session.title || "Untitled"}"? Only its transcript is removed; HIORI's memory is not.`)) return;
     try {
       await api.deleteChatSession(session.session_id);
     } catch (error) {
@@ -400,7 +400,7 @@ export function ChatClient() {
             />
           ) : (
             <div key={`${turn.role}-${index}`} className={`chat-bubble ${turn.role}`}>
-              <strong>{turn.role === "user" ? "You" : "SUZKA"}</strong>
+              <strong>{turn.role === "user" ? "You" : "HIORI"}</strong>
               <p>{turn.content}</p>
               {turn.failed ? <span className="error">Not sent: {turn.failed}</span> : null}
               {turn.role === "assistant" && turn.result?.transcript_saved === false ? (
@@ -424,10 +424,10 @@ export function ChatClient() {
           </div>
         ) : null}
         {mutation.isPending || resuming ? (
-          <div className="chat-bubble assistant pending" role="status" aria-label="SUZKA is responding">
-            <strong>SUZKA</strong>
+          <div className="chat-bubble assistant pending" role="status" aria-label="HIORI is responding">
+            <strong>HIORI</strong>
             <span className="spinner" aria-hidden="true" />
-            <span className="sr-only">SUZKA is responding…</span>
+            <span className="sr-only">HIORI is responding…</span>
             {durableTurns() && activeRequest ? <Button type="button" onClick={cancelTurn}>Cancel</Button> : null}
           </div>
         ) : null}
@@ -451,7 +451,7 @@ export function ChatClient() {
               submitDraft();
             }
           }}
-          placeholder="Send a message to PROJECT-SUZKA (Ctrl+Enter to send)"
+          placeholder="Send a message to PROJECT-HIORI (Ctrl+Enter to send)"
         />
         <Button disabled={mutation.isPending || !!resuming || !message.trim()} type="submit">{mutation.isPending ? "Sending" : "Send"}</Button>
       </form>

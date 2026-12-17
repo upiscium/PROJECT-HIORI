@@ -10,8 +10,8 @@ import sys
 
 import pytest
 
-from suzka.attention.bounds import attention_candidate_capacity
-from suzka.attention.common import (
+from hiori.attention.bounds import attention_candidate_capacity
+from hiori.attention.common import (
     ATTENTION_FIXED_POINT_SCALE,
     ATTENTION_HIGH_AROUSAL_MAX_FOCUS,
     ATTENTION_MAX_COUNTER,
@@ -23,7 +23,7 @@ from suzka.attention.common import (
     CandidateAvailability,
     SourceDigestKind,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateContinuity,
     AttentionCandidateProjection,
     AttentionContinuity,
@@ -36,7 +36,7 @@ from suzka.attention.contracts import (
     AttentionRevisionReason,
     attention_state_digest,
 )
-from suzka.attention.policy import (
+from hiori.attention.policy import (
     AttentionCandidateDecision,
     ATTENTION_POLICY_FOCUSED_BASE_BONUS_UNITS,
     ATTENTION_POLICY_HABITUATION_MAX_PENALTY_UNITS,
@@ -538,7 +538,7 @@ def test_prompt_frame_uses_parent_frozen_authority_intro_and_literal_headings() 
 
 
 def test_resource_streak_arithmetic_is_bounded_pure_and_fail_closed() -> None:
-    from suzka.attention.policy import (
+    from hiori.attention.policy import (
         ATTENTION_POLICY_HABITUATION_FOCUSED_DELTA_UNITS,
         ATTENTION_POLICY_HABITUATION_UNFOCUSED_DELTA_UNITS,
         ATTENTION_POLICY_INHIBITION_RECOVERY_UNITS,
@@ -772,8 +772,8 @@ def test_prompt_rejects_a_projection_set_that_differs_from_competition_evidence(
 
 
 def test_unknown_global_emotion_is_explicit_and_emotion_only_changes_capacity() -> None:
-    from suzka.attention.adapters import project_global_emotion
-    from suzka.body import EmotionState
+    from hiori.attention.adapters import project_global_emotion
+    from hiori.body import EmotionState
 
     event = _event()
     projections = tuple(_wm(f"{index + 1:064x}"[-1], event=event) for index in range(9))
@@ -800,8 +800,8 @@ def test_unknown_global_emotion_is_explicit_and_emotion_only_changes_capacity() 
 
 
 def test_tampered_global_emotion_digest_fails_without_repair() -> None:
-    from suzka.attention.adapters import project_global_emotion
-    from suzka.body import EmotionState
+    from hiori.attention.adapters import project_global_emotion
+    from hiori.body import EmotionState
 
     event = _event()
     projection = _wm(event=event)
@@ -926,14 +926,14 @@ def test_fresh_policy_import_does_not_load_adapters_runtime_or_model_dependencie
     code = """
 import importlib
 import sys
-importlib.import_module('suzka.attention.policy')
+importlib.import_module('hiori.attention.policy')
 for prefix in (
-    'suzka.runtime',
-    'suzka.models',
-    'suzka.providers',
+    'hiori.runtime',
+    'hiori.models',
+    'hiori.providers',
     'torch',
     'transformers',
-    'suzka.scheduler',
+    'hiori.scheduler',
 ):
     assert not any(name == prefix or name.startswith(prefix + '.') for name in sys.modules), prefix
 """

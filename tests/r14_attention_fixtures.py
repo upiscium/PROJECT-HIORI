@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
-from suzka.motivation import CommitmentSystem, GoalSystem, MotivationSystem
-from suzka.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation import CommitmentSystem, GoalSystem, MotivationSystem
+from hiori.motivation.common import R13Reference, R13ReferenceKind
 from test_commitment_system import (
     admission_for as commitment_admission_for,
     ingest as ingest_commitment,

@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from suzka.owner_witness_codec import (
+from hiori.owner_witness_codec import (
     MAX_WITNESS_BYTES,
     CatalogIdentity,
     CollectionIdentity,
@@ -322,6 +322,6 @@ def test_data_only_no_owner_import_or_io(monkeypatch: pytest.MonkeyPatch) -> Non
     finally:
         monkeypatch.setattr(builtins, "open", original_open)
     assert not any(
-        name.startswith(("suzka.source", "suzka.learning", "chromadb"))
+        name.startswith(("hiori.source", "hiori.learning", "chromadb"))
         for name in set(sys.modules) - before
     )

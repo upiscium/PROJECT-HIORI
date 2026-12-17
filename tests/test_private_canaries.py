@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from suzka.learning.private_canaries import MAX_CANARIES, MAX_SPAN, MIN_OUTPUT_SPAN, MIN_SPAN, derive
+from hiori.learning.private_canaries import MAX_CANARIES, MAX_SPAN, MIN_OUTPUT_SPAN, MIN_SPAN, derive
 
 ROWS = [
     {"episode_id": "e1", "input": "来週の火曜日に、祖母の誕生日のお祝いをするつもりです。", "output": "素敵ですね。祖母さまの好きな和菓子を用意してはいかがでしょうか。"},

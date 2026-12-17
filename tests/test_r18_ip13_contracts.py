@@ -6,7 +6,7 @@ executed or verified, and no target is touched.
 
 from __future__ import annotations
 
-from suzka.r18.contracts import ApprovalChannel
+from hiori.r18.contracts import ApprovalChannel
 
 import ast
 from dataclasses import replace
@@ -17,12 +17,12 @@ from typing import Any
 
 import pytest
 
-import suzka.r18 as r18
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.successor_policy import InverseAuthorization, LedgerState
-from suzka.r17.contracts import ObservedState, OutcomeState
-from suzka.r18 import contracts
-from suzka.r18.contracts import (
+import hiori.r18 as r18
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.successor_policy import InverseAuthorization, LedgerState
+from hiori.r17.contracts import ObservedState, OutcomeState
+from hiori.r18 import contracts
+from hiori.r18.contracts import (
     CONFIRMATION_CODE_LENGTH,
     MAX_APPROVAL_TTL,
     MAX_ARTIFACT_BYTES,
@@ -263,7 +263,7 @@ def test_artifact_round_trips_and_binds_its_payload_digest() -> None:
     payload = artifact.payload_bytes()
     assert ReviewArtifactV1.from_payload(payload) == artifact
     assert artifact.payload_digest == payload_digest(payload)
-    assert artifact.payload_digest == sha256(b"PROJECT-SUZKA:R18:REVIEW-ARTIFACT:V1\0" + payload).hexdigest()
+    assert artifact.payload_digest == sha256(b"PROJECT-HIORI:R18:REVIEW-ARTIFACT:V1\0" + payload).hexdigest()
     assert json.loads(payload)["summary"] == "PASS"
     assert len(payload) <= MAX_ARTIFACT_BYTES
     # No raw subject ID or text goes in: only the group key and digests.
@@ -782,11 +782,11 @@ def test_r18_imports_stay_pure() -> None:
         "enum",
         "hashlib",
         "typing",
-        "suzka.limits",
-        "suzka.r16.contracts",
-        "suzka.r16.history_codec",
-        "suzka.r16.successor_policy",
-        "suzka.r17.contracts",
+        "hiori.limits",
+        "hiori.r16.contracts",
+        "hiori.r16.history_codec",
+        "hiori.r16.successor_policy",
+        "hiori.r17.contracts",
     }
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     # Submodules (contracts, and IP-15's target / verifier once imported)

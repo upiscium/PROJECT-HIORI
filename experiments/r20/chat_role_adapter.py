@@ -18,10 +18,10 @@ on a missing / duplicated block, any line that is not exactly the renderer's tur
 provider without the private chat path, ... it passes the call through UNCHANGED and reports
 ``adapter_skipped: <reason label>``.  It never guesses.
 
-LAB-ONLY use of PRIVATE names of ``suzka.models.transformers_provider.TransformersProvider``
+LAB-ONLY use of PRIVATE names of ``hiori.models.transformers_provider.TransformersProvider``
 (``_uses_chat_template``, ``_chat_inputs``, ``_generate_from``): ``generate_chat`` only accepts
 ``(system_text, user_text)``, so several messages need the lower-level path.  Nothing under
-``suzka/`` is touched or imported here beyond two public constants.
+``hiori/`` is touched or imported here beyond two public constants.
 
 Composition: the adapter sits INSIDE the ``RecordingProvider`` (recorder -> adapter -> model), so the
 recorder sees the original two-message form (kept for comparison) and, through ``take_record_extra``,
@@ -36,8 +36,8 @@ import re
 import threading
 from typing import Any
 
-from suzka.persona.prompt_builder import CURRENT_MESSAGE_HEADING
-from suzka.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
+from hiori.persona.prompt_builder import CURRENT_MESSAGE_HEADING
+from hiori.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
 
 _QUOTED = r'"(?:[^"\\]|\\.)*"'  # a json.dumps string: no raw quote, no raw newline
 _TURN_LINE = re.compile(rf"- (?P<label>.+?) — User: (?P<user>{_QUOTED}) / You: (?P<reply>{_QUOTED})")

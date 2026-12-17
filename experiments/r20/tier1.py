@@ -1,6 +1,6 @@
 """T1: one real app per subject, in this process (D1 sec. 4-1, 4-4).
 
-* ``FakeClock`` patches ``suzka.runtime.agent_runtime.datetime`` PROCESS-WIDE
+* ``FakeClock`` patches ``hiori.runtime.agent_runtime.datetime`` PROCESS-WIDE
   (the same seam ``tests/r19_wake_fixtures.py`` uses) and the owners' live
   clocks.  Only one may be installed at a time: a no-kill comparison run goes
   in a separate process or sequentially, never concurrently with a patched
@@ -23,8 +23,8 @@ from fastapi.testclient import TestClient
 from experiments.r20.factory import GenesisSubject, Tier, verify_prepared
 from experiments.r20.guards import GuardRefusal
 
-from suzka.api.server import create_app
-from suzka.runtime import agent_runtime
+from hiori.api.server import create_app
+from hiori.runtime import agent_runtime
 
 _REAL_DATETIME = datetime
 STAMP = "%Y-%m-%dT%H:%M:%SZ"

@@ -5,7 +5,7 @@ One ``S0Session`` is one genesis subject served by a normal ``serve`` child
 (``ChildProcess``) with the SCRIPTED provider.  Every state-changing request
 goes through the destination-bound client; every read of a store is ONE short
 ``mode=ro`` read transaction (``polling.short_read``).  Nothing here touches a
-production path or a real model, and nothing under ``suzka/`` imports it.
+production path or a real model, and nothing under ``hiori/`` imports it.
 
 Honest limits (kept in the docstrings of the callers, repeated here):
 

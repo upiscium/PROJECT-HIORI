@@ -8,9 +8,9 @@ import sys
 
 import pytest
 
-from suzka.context_contracts import ContextRelation
-from suzka.emotion_contracts import EmotionState
-from suzka.working_memory_contracts import (
+from hiori.context_contracts import ContextRelation
+from hiori.emotion_contracts import EmotionState
+from hiori.working_memory_contracts import (
     MAX_ITEM_CAPACITY,
     MAX_PROJECTION_BYTES,
     MAX_SOURCE_ID_BYTES,
@@ -38,10 +38,10 @@ from suzka.working_memory_contracts import (
 def test_source_contract_modules_import_without_runtime_or_model_dependencies() -> None:
     script = """
 import sys
-from suzka.context_contracts import ContextRelation
-from suzka.emotion_contracts import EmotionState
-from suzka.working_memory_contracts import WorkingMemoryItem, working_memory_item_id
-from suzka.working_memory_contracts import WorkingMemorySourceKind
+from hiori.context_contracts import ContextRelation
+from hiori.emotion_contracts import EmotionState
+from hiori.working_memory_contracts import WorkingMemoryItem, working_memory_item_id
+from hiori.working_memory_contracts import WorkingMemorySourceKind
 
 assert ContextRelation.SAME_CONTEXT.value == 'same_context'
 assert EmotionState().optimal_loss == 1.0
@@ -49,13 +49,13 @@ assert WorkingMemoryItem.__dataclass_fields__
 assert working_memory_item_id(
     WorkingMemorySourceKind.EPISODIC, 'episode-independent'
 ) == 'wm-5a2ef2f7e237f8fae733f1e3e562b9e84c3809fd9484e1493547e2b7376c22fa'
-for prefix in ('suzka.runtime', 'suzka.cognition', 'suzka.models', 'torch', 'transformers'):
+for prefix in ('hiori.runtime', 'hiori.cognition', 'hiori.models', 'torch', 'transformers'):
     assert not any(
         name == prefix or name.startswith(prefix + '.') for name in sys.modules
     ), prefix
 """
     environment = os.environ.copy()
-    environment.pop("SUZKA_CONFIG_PATH", None)
+    environment.pop("HIORI_CONFIG_PATH", None)
     result = subprocess.run(
         [sys.executable, "-c", script],
         check=False,
@@ -70,8 +70,8 @@ for prefix in ('suzka.runtime', 'suzka.cognition', 'suzka.models', 'torch', 'tra
 
 
 def test_legacy_emotion_imports_keep_exact_type_defaults_and_validation() -> None:
-    from suzka.body import EmotionState as BodyEmotionState
-    from suzka.body.emotion_engine import EmotionState as LegacyEmotionState
+    from hiori.body import EmotionState as BodyEmotionState
+    from hiori.body.emotion_engine import EmotionState as LegacyEmotionState
 
     assert BodyEmotionState is LegacyEmotionState is EmotionState
     assert tuple(field.name for field in fields(EmotionState)) == (
@@ -88,8 +88,8 @@ def test_legacy_emotion_imports_keep_exact_type_defaults_and_validation() -> Non
 
 
 def test_legacy_modules_reexport_identical_source_contracts() -> None:
-    from suzka.runtime.context import ContextRelation as LegacyContextRelation
-    from suzka.runtime.working_memory import (
+    from hiori.runtime.context import ContextRelation as LegacyContextRelation
+    from hiori.runtime.working_memory import (
         MAX_ITEM_CAPACITY as LegacyMaxItemCapacity,
         MAX_PROJECTION_BYTES as LegacyMaxProjectionBytes,
         MAX_SOURCE_ID_BYTES as LegacyMaxSourceIdBytes,
@@ -117,7 +117,7 @@ def test_legacy_modules_reexport_identical_source_contracts() -> None:
     assert LegacyMaxItemCapacity is MAX_ITEM_CAPACITY == 4_096
     assert LegacyMaxProjectionBytes is MAX_PROJECTION_BYTES == 16 * 1024 * 1024
     assert LegacyMaxSourceIdBytes is MAX_SOURCE_ID_BYTES == 128
-    assert legacy_item_id_domain is _ITEM_ID_DOMAIN == b"suzka-working-memory-item-v1\0"
+    assert legacy_item_id_domain is _ITEM_ID_DOMAIN == b"hiori-working-memory-item-v1\0"
     assert legacy_source_id_pattern is _SOURCE_ID
     assert (
         legacy_validate_working_memory_source

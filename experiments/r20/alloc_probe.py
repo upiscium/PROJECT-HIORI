@@ -13,7 +13,7 @@ RESERVED memory (the allocator's cache) is what leaves the device-wide free memo
 * One 0600 row of NUMBERS per hook event goes to ``<private dir>/alloc_probe.jsonl``.
 
 OPT-IN: without ``serve --empty-cache`` nothing here is imported or installed.  Nothing under
-``suzka/`` is touched; production allocator settings are a separate Human decision.
+``hiori/`` is touched; production allocator settings are a separate Human decision.
 """
 
 from __future__ import annotations

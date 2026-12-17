@@ -68,7 +68,7 @@ self-assessment (assessment, uncertainty, referent relation) is retained and
 S1 is PRESENT only for LIKELY_ALIGNED with LOW/MEDIUM uncertainty and is
 otherwise UNKNOWN; an S1 that names another referent (or UNKNOWN) is still
 refused. The S1/S2 requests must regenerate byte for byte from one registered
-template (`suzka/r15/request_templates.py`, NEUTRAL only), so a framing cannot
+template (`hiori/r15/request_templates.py`, NEUTRAL only), so a framing cannot
 dictate the label. Roots admitted under the earlier table are not migrated:
 they restore, but every private read re-derives both episodes and is HOLD.
 

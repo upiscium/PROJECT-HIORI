@@ -1,5 +1,5 @@
 project:
-  name: PROJECT-SUZKA
+  name: PROJECT-HIORI
   environment: development
 
 model:
@@ -22,7 +22,7 @@ emotion:
   decay_rate: 0.05
 
 memory:
-  persist_directory: .suzka/chroma
+  persist_directory: .hiori/chroma
   db1_collection: hippocampus
   db2_collection: cortex
   db1_top_k: 5
@@ -36,12 +36,12 @@ working_memory:
 
 sleep:
   enabled: true
-  dream_dataset_path: .suzka/dreams/dream_dataset.jsonl
+  dream_dataset_path: .hiori/dreams/dream_dataset.jsonl
   min_emotion_score: 0.75
   max_episodes_per_cycle: 100
 
 qlora:
-  output_dir: .suzka/adapters
+  output_dir: .hiori/adapters
   dry_run: true
   r: 16
   alpha: 32
@@ -53,10 +53,10 @@ qlora:
   max_steps: 10
 
 adapter_registry:
-  path: .suzka/adapter_registry.json
-  eval_result_dir: .suzka/eval_results
+  path: .hiori/adapter_registry.json
+  eval_result_dir: .hiori/eval_results
   eval_sets:
-    - .suzka/eval_sets/default.json
+    - .hiori/eval_sets/default.json
   trial_threshold: 0.8
   reject_threshold: 0.4
   allowed_states:
@@ -87,10 +87,10 @@ runtime:
   queue_capacity: 64
 
 agent_state:
-  path: .suzka/agent_state.json
+  path: .hiori/agent_state.json
 
 event_journal:
-  path: .suzka/event_journal.jsonl
+  path: .hiori/event_journal.jsonl
   max_bytes: 1048576
   retained_files: 4  # deprecated: no longer deletes segments (IP-4a)
   retention_days: 30
@@ -99,12 +99,12 @@ event_journal:
   soft_band_bytes: 16777216  # 16 MiB: above max - band, cognition only
 
 state_wal:
-  directory: .suzka/private/state_wal
+  directory: .hiori/private/state_wal
 
 conversation_trace:
   # #417: the subject's short-term trace of recent Chat turns. Enabling it
   # moves AgentState to V11 one way; disabling it again later freezes the
-  # trace. Back up .suzka/ before enabling.
+  # trace. Back up .hiori/ before enabling.
   enabled: false
   base_stability_hours: 1.0
   surprise_gain: 2.0
@@ -131,14 +131,14 @@ prompt_composition:
 chat_log:
   # Display-only Chat transcript for the Chat screen's sessions (#416). Never
   # read by the runtime, prompts, memory or learning.
-  path: .suzka/private/chat_log/chat_log.sqlite3
+  path: .hiori/private/chat_log/chat_log.sqlite3
 
 # R23 (#546): durable asynchronous chat turns (POST /api/chat/turns and friends).
 # OFF by default; the synchronous POST /api/chat is unchanged either way.  The
 # index holds ids, states and digests only (no message or reply text).
 chat_turns:
   enabled: false
-  path: .suzka/private/chat_turns/chat_turns.sqlite3
+  path: .hiori/private/chat_turns/chat_turns.sqlite3
   retention_days: 30
 
 # #489/#488 first slice: which memory items ENTERED the prompt at each Chat turn (ids, ranks, counters; never text),
@@ -146,8 +146,8 @@ chat_turns:
 # back into retrieval, ranking, archiving or any behaviour.
 recall_ledger:
   enabled: false
-  path: .suzka/private/recall_ledger/recall_ledger.sqlite3
-  shadow_path: .suzka/private/recall_ledger/retention_shadow.sqlite3
+  path: .hiori/private/recall_ledger/recall_ledger.sqlite3
+  shadow_path: .hiori/private/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
 
 # IP-9 (#376): the subject.history R07 participant. Enabling it adopts a
@@ -159,7 +159,7 @@ subject_history:
   # HOLDs with HISTORY_CAPACITY.  Disabling afterwards fails closed.
   # Tests relocate or disable it (tests/conftest.py).
   enabled: true
-  path: .suzka/private/subject_history/subject_history.sqlite3
+  path: .hiori/private/subject_history/subject_history.sqlite3
   # 256 MiB with SQLite's usual 4096-byte pages (#376 D1-9, Human-approved
   # 2026-11-14).
   max_page_count: 65536
@@ -168,30 +168,30 @@ subject_history:
 # Outbox (R19). Off in production until HP-6; write false explicitly.
 r18:
   enabled: false
-  # Created only by `python -m suzka.r18.target_init` (IP-16a).
-  target_path: .suzka/private/r18/target.sqlite3
+  # Created only by `python -m hiori.r18.target_init` (IP-16a).
+  target_path: .hiori/private/r18/target.sqlite3
 r19:
   enabled: false
 
 # #430 Delegation S1: a Human-registered one-shot Trigger that writes a notification row
-# (read with `python -m suzka.delegation.cli`).  Never calls the model.  Off: no thread, no file.
+# (read with `python -m hiori.delegation.cli`).  Never calls the model.  Off: no thread, no file.
 delegation:
   enabled: false
-  path: .suzka/private/delegation/delegation.sqlite3
+  path: .hiori/private/delegation/delegation.sqlite3
   poll_seconds: 1.0
 
 # #430 Delegation S3: a read-only local file Watcher (notification rows only; needs delegation.enabled).
 # `roots` is the Human's allowlist of absolute directories.  Never calls the model.  Off: no file.
 delegation_watch:
   enabled: false
-  path: .suzka/private/delegation/watch.sqlite3
+  path: .hiori/private/delegation/watch.sqlite3
   roots: []
 
 # #430 Delegation S4: a read-only stub SubAgent (Human-queued jobs -> stored CANDIDATE rows; needs delegation.enabled).
 # Never calls the model; results are not handed to the subject.  Off: no file.
 delegation_subagent:
   enabled: false
-  path: .suzka/private/delegation/subagent.sqlite3
+  path: .hiori/private/delegation/subagent.sqlite3
 
 # IP-11 (#379): the subject's own Goal proposal from an INTEREST Motivation.
 # Inert until the one-time operator activation (POST /api/r16/self-goal/activate).

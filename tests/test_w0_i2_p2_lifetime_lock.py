@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from suzka import source_lifetime_lock as s
+from hiori import source_lifetime_lock as s
 
 
 def directory(path: Path) -> s.Directory:

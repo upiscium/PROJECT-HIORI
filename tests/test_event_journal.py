@@ -10,10 +10,10 @@ from uuid import NAMESPACE_URL, uuid5
 import pytest
 from pydantic import ValidationError
 
-from suzka.config import Settings, load_settings
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.config import Settings, load_settings
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import (
     AbortOutcome,
     EventFailureCategory,
     EventRecoveryCategory,
@@ -34,7 +34,7 @@ from suzka.runtime.event_journal import (
     StartupParticipantOutcome,
     TransactionKind,
 )
-import suzka.runtime.event_journal as journal_module
+import hiori.runtime.event_journal as journal_module
 
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -421,14 +421,14 @@ def test_adoption_epoch_is_baseline_only(
 
 def test_journal_config_is_strict_positive_and_backward_compatible() -> None:
     settings = load_settings(CONFIG_PATH)
-    assert settings.event_journal.path == Path(".suzka/event_journal.jsonl")
+    assert settings.event_journal.path == Path(".hiori/event_journal.jsonl")
     assert settings.event_journal.max_bytes == 1_048_576
     assert settings.event_journal.retained_files == 4
 
     pre_r05 = settings.model_dump(mode="python")
     pre_r05.pop("event_journal")
     compatible = Settings.model_validate(pre_r05)
-    assert compatible.event_journal.path == Path(".suzka/event_journal.jsonl")
+    assert compatible.event_journal.path == Path(".hiori/event_journal.jsonl")
     with pytest.raises(ValidationError):
         type(settings.event_journal).model_validate(
             {"path": "journal", "max_bytes": 0, "retained_files": 1}

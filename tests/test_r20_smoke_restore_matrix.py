@@ -19,10 +19,10 @@ from experiments.r20 import smoke, supervisor
 from experiments.r20.bare_chat_adapter import BARE_SYSTEM_TEXT, BareChatAdapter
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.recording_provider import RecordingProvider, read_calls
-from suzka.body import EmotionState
-from suzka.persona.prompt_builder import ContextPromptView, PromptBuilder, split_chat_prompt
-from suzka.identity import ValuePromptView
-from suzka.working_memory_contracts import WorkingMemoryView
+from hiori.body import EmotionState
+from hiori.persona.prompt_builder import ContextPromptView, PromptBuilder, split_chat_prompt
+from hiori.identity import ValuePromptView
+from hiori.working_memory_contracts import WorkingMemoryView
 
 
 def _view() -> WorkingMemoryView:
@@ -86,7 +86,7 @@ def test_every_section_is_located_verbatim_in_the_real_builders_output() -> None
     system, user = full_texts("その都市の人口は")
     found, missing = bca.parse_sections(system, user)
     assert missing == [] and set(found) == set(bca.RESTORE_NAMES)
-    assert found["header"] == system and found["header"].startswith("Context: PROJECT-SUZKA")
+    assert found["header"] == system and found["header"].startswith("Context: PROJECT-HIORI")
     assert found["context"].splitlines()[0] == "Current Context:" and "- context_id: conversation-default" in found["context"]
     assert found["values"] == "Active Values:\n- none"
     assert found["wm_evidence"].splitlines()[0] == "WorkingMemory evidence:" and "Current Motivations:" not in found["wm_evidence"]

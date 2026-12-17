@@ -12,15 +12,15 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from suzka.runtime.event_journal import EventLifecycle
-from suzka.runtime.state_wal import (
+from hiori.runtime.event_journal import EventLifecycle
+from hiori.runtime.state_wal import (
     BaselineRecord,
     RecoveryReason,
     StateWAL,
     StateWALConflictError,
     TransitionRecord,
 )
-from suzka.runtime.wal_rollover import (
+from hiori.runtime.wal_rollover import (
     StateWALRolloverCoordinator,
     StateWALRolloverPolicy,
 )
@@ -471,8 +471,8 @@ def test_transient_manifest_error_never_aborts_a_published_rollover(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Review P1-1: an unreadable manifest fails startup; it does not abort."""
-    from suzka.runtime.state_recovery import StateRecoveryError
-    from suzka.runtime.state_wal import StateWALIntegrityError
+    from hiori.runtime.state_recovery import StateRecoveryError
+    from hiori.runtime.state_wal import StateWALIntegrityError
 
     settings = _settings(tmp_path)
     with _client(tmp_path, settings=settings) as client:

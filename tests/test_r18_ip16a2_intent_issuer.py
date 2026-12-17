@@ -15,39 +15,39 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16 import decision_issuer as decision_module
-from suzka.r16.decision_issuer import DecisionIssueStatus, _DecisionIssueResult
-from suzka.r16.driver import R16Driver
-from suzka.r16.goal_owner import GoalOrigin as R16GoalOrigin
-from suzka.r16.history_codec import PolicyRow
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.successor_policy import SuccessorRow
-from suzka.r18.contracts import (
+from hiori.r16 import decision_issuer as decision_module
+from hiori.r16.decision_issuer import DecisionIssueStatus, _DecisionIssueResult
+from hiori.r16.driver import R16Driver
+from hiori.r16.goal_owner import GoalOrigin as R16GoalOrigin
+from hiori.r16.history_codec import PolicyRow
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.successor_policy import SuccessorRow
+from hiori.r18.contracts import (
     ActionIntentV1,
     Direction,
     GateStatus,
     GoalOrigin,
     SourceRole,
 )
-from suzka.r18.intent_issuer import (
+from hiori.r18.intent_issuer import (
     IntentIssueStatus,
     R18IntentReason,
     ReviewArtifactIntentIssuerV1,
     _IntentIssueResult,
 )
-from suzka.r18.obligation import SECRET_FILE, load_obligation_secret, obligation_identity
-from suzka.r18.target import TargetReader, TargetStore
-from suzka.r18.target_init import initialize
-from suzka.runtime.agent_runtime import (
+from hiori.r18.obligation import SECRET_FILE, load_obligation_secret, obligation_identity
+from hiori.r18.target import TargetReader, TargetStore
+from hiori.r18.target_init import initialize
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventOutcome,
     AgentEventSource,
     AgentEventType,
     AgentRuntimeDurabilityError,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
     EventJournalAdmissionStatus,
@@ -102,8 +102,8 @@ def _row4(state):  # type: ignore[no-untyped-def]
 def _second_goal(state) -> str:  # type: ignore[no-untyped-def]
     """Another adopted Goal on a new X with the same text."""
 
-    from suzka.r16.goal_owner import _GoalSourceSelection
-    from suzka.r16.outcomes import R16OwnerStatus
+    from hiori.r16.goal_owner import _GoalSourceSelection
+    from hiori.r16.outcomes import R16OwnerStatus
     from test_r16_u2b_goal_owner import chat, x_id
 
     x = chat(state, X_TEXT)
@@ -278,7 +278,7 @@ def test_commitment_deadline_margin_holds(app, monkeypatch) -> None:  # type: ig
         assert _intent_rows(state) == []
         # IP-17a §3a: a window shorter than MIN_APPROVAL_WINDOW (it ends at
         # ``deadline - DEADLINE_MARGIN``) is DEADLINE_ELAPSED too.
-        from suzka.r18.intent_issuer import MIN_APPROVAL_WINDOW
+        from hiori.r18.intent_issuer import MIN_APPROVAL_WINDOW
 
         short = at - decision_module.DEADLINE_MARGIN - MIN_APPROVAL_WINDOW + timedelta(seconds=1)
         monkeypatch.setattr(issuer, "_clock", lambda: short)
@@ -307,7 +307,7 @@ def test_drifted_sources_hold(app, monkeypatch) -> None:  # type: ignore[no-unty
 def test_deadline_is_checked_again_after_the_slow_reads(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Review P2: the clock enters the margin while the target is opened."""
 
-    from suzka.r18 import intent_issuer as intent_module
+    from hiori.r18 import intent_issuer as intent_module
 
     with TestClient(app) as client:
         state = client.app.state
@@ -344,7 +344,7 @@ def test_a_real_value_revision_move_is_source_drift(app) -> None:  # type: ignor
     then unfreeze) after the row-4 Decision, so its sealed ref no longer
     matches the requalified source."""
 
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
 
     with TestClient(app) as client:
         state = client.app.state
@@ -487,7 +487,7 @@ def test_identical_request_is_one_obligation_across_restart(tmp_path) -> None:  
         )
         # ... and behind it the Intent issuer's own guard still refuses a
         # second Intent (a pre-IP-16b ledger witness reaches row 4 here).
-        from suzka.r18.ledger import NO_LEDGER
+        from hiori.r18.ledger import NO_LEDGER
 
         issuer = state.decision_issuer
         issuer._ledger = lambda *args: NO_LEDGER  # type: ignore[method-assign]
@@ -547,7 +547,7 @@ def test_crash_after_prepare_is_tombstoned_then_reissued(tmp_path) -> None:  # t
 
 
 def test_crash_after_internal_commit_rolls_forward_then_existing(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_participant import SubjectHistoryRecordParticipant
+    from hiori.r16.history_participant import SubjectHistoryRecordParticipant
 
     settings = _settings(tmp_path / "crash-finalize")
     with TestClient(_app(settings)) as client:

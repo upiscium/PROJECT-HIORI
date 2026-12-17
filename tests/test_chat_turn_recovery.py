@@ -12,10 +12,10 @@ import uuid
 
 import pytest
 
-from suzka.runtime import CoordinatedResult, EventFailureCategory, EventLifecycle, TransactionKind
-from suzka.runtime.chat_turn_recovery import JournalOutcome, SettleReport, journal_outcome, settle_from_journal
-from suzka.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
-from suzka.runtime.transaction_coordinator import TransactionCoordinator, TransactionPreparationError
+from hiori.runtime import CoordinatedResult, EventFailureCategory, EventLifecycle, TransactionKind
+from hiori.runtime.chat_turn_recovery import JournalOutcome, SettleReport, journal_outcome, settle_from_journal
+from hiori.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
+from hiori.runtime.transaction_coordinator import TransactionCoordinator, TransactionPreparationError
 from test_transaction_coordinator import ABORT_CAPABILITIES, HASH_0, FakeParticipant, commit_internal, coordinator, event, journal, start
 
 
@@ -271,7 +271,7 @@ def test_settling_a_second_attempt_acts_on_that_attempt_and_leaves_the_failed_fi
 
 
 def test_a_turn_completed_at_start_up_gets_its_episode_id_from_the_journals_operation_digest(tmp_path: Path) -> None:
-    from suzka.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
+    from hiori.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
 
     store = turns(tmp_path)
     event_id, transaction_id = str(uuid.uuid4()), str(uuid.uuid4())
@@ -300,7 +300,7 @@ def test_a_turn_completed_at_start_up_without_a_named_episode_is_completed_witho
 
 
 def test_a_turn_in_the_reconciled_bucket_is_completed_with_its_derived_episode_id(tmp_path: Path) -> None:
-    from suzka.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
+    from hiori.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
 
     store = turns(tmp_path)
     event_id, transaction_id = str(uuid.uuid4()), str(uuid.uuid4())

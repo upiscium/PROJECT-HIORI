@@ -14,13 +14,13 @@ from typing import Any
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.learning import AdapterRegistry, AdapterStatus
-from suzka.learning import qlora_worker as worker
-from suzka.learning.safetensors_header import write_minimal
-from suzka.learning.training_import import PROVENANCE_NAME, ImportRefusal, adapter_id_for, import_job
-from suzka.learning.training_job_store import JobRefusal, JobState, JobStore, Requester
-from suzka.learning.training_result import canonical, describe_adapter
+from hiori.config import Settings, load_settings
+from hiori.learning import AdapterRegistry, AdapterStatus
+from hiori.learning import qlora_worker as worker
+from hiori.learning.safetensors_header import write_minimal
+from hiori.learning.training_import import PROVENANCE_NAME, ImportRefusal, adapter_id_for, import_job
+from hiori.learning.training_job_store import JobRefusal, JobState, JobStore, Requester
+from hiori.learning.training_result import canonical, describe_adapter
 from test_qlora_worker import in_directory, make_bundle
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
@@ -297,7 +297,7 @@ def test_the_registry_is_written_whole_or_not_at_all(tmp_path: Path) -> None:
 
 
 def test_the_weights_are_checked_on_the_copy_that_is_put_in_place(tmp_path: Path) -> None:
-    import suzka.learning.training_import as module
+    import hiori.learning.training_import as module
 
     lab = Lab(tmp_path)
     seen: list[Path] = []
@@ -368,7 +368,7 @@ def test_a_relative_adapters_root_is_stored_as_an_absolute_path(tmp_path: Path) 
 def test_the_import_lock_times_out_and_never_leaks_a_descriptor(tmp_path: Path) -> None:
     import fcntl
 
-    import suzka.learning.training_import as module
+    import hiori.learning.training_import as module
 
     root = tmp_path / "root"
     root.mkdir(mode=0o700)

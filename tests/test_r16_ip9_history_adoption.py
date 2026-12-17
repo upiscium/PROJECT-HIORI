@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_adoption import (  # noqa: E402
+from hiori.r16.history_adoption import (  # noqa: E402
     SUBJECT_HISTORY_BASELINE,
     HistoryAdoptionError,
     activate_adopted_store,
@@ -22,18 +22,18 @@ from suzka.r16.history_adoption import (  # noqa: E402
     open_or_create_store,
     rollback_incarnation_id,
 )
-from suzka.r16.history_codec import SUBJECT_HISTORY_PARTICIPANT_ID  # noqa: E402
-from suzka.r16.history_participant import (  # noqa: E402
+from hiori.r16.history_codec import SUBJECT_HISTORY_PARTICIPANT_ID  # noqa: E402
+from hiori.r16.history_participant import (  # noqa: E402
     JournalCommitProofSource,
     SubjectHistoryParticipant,
 )
-from suzka.r16.history_store import (  # noqa: E402
+from hiori.r16.history_store import (  # noqa: E402
     HistoryMetaPhase,
     HistoryPhase,
     SubjectHistoryStore,
 )
-from suzka.runtime.event_journal import EventJournalGateClear  # noqa: E402
-from suzka.runtime.startup_reconciliation import (  # noqa: E402
+from hiori.runtime.event_journal import EventJournalGateClear  # noqa: E402
+from hiori.runtime.startup_reconciliation import (  # noqa: E402
     StartupReconciliationCoordinator,
     StartupReconciliationError,
 )
@@ -59,7 +59,7 @@ def _history_path(tmp_path: Path) -> Path:
 def _adopt(tmp_path: Path):
     memory, state, journal, wal, recovery = _graph(tmp_path)
     store = open_or_create_store(
-        journal, _history_path(tmp_path), subject_id="suzka", max_page_count=PAGES
+        journal, _history_path(tmp_path), subject_id="hiori", max_page_count=PAGES
     )
     assert store.meta().phase is HistoryMetaPhase.PROVISIONAL
     coordinator = StartupReconciliationCoordinator(
@@ -108,7 +108,7 @@ def test_restart_is_idempotent_and_reopens_the_same_store(tmp_path: Path) -> Non
     store.close()
     before = journal.path.read_bytes()
 
-    reopened = open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
+    reopened = open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
     again = StartupReconciliationCoordinator(
         journal, recovery, memory, history_store=reopened
     ).ensure_adoption_baseline(recovery.prepare_startup())
@@ -120,7 +120,7 @@ def test_restart_is_idempotent_and_reopens_the_same_store(tmp_path: Path) -> Non
 def test_provisional_store_resumes_activation_after_a_crash(tmp_path: Path) -> None:
     memory, _state, journal, _wal, recovery = _graph(tmp_path)
     store = open_or_create_store(
-        journal, _history_path(tmp_path), subject_id="suzka", max_page_count=PAGES
+        journal, _history_path(tmp_path), subject_id="hiori", max_page_count=PAGES
     )
     # Crash after the five-participant baseline but before ACTIVE.
     recovery.establish_participant_baseline(
@@ -131,7 +131,7 @@ def test_provisional_store_resumes_activation_after_a_crash(tmp_path: Path) -> N
     path = store.path
     store.close()
 
-    reopened = open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
+    reopened = open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
     StartupReconciliationCoordinator(
         journal, recovery, memory, history_store=reopened
     ).ensure_adoption_baseline(recovery.prepare_startup())
@@ -145,11 +145,11 @@ def test_lost_or_foreign_store_after_adoption_fails_closed(tmp_path: Path) -> No
     path.unlink()
     # A missing store after adoption is lost authority, never recreated.
     with pytest.raises(HistoryAdoptionError, match="unavailable"):
-        open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
+        open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
     assert not path.exists()
 
     foreign = SubjectHistoryStore.create(
-        path, subject_id="suzka", journal_lineage_id="another-lineage", max_page_count=PAGES
+        path, subject_id="hiori", journal_lineage_id="another-lineage", max_page_count=PAGES
     )
     with pytest.raises(StartupReconciliationError, match="another Journal"):
         StartupReconciliationCoordinator(
@@ -170,7 +170,7 @@ def test_disabling_after_adoption_keeps_the_registry_and_fails_closed(
     tmp_path: Path,
 ) -> None:
     memory, _state, journal, recovery, _store, _coordinator, _baseline = _adopt(tmp_path)
-    from suzka.runtime.state_recovery import StateRecoveryError
+    from hiori.runtime.state_recovery import StateRecoveryError
 
     # Startup without the store keeps four participants: R07 refuses a smaller
     # registry, so the adopted participant can never be silently dropped.
@@ -243,9 +243,9 @@ def test_adopted_participant_commits_through_the_derived_incarnation(
 
 
 def test_server_opens_creates_and_refuses_disabling(tmp_path: Path) -> None:
-    from suzka.api.server import _open_subject_history
-    from suzka.config.schema import SubjectHistorySettings
-    from suzka.runtime.state_recovery import StateRecoveryError
+    from hiori.api.server import _open_subject_history
+    from hiori.config.schema import SubjectHistorySettings
+    from hiori.runtime.state_recovery import StateRecoveryError
     from test_startup_reconciliation import _settings
 
     memory, _state, journal, _wal, recovery = _graph(tmp_path)
@@ -292,7 +292,7 @@ def test_unadoptable_store_fails_before_any_journal_write(
     assert lineage is not None
     store = SubjectHistoryStore.create(
         path,
-        subject_id="suzka",
+        subject_id="hiori",
         journal_lineage_id="another-lineage" if case == "foreign_lineage" else lineage,
         max_page_count=PAGES,
     )
@@ -305,7 +305,7 @@ def test_unadoptable_store_fails_before_any_journal_write(
     store.close()
     before = journal.path.read_bytes()
 
-    subject = "someone-else" if case == "subject" else "suzka"
+    subject = "someone-else" if case == "subject" else "hiori"
     with pytest.raises(HistoryAdoptionError):
         open_or_create_store(journal, path, subject_id=subject, max_page_count=PAGES)
     # An injected store is checked again right before the R07 adoption.
@@ -320,9 +320,9 @@ def test_unadoptable_store_fails_before_any_journal_write(
 
 
 def test_server_refuses_a_symlinked_store_directory(tmp_path: Path) -> None:
-    from suzka.api.server import _open_subject_history
-    from suzka.config.schema import SubjectHistorySettings
-    from suzka.runtime.state_recovery import StateRecoveryError
+    from hiori.api.server import _open_subject_history
+    from hiori.config.schema import SubjectHistorySettings
+    from hiori.runtime.state_recovery import StateRecoveryError
     from test_startup_reconciliation import _settings
 
     _memory, _state, journal, _wal, _recovery = _graph(tmp_path)

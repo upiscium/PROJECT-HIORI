@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from suzka.chat_log import TITLE_MAX_CHARS, ChatLogStore, ChatLogUnavailable, ChatSessionNotFound
+from hiori.chat_log import TITLE_MAX_CHARS, ChatLogStore, ChatLogUnavailable, ChatSessionNotFound
 
 from test_fastapi_backend import _client, _settings
 

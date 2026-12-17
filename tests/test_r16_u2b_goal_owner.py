@@ -5,21 +5,21 @@ from dataclasses import replace
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.motivation.common import R13ReferenceKind
-from suzka.motivation.goal import GoalLifecycle
-from suzka.r16.outcomes import R16OwnerReason, R16OwnerStatus
-from suzka.r16.goal_owner import (
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.motivation.common import R13ReferenceKind
+from hiori.motivation.goal import GoalLifecycle
+from hiori.r16.outcomes import R16OwnerReason, R16OwnerStatus
+from hiori.r16.goal_owner import (
     _GoalSourceOwner,
     _GoalSourceSelection,
     _GoalSourceUnavailable,
 )
-from suzka.r16.source_owner import _MotivationSourceRef
-from suzka.runtime.agent_runtime import (
+from hiori.r16.source_owner import _MotivationSourceRef
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
 )
-from suzka.runtime.context import ContextStatus
+from hiori.runtime.context import ContextStatus
 
 from test_r16_u2a_source_owner import _app, settings_in
 

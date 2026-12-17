@@ -3,8 +3,8 @@
 import ast
 from pathlib import Path
 
-import suzka.runtime as runtime
-from suzka.runtime.agent_state import (
+import hiori.runtime as runtime
+from hiori.runtime.agent_state import (
     AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
     AGENT_STATE_MAX_SERIALIZED_BYTES,
     AGENT_STATE_V8_BASE_MAX_SERIALIZED_BYTES,
@@ -18,8 +18,8 @@ from suzka.runtime.agent_state import (
     AttentionAgentStatePorts,
     project_agent_state_schema_max_bytes,
 )
-from suzka.runtime.attention_state_codec import AGENT_STATE_ATTENTION_MAX_SERIALIZED_BYTES
-from suzka.runtime.attention_state_port import AttentionStatePort
+from hiori.runtime.attention_state_codec import AGENT_STATE_ATTENTION_MAX_SERIALIZED_BYTES
+from hiori.runtime.attention_state_port import AttentionStatePort
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,15 +57,15 @@ def test_u4_keeps_r13_only_port_protocol_and_exports_separate_capability() -> No
 
 def test_u4_new_seams_never_call_competition_or_later_authorities() -> None:
     forbidden_imports = (
-        "suzka.metacognition", "suzka.cognition", "suzka.models", "suzka.memory",
-        "suzka.decision", "suzka.action", "suzka.self_model", "suzka.scheduler",
+        "hiori.metacognition", "hiori.cognition", "hiori.models", "hiori.memory",
+        "hiori.decision", "hiori.action", "hiori.self_model", "hiori.scheduler",
     )
     forbidden_calls = {
         "refresh", "compete_attention", "select_attention_prompt",
         "assess_metacognition", "observe_metacognition", "generate", "schedule",
     }
     for name in ("attention_state_codec.py", "attention_state_port.py"):
-        path = ROOT / "suzka" / "runtime" / name
+        path = ROOT / "hiori" / "runtime" / name
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

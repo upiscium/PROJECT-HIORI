@@ -5,20 +5,20 @@ from datetime import UTC, datetime
 
 import pytest
 
-from suzka.body import (
+from hiori.body import (
     ArousalContributions,
     EmotionState,
     EmotionUpdate,
     EmotionUpdateReasonCode,
     ValenceContributions,
 )
-from suzka.cognition import (
+from hiori.cognition import (
     AppraisalReasonCode,
     AppraisalResult,
     LossInvalidReason,
     LossMeasurement,
 )
-from suzka.experience import (
+from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceAppraisalReasonCode,
     ExperienceArousalContributions,

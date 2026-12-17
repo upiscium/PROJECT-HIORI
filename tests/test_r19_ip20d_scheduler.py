@@ -26,12 +26,12 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16.history_reader import HeadBlockReason, ReaderTransient
-from suzka.r16.history_records import HistoryOperationKind as K
-from suzka.r16.history_store import HistoryPhase
-from suzka.r19 import scheduler as scheduler_module
-from suzka.r19.claim_owner import ClaimStatus
-from suzka.r19.contracts import (
+from hiori.r16.history_reader import HeadBlockReason, ReaderTransient
+from hiori.r16.history_records import HistoryOperationKind as K
+from hiori.r16.history_store import HistoryPhase
+from hiori.r19 import scheduler as scheduler_module
+from hiori.r19.claim_owner import ClaimStatus
+from hiori.r19.contracts import (
     AttemptOutcome,
     CYCLE_MAX_EVENTS,
     MAX_ATTEMPTS,
@@ -40,12 +40,12 @@ from suzka.r19.contracts import (
     WakeCause,
     WakeV1,
 )
-from suzka.r19.ledger import WakeHold, WakeState
-from suzka.r19.materializer import MaterializeReason, MaterializeStatus
-from suzka.r19.review_owner import ReviewStatus
-from suzka.r19.scheduler import THREAD_NAME, TickAction, WakeScheduler
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r19.ledger import WakeHold, WakeState
+from hiori.r19.materializer import MaterializeReason, MaterializeStatus
+from hiori.r19.review_owner import ReviewStatus
+from hiori.r19.scheduler import THREAD_NAME, TickAction, WakeScheduler
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 from test_r16_ip10_decision_issuer import _issue
 from test_r16_u2a_source_owner import _app
 from test_r16_u3a_plan_preview import _qualified_commitment, _qualified_goal
@@ -204,7 +204,7 @@ def test_disabled_has_no_scheduler_no_thread_and_submits_no_r19_event(tmp_path) 
         state.agent_runtime.submit = spy  # type: ignore[method-assign]
         assert state.wake_scheduler is None
         assert state.r16_driver._on_cause_terminal is None
-        assert not [t for t in threading.enumerate() if t.name.startswith("suzka-r19")]
+        assert not [t for t in threading.enumerate() if t.name.startswith("hiori-r19")]
         real_time.sleep(1.5)
         assert not set(submitted) & R19_EVENT_TYPES
         assert not state.subject_history_store.has_operations()
@@ -269,7 +269,7 @@ def test_the_scheduler_module_has_no_model_and_r16_never_imports_it() -> None:
                 else [a.name for a in node.names] if isinstance(node, ast.Import) else []
             )
             if any(
-                name.startswith("suzka.r19") and name != "suzka.r19.contracts" for name in names
+                name.startswith("hiori.r19") and name != "hiori.r19.contracts" for name in names
             ):
                 offenders.append((path.name, names))
     assert offenders == []
@@ -588,7 +588,7 @@ def test_an_unreadable_history_or_inactive_driver_or_stopped_runtime_does_nothin
     inactive = make(sw, driver_active=lambda _inspection: False)
     assert inactive.tick().action is TickAction.DRIVER_INACTIVE
     scheduler = make(sw)
-    from suzka.r16 import history_reader
+    from hiori.r16 import history_reader
 
     def transient(self, *args, **kwargs):  # type: ignore[no-untyped-def]
         raise ReaderTransient(HeadBlockReason.STORE_UNAVAILABLE)
@@ -655,7 +655,7 @@ def test_claim_after_restart_a_started_review_gets_none_and_the_attempt_lapses(s
     state, clock = sw.state, sw.time
     wake = fx.materialize(state, sw.gid, clock)
     claimed = fx.claim(state, wake)
-    from suzka.r16.history_store import HistoryStoreCapacityError
+    from hiori.r16.history_store import HistoryStoreCapacityError
 
     def full(length):  # type: ignore[no-untyped-def]
         raise HistoryStoreCapacityError("full")
@@ -693,7 +693,7 @@ def test_crash_loop_inside_one_lease_adds_no_review_beyond_the_first(sw) -> None
     state, clock = sw.state, sw.time
     wake = fx.materialize(state, sw.gid, clock)
     fx.claim(state, wake)
-    from suzka.r16.history_store import HistoryStoreCapacityError
+    from hiori.r16.history_store import HistoryStoreCapacityError
 
     def full(length):  # type: ignore[no-untyped-def]
         raise HistoryStoreCapacityError("full")
@@ -854,8 +854,8 @@ def test_existing_and_drift_close_once_and_are_never_failed_or_claimed_again(sw)
 
 
 def test_source_drift_closes_once_through_the_scheduler(sw) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16 import decision_issuer as issuer_module
-    from suzka.r16.cycle_contracts import HoldReason
+    from hiori.r16 import decision_issuer as issuer_module
+    from hiori.r16.cycle_contracts import HoldReason
 
     state, clock, monkeypatch = sw.state, sw.time, sw.monkeypatch
     with monkeypatch.context() as patch:
@@ -1049,7 +1049,7 @@ def test_a_crash_before_the_wal_aborts_and_the_next_tick_converges(tmp_path, mon
 
     from datetime import datetime, timezone
 
-    from suzka.runtime.agent_runtime import AgentEventType as T
+    from hiori.runtime.agent_runtime import AgentEventType as T
 
     settings = fx.settings(tmp_path / "crash")
     crash_type = {
@@ -1124,7 +1124,7 @@ def test_a_crash_before_the_wal_aborts_and_the_next_tick_converges(tmp_path, mon
 
 
 def test_pacer_backoff_cap_hour_reset_and_state_reset() -> None:
-    from suzka.r19.scheduler import BACKOFF_CAP_S, HOLD_CAP_PER_HOUR, WakePacer
+    from hiori.r19.scheduler import BACKOFF_CAP_S, HOLD_CAP_PER_HOUR, WakePacer
 
     now = [0.0]
     pacer = WakePacer(lambda: now[0])
@@ -1163,7 +1163,7 @@ def test_pacer_backoff_cap_hour_reset_and_state_reset() -> None:
 
 
 def test_pacer_seven_day_bound_for_a_permanent_no_row_hold() -> None:
-    from suzka.r19.scheduler import WakePacer
+    from hiori.r19.scheduler import WakePacer
 
     now = [0.0]
     pacer = WakePacer(lambda: now[0])
@@ -1177,7 +1177,7 @@ def test_pacer_seven_day_bound_for_a_permanent_no_row_hold() -> None:
 
 
 def test_a_chain_that_cannot_be_submitted_is_resumed_by_the_next_tick(sw) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import AgentRuntimeQueueFull
+    from hiori.runtime.agent_runtime import AgentRuntimeQueueFull
 
     state = sw.state
     wake = fx.materialize(state, sw.gid, sw.time)
@@ -1218,7 +1218,7 @@ def test_stop_does_not_chain_a_review_and_the_next_start_resumes_it(sw) -> None:
 
 @pytest.mark.parametrize("which", ["durability", "stopped"])
 def test_a_feeder_that_hits_a_dead_runtime_frees_the_slot_and_keeps_the_thread(sw, which) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import (
+    from hiori.runtime.agent_runtime import (
         AgentRuntimeDurabilityError,
         AgentRuntimeStatus,
         AgentRuntimeStopped,
@@ -1293,7 +1293,7 @@ def test_an_expired_newer_wake_does_not_supersede(sw) -> None:  # type: ignore[n
 
 
 def test_a_failing_scheduler_construction_or_start_never_blocks_the_app(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.api import server as server_module
+    from hiori.api import server as server_module
 
     class Broken:
         def __init__(self, *args, **kwargs):  # type: ignore[no-untyped-def]

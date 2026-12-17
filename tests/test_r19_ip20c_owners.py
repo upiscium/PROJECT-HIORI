@@ -21,22 +21,22 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16 import decision_issuer as issuer_module
-from suzka.r16.cycle_contracts import HoldReason, wake_review_intent_key
-from suzka.r16.history_codec import GENESIS, PolicyKind
-from suzka.r16.history_participant import SubjectHistoryRecordParticipant
-from suzka.r16.history_reader import HeadStatus, SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r16.history_store import HistoryOperationRow, HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.successor_policy import SuccessorRow
-from suzka.r19 import claim_owner, ledger, review_owner
-from suzka.r19.claim_owner import (
+from hiori.r16 import decision_issuer as issuer_module
+from hiori.r16.cycle_contracts import HoldReason, wake_review_intent_key
+from hiori.r16.history_codec import GENESIS, PolicyKind
+from hiori.r16.history_participant import SubjectHistoryRecordParticipant
+from hiori.r16.history_reader import HeadStatus, SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r16.history_store import HistoryOperationRow, HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.successor_policy import SuccessorRow
+from hiori.r19 import claim_owner, ledger, review_owner
+from hiori.r19.claim_owner import (
     ClaimStatus,
     TerminalStatus,
     WakeClaimOwnerV1,
     WakeCommitRefused,
 )
-from suzka.r19.contracts import (
+from hiori.r19.contracts import (
     AttemptOutcome,
     RefuseReason,
     TerminalReason,
@@ -45,9 +45,9 @@ from suzka.r19.contracts import (
     WakeTerminalKind,
     WakeTerminalV1,
 )
-from suzka.r19.ledger import WakeHold, WakeState, cycle_key
-from suzka.r19.review_owner import ReviewStatus, WakeReviewOwnerV1
-from suzka.runtime.agent_runtime import AgentRuntimeExecutionError
+from hiori.r19.ledger import WakeHold, WakeState, cycle_key
+from hiori.r19.review_owner import ReviewStatus, WakeReviewOwnerV1
+from hiori.runtime.agent_runtime import AgentRuntimeExecutionError
 from test_r16_ip10_decision_issuer import _issue
 from test_r16_u2a_source_owner import _app
 from test_r16_u3a_plan_preview import _qualified_goal
@@ -103,7 +103,7 @@ class _Prepares:
 
 
 def _no_failed_events(state) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.event_journal import EventLifecycle
+    from hiori.runtime.event_journal import EventLifecycle
 
     assert not any(
         record.lifecycle is EventLifecycle.FAILED for record in state.event_journal.inspect().records
@@ -815,7 +815,7 @@ def test_the_wake_path_has_no_model_and_never_asks_the_runtime_if_it_is_idle() -
     """HP-5's "2 model calls" is 0 on this path, and the claim -> review chain is
     not gated on ``AgentRuntime.is_idle()`` (only the Scheduler's claim is)."""
 
-    root = Path(__file__).resolve().parents[1] / "suzka" / "r19"
+    root = Path(__file__).resolve().parents[1] / "hiori" / "r19"
     for name in ("claim_owner.py", "review_owner.py", "ledger.py"):
         source = (root / name).read_text()
         tree = ast.parse(source)
@@ -824,7 +824,7 @@ def test_the_wake_path_has_no_model_and_never_asks_the_runtime_if_it_is_idle() -
             for node in ast.walk(tree)
             if isinstance(node, ast.ImportFrom)
         } | {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-        assert not [module for module in imported if module.startswith("suzka.models")], name
+        assert not [module for module in imported if module.startswith("hiori.models")], name
         assert "is_idle" not in source and "pending_count" not in source, name
 
 
@@ -834,8 +834,8 @@ def test_a_hold_after_the_pending_state_was_set_leaves_none_behind(world) -> Non
 
     state, clock, monkeypatch = world.state, world.time, world.monkeypatch
     wake = fx.materialize(state, world.gid, clock)
-    from suzka.r16.history_store import HistoryStoreError
-    from suzka.r19 import claim_owner as module
+    from hiori.r16.history_store import HistoryStoreError
+    from hiori.r19 import claim_owner as module
 
     def broken(*args, **kwargs):  # type: ignore[no-untyped-def]
         raise HistoryStoreError("store gone")
@@ -948,7 +948,7 @@ def test_the_review_bound_survives_a_fresh_owner_instance_and_a_crash_loop(world
     """HD-20-2 (a): the bound is read from the Journal, never from memory, so a
     restart (a new owner object over the same Journal) adds no review."""
 
-    from suzka.r19.review_owner import WakeReviewOwnerV1
+    from hiori.r19.review_owner import WakeReviewOwnerV1
 
     state, monkeypatch = world.state, world.monkeypatch
     wake, claim = _claimed(world)

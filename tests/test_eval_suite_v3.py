@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from test_eval_suite_v2_capability import CASES
 
-from suzka.learning.adapter_evaluation import SUITE_V2, SUITE_V3, _capability_failure, load_suite
+from hiori.learning.adapter_evaluation import SUITE_V2, SUITE_V3, _capability_failure, load_suite
 
 # the five answers the base model gave that v2 refused for length (130-308 characters), as a correct explanation of that size
 VERBOSE = {

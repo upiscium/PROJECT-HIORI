@@ -15,7 +15,7 @@ from experiments.r20 import bare_chat_adapter as bca
 from experiments.r20 import smoke
 from experiments.r20.bare_chat_adapter import BARE_SYSTEM_TEXT, BareChatAdapter
 from experiments.r20.guards import GuardRefusal
-from suzka.persona.prompt_builder import RUNTIME_DATA_HEADING
+from hiori.persona.prompt_builder import RUNTIME_DATA_HEADING
 
 MARK = "\n\nUser message:\n"
 STORED = ("values", "wm_evidence", "motivations_goals")

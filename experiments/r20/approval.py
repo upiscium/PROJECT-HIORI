@@ -1,13 +1,13 @@
 """The approval operator stand-in (D1 sec. 4-5).
 
 A scripted operator that is a CLIENT OF THE REAL ROUTE: it sends what a browser
-sends (``Host``, ``Origin``, ``X-SUZKA-R18: 1``, JSON; optionally
+sends (``Host``, ``Origin``, ``X-HIORI-R18: 1``, JSON; optionally
 ``Sec-Fetch-Site: same-origin``; never a forwarding header), so
 ``R18RequestGuard`` runs unmodified, and the new ``ApiOriginGuard`` exempts
 ``/api/r18/*``.
 
 It RECOMPUTES the digests and the typed code independently from the displayed
-challenge (a Python port of ``suzka/r18/approval_page/approve.js``); it never
+challenge (a Python port of ``hiori/r18/approval_page/approve.js``); it never
 imports the R18 contracts and never calls the approval owner's ``confirm`` /
 ``claim`` / ``issue``.  A port that disagrees with the server fails the test
 instead of being accommodated.  It runs in the harness process, never in the
@@ -32,10 +32,10 @@ from experiments.r20.provider import ApprovalActor, ProviderMode, check_modes
 if TYPE_CHECKING:
     from experiments.r20.s0 import S0Session
 
-CHALLENGE_DOMAIN = "PROJECT-SUZKA:R18:APPROVAL-CHALLENGE:V1\0"
-CODE_DOMAIN = "PROJECT-SUZKA:R18:CONFIRMATION-CODE:V1\0"
-INTENT_DOMAIN = "PROJECT-SUZKA:R18:INTENT:V1\0"
-ARTIFACT_DOMAIN = "PROJECT-SUZKA:R18:REVIEW-ARTIFACT:V1\0"
+CHALLENGE_DOMAIN = "PROJECT-HIORI:R18:APPROVAL-CHALLENGE:V1\0"
+CODE_DOMAIN = "PROJECT-HIORI:R18:CONFIRMATION-CODE:V1\0"
+INTENT_DOMAIN = "PROJECT-HIORI:R18:INTENT:V1\0"
+ARTIFACT_DOMAIN = "PROJECT-HIORI:R18:REVIEW-ARTIFACT:V1\0"
 CODE_LENGTH = 8
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -170,7 +170,7 @@ class ApprovalOperator:
         """Browser-equivalent headers; ``changes`` replace or (``None``) drop
         one, so the guard tests can send exactly one deviation."""
 
-        headers = {"Host": f"localhost:{self.port}", "X-SUZKA-R18": "1"}
+        headers = {"Host": f"localhost:{self.port}", "X-HIORI-R18": "1"}
         if post:
             headers["Origin"] = f"http://localhost:{self.port}"
             headers["Content-Type"] = "application/json"

@@ -10,16 +10,16 @@ import sys
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     project_commitment,
     project_goal,
     project_motivation,
     project_working_memory,
 )
-from suzka.attention.common import AttentionSourceKind, SourceDigestKind
-from suzka.attention.contracts import AttentionContinuity, AttentionEvent
-from suzka.attention.system import AttentionSystem
-from suzka.belief.records import (
+from hiori.attention.common import AttentionSourceKind, SourceDigestKind
+from hiori.attention.contracts import AttentionContinuity, AttentionEvent
+from hiori.attention.system import AttentionSystem
+from hiori.belief.records import (
     BeliefEpistemicStatus,
     BeliefEvidence,
     BeliefEvidenceType,
@@ -32,19 +32,19 @@ from suzka.belief.records import (
     BeliefSubjectAdmission,
     BeliefSubjectAdmissionReason,
 )
-from suzka.emotion_contracts import EmotionState
-from suzka.metacognition.contracts import (
+from hiori.emotion_contracts import EmotionState
+from hiori.metacognition.contracts import (
     EvidenceCondition,
     MetacognitiveReasonCode,
 )
-from suzka.metacognition.evidence import (
+from hiori.metacognition.evidence import (
     METACOGNITION_MAX_BELIEF_RECORDS,
     METACOGNITION_MAX_OBSERVATION_BYTES,
     MetacognitionObservation,
     derive_metacognition_observation_max_bytes,
     observe_metacognition,
 )
-from suzka.motivation.commitment import (
+from hiori.motivation.commitment import (
     CommitmentAdmissionReason,
     CommitmentLifecycle,
     CommitmentRecord,
@@ -55,8 +55,8 @@ from suzka.motivation.commitment import (
     commitment_id_for_proposal,
     commitment_proposal_digest,
 )
-from suzka.motivation.common import Deadline, R13Reference, R13ReferenceKind
-from suzka.motivation.goal import (
+from hiori.motivation.common import Deadline, R13Reference, R13ReferenceKind
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalLifecycle,
     GoalRecord,
@@ -67,7 +67,7 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.motivation.motivation import (
+from hiori.motivation.motivation import (
     MotivationKind,
     MotivationLifecycle,
     MotivationRecord,
@@ -77,7 +77,7 @@ from suzka.motivation.motivation import (
     motivation_id_for_target,
     motivation_state_digest,
 )
-from suzka.working_memory_contracts import (
+from hiori.working_memory_contracts import (
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,
     WorkingMemoryItem,
@@ -1418,10 +1418,10 @@ def test_fresh_observation_import_does_not_load_runtime_memory_or_model_authorit
     code = """
 import importlib
 import sys
-importlib.import_module('suzka.metacognition.evidence')
+importlib.import_module('hiori.metacognition.evidence')
 for prefix in (
-    'suzka.runtime', 'suzka.memory', 'suzka.cognition', 'suzka.models',
-    'suzka.provider', 'suzka.providers', 'suzka.scheduler',
+    'hiori.runtime', 'hiori.memory', 'hiori.cognition', 'hiori.models',
+    'hiori.provider', 'hiori.providers', 'hiori.scheduler',
     'torch', 'transformers',
 ):
     assert not any(name == prefix or name.startswith(prefix + '.') for name in sys.modules), prefix

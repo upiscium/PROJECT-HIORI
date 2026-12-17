@@ -7,20 +7,20 @@ from pathlib import Path
 
 import pytest
 
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_PROMPT_BUDGET_BYTES,
     AttentionTargetKind,
     SourceDigestKind,
 )
-from suzka.attention.policy import AttentionPromptReason
-from suzka.config import Settings
-from suzka.identity import ValueConflictDefinition
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.models import DummyProvider
-from suzka.motivation import (
+from hiori.attention.policy import AttentionPromptReason
+from hiori.config import Settings
+from hiori.identity import ValueConflictDefinition
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.models import DummyProvider
+from hiori.motivation import (
     R13_MAX_RECORDS_PER_DOMAIN,
 )
-from suzka.runtime import (
+from hiori.runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntimeDurabilityError,
@@ -34,7 +34,7 @@ from suzka.runtime import (
     CompatibleAgentStateSnapshot,
     ContextRegistry,
     ContextType,
-    SuzkaMainLoop,
+    HioriMainLoop,
 )
 from test_fastapi_backend import _client, _settings
 from r14_attention_fixtures import coherent_r13_systems
@@ -47,7 +47,7 @@ SOURCE_BODY = "Verified source fact: preserve the cedar token."
 
 class _ProbingProvider(DummyProvider):
     def __init__(self, *, fail_generation: bool = False) -> None:
-        self.main_loop: SuzkaMainLoop | None = None
+        self.main_loop: HioriMainLoop | None = None
         self.prompts: list[str] = []
         self.views: list[object] = []
         self.fail_generation = fail_generation
@@ -89,7 +89,7 @@ def _seed_retained_v8(settings: Settings) -> AgentStateSnapshotV8:
     motivation, goal, commitment = coherent_r13_systems(
         R13_MAX_RECORDS_PER_DOMAIN
     )
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         DummyProvider(),
         memory,
@@ -157,7 +157,7 @@ def test_production_chat_refreshes_and_selects_from_current_sources_before_promp
     provider = _ProbingProvider()
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         store: AgentStateStore = client.app.state.agent_state_store
         assert store.load() == retained
@@ -276,7 +276,7 @@ def test_committed_attention_survives_nonchat_commit_then_failed_next_chat(
     provider = _ProbingProvider()
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         response = client.post(
             "/api/chat",
@@ -330,7 +330,7 @@ def test_read_view_preflight_failure_precedes_internal_journal_and_wal_commit(
     provider = _ProbingProvider()
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         before_view = loop.attention_view()
         before_bytes = settings.agent_state.path.read_bytes()
@@ -376,7 +376,7 @@ def test_published_snapshot_failure_keeps_prior_view_and_restarts_from_v9_focus(
     provider = _ProbingProvider()
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         first_response = client.post(
             "/api/chat",
@@ -420,7 +420,7 @@ def test_published_snapshot_failure_keeps_prior_view_and_restarts_from_v9_focus(
 
     restart_provider = _ProbingProvider()
     with _client(tmp_path, settings=settings, provider=restart_provider) as restarted:
-        loop: SuzkaMainLoop = restarted.app.state.main_loop
+        loop: HioriMainLoop = restarted.app.state.main_loop
         restart_provider.main_loop = loop
         restored = restarted.app.state.agent_state_store.load()
         assert isinstance(restored, AgentStateSnapshotV9)

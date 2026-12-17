@@ -1,10 +1,10 @@
 # R15 U4 — process-local SelfModel UNKNOWN boundary / #288 DESIGN HOLD (#289)
 
-U4 follows [Human-accepted U1](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6073619240),
-[U2](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6078285032)
-and [bounded U3](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6080241548)
-on the same Draft PR. The missing [joined R07/R12/event-time R09 + Suzka-owned
-semantic producer, Issue #288](https://github.com/upiscium/PROJECT-SUZKA/issues/288)
+U4 follows [Human-accepted U1](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6073619240),
+[U2](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6078285032)
+and [bounded U3](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6080241548)
+on the same Draft PR. The missing [joined R07/R12/event-time R09 + Hiori-owned
+semantic producer, Issue #288](https://github.com/upiscium/PROJECT-HIORI/issues/288)
 remains **DESIGN REQUIRED / positive admission BLOCKED**. U4 does not change
 accepted U1–U3 or R09–R14 source contracts, no upstream implementation is
 authorized by #288, and no production caller consumes the new U4 owner.
@@ -39,12 +39,12 @@ authorized by #288, and no production caller consumes the new U4 owner.
 
 | Claimed input | Actual current source/semantics | U4 result |
 | --- | --- | --- |
-| R11 Value/IdentityOrigin | Admission into Value truth, not intrinsic identity/role/trait or a first-person task report. Seeds may be system-authorized, never automatic Suzka personality. | `UNAVAILABLE` for SelfModel admission; do not rewrite Values. |
+| R11 Value/IdentityOrigin | Admission into Value truth, not intrinsic identity/role/trait or a first-person task report. Seeds may be system-authorized, never automatic Hiori personality. | `UNAVAILABLE` for SelfModel admission; do not rewrite Values. |
 | R12 Experience/Belief | Experience retains chat event/episode/Context/appraisal/Emotion, **not a task class, attempt or task outcome**. Belief owns adopted proposition, not R15 trait meaning. `load_committed_current()` may recover files/change permissions; R07 Journal alone lacks the artifact/event-time Context. | A syntactically ACTIVE Experience yields only U1 `REQUIRES_TRUSTED_ROOT` for a self/attempt **candidate**. It is **not** `SOURCE_AVAILABLE`, first-person semantic proof or accepted SelfModel mutation. |
 | R13 Motivation/Goal/Commitment | A typed request/Goal lifecycle or handler outcome assertion is not an R17/R18 empirically qualified task-result producer. | No confidence from a Goal completed label, Tool response or Commitment fulfilled claim. |
 | R14 Attention/U3 Metacognition; R10 Emotion | Event-scoped focus/resource heuristic and global core affect, not enduring trait or verified performance; R14 U3 is production-unwired. | No Emotion turn becomes a stable trait; no Attention ranking/Metacognition feedback mutation. |
 | R17/R18 verified outcomes | Not implemented for accepted R15 baseline. | `VerifiedCompetence.UNKNOWN` **only**, not 0% or proof of failure. |
-| Operator/model/Web text, digest, privileged correction, fake subject origin | Neither serialized transport nor syntactically valid `SourceWitness` grants Suzka subject admission (D9 absolute MUST NOT). | No direct/edit API and no positive state mutation. |
+| Operator/model/Web text, digest, privileged correction, fake subject origin | Neither serialized transport nor syntactically valid `SourceWitness` grants Hiori subject admission (D9 absolute MUST NOT). | No direct/edit API and no positive state mutation. |
 
 `self_availability(SelfCapability, SourceWitness?, ClaimMeaning?)` returns
 separate `source`, `semantic`, final `admission` and `verified` fields.
@@ -67,7 +67,7 @@ must define and prove that deterministic identity before accepting a row,
 without silently rewriting frozen U1. Test-only fixtures exercising attempted
 `PRESENT`, opposite `SelfClaim` polarity, `CONTESTED` counterevidence and
 `LATENT/REACTIVATABLE` accessibility prove **representation only**, not
-Suzka's self-truth or observed task success. Functional accessibility does
+Hiori's self-truth or observed task success. Functional accessibility does
 not delete R12 Experience, change R08 membership/R14 focus, or replay
 cognition on technical restore.
 
@@ -112,9 +112,9 @@ generated biography, private thought, model rationale or transcript.
 
 - `nix develop --command uv run pytest tests/test_r15_u4_self_model_system.py -q`
 - `nix develop --command uv run pytest tests/test_r15_u4_self_model_system.py tests/test_r15_u3_narrative_self_system.py tests/test_r15_u2_relationship_system.py tests/test_r15_u1_contracts.py tests/test_r15_u1_capacity.py tests/test_context_model.py tests/test_experience_participant.py tests/test_r13_contract_bounds.py tests/test_r14_u1_scope.py -q`
-- `nix develop --command uv run ruff check suzka tests`
-- `nix develop --command uv run mypy suzka`
-- `nix develop --command env -u SUZKA_CONFIG_PATH just check-all`
+- `nix develop --command uv run ruff check hiori tests`
+- `nix develop --command uv run mypy hiori`
+- `nix develop --command env -u HIORI_CONFIG_PATH just check-all`
 - `git diff --check origin/rebuild/develop...HEAD` after commit.
 
 These are validation obligations, not PASS claims until actually run.

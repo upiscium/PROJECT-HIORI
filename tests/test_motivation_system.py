@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from suzka.belief.records import (
+from hiori.belief.records import (
     BeliefEvidence,
     BeliefEvidenceType,
     BeliefEpistemicStatus,
@@ -18,25 +18,25 @@ from suzka.belief.records import (
     BeliefSubjectAdmission,
     BeliefSubjectAdmissionReason,
 )
-from suzka.identity.origin import (
+from hiori.identity.origin import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
     ValueAdmissionStatus,
 )
-from suzka.identity.value_system import ValueScope, ValueState
-from suzka.motivation.common import (
+from hiori.identity.value_system import ValueScope, ValueState
+from hiori.motivation.common import (
     MotivationModelIdentity,
     R13Reference,
     R13ReferenceKind,
 )
-from suzka.motivation.motivation import (
+from hiori.motivation.motivation import (
     MotivationInterpretationCandidate,
     MotivationKind,
     MotivationLifecycle,
     motivation_id_for_target,
 )
-from suzka.motivation.system import (
+from hiori.motivation.system import (
     MOTIVATION_MAX_ELAPSED_SECONDS,
     MOTIVATION_SYSTEM_MAX_SERIALIZED_BYTES,
     MotivationCapacityExceeded,
@@ -47,7 +47,7 @@ from suzka.motivation.system import (
     MotivationMutationEvidence,
     MotivationSystem,
 )
-import suzka.motivation.system as motivation_system_module
+import hiori.motivation.system as motivation_system_module
 
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -986,8 +986,8 @@ def test_system_api_import_does_not_load_models_runtime_or_timer_modules() -> No
             sys.executable,
             "-c",
             (
-                "import sys; import suzka.motivation; "
-                "assert 'suzka.runtime' not in sys.modules; "
+                "import sys; import hiori.motivation; "
+                "assert 'hiori.runtime' not in sys.modules; "
                 "assert 'torch' not in sys.modules; "
                 "assert 'transformers' not in sys.modules"
             ),

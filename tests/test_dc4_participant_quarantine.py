@@ -17,23 +17,23 @@ import pytest
 
 from dc4_kit import Prepared, Rig, vanish
 from dc_kit import QuarantineAccessSpy, assert_trees_equal, tree_snapshot
-from suzka.memory.experience_store import ExperienceStore
-from suzka.memory.semantic_store import SemanticStore
-from suzka.runtime import degraded_continuation as dc
-from suzka.runtime.degraded_continuation import (
+from hiori.memory.experience_store import ExperienceStore
+from hiori.memory.semantic_store import SemanticStore
+from hiori.runtime import degraded_continuation as dc
+from hiori.runtime.degraded_continuation import (
     CycleRestart,
     IntegrityVerdict,
     ManifestState,
     classify_participant_error,
 )
-from suzka.runtime.domain_quarantine import (
+from hiori.runtime.domain_quarantine import (
     DomainQuarantinePolicy,
     ParticipantResolutionPolicy,
     create_empty_root,
     participant_floor,
     read_epoch_marker,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     AbortOutcome,
     EventJournalAppendError,
     EventLifecycle,
@@ -41,8 +41,8 @@ from suzka.runtime.event_journal import (
     ReconciliationReason,
     StartupParticipantOutcome,
 )
-from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
-from suzka.runtime.transaction_coordinator import (
+from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
+from hiori.runtime.transaction_coordinator import (
     ParticipantDivergedError,
     ParticipantEvidenceAbsentError,
     ParticipantUnavailableError,
@@ -158,7 +158,7 @@ def test_evidence_absent_is_a_subclass_and_resolver_absent_stays_plain() -> None
 
 
 def test_the_ten_evidence_absent_sites_raise_the_subclass_and_the_resolver_ones_do_not() -> None:
-    root = Path(__file__).resolve().parents[1] / "suzka"
+    root = Path(__file__).resolve().parents[1] / "hiori"
     for relative, expected in (
         ("memory/experience_participant.py", 5),
         ("memory/semantic_participant.py", 5),
@@ -360,7 +360,7 @@ def test_both_domains_in_one_transaction_end_in_one_restart(tmp_path: Path) -> N
 def test_a_transient_participant_fault_is_never_quarantined(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from suzka.memory.experience_store import ExperienceStoreUnavailable
+    from hiori.memory.experience_store import ExperienceStoreUnavailable
 
     rig = Rig(tmp_path)
     prepared = rig.prepare("t", 1, experience=True)
@@ -1091,7 +1091,7 @@ def _true_rollback(rig: Rig, name: str = "agg") -> tuple[Prepared, Any]:
     lines[1] = json.dumps(transition, separators=(",", ":")).encode() + b"\n"
     generation.write_bytes(b"".join(lines))
     rig.state.path.unlink()
-    from suzka.runtime.state_recovery import StateRecoveryCoordinator
+    from hiori.runtime.state_recovery import StateRecoveryCoordinator
 
     rolled_back = StateRecoveryCoordinator(
         rig.state, rig.journal, rig.wal
@@ -1206,7 +1206,7 @@ def test_the_floor_is_not_an_input_of_the_requirement_digest_or_the_transaction_
 
     import ast
 
-    source = (Path(__file__).resolve().parents[1] / "suzka" / "runtime" / "startup_reconciliation.py")
+    source = (Path(__file__).resolve().parents[1] / "hiori" / "runtime" / "startup_reconciliation.py")
     tree = ast.parse(source.read_text())
     users: set[str] = set()
     for function in ast.walk(tree):
@@ -1215,8 +1215,8 @@ def test_the_floor_is_not_an_input_of_the_requirement_digest_or_the_transaction_
                 if isinstance(node, ast.Name) and node.id == "participant_floor":
                     users.add(function.name)
     assert users == {"_reconcile_aggregate_participant"}
-    # and the module that defines it is read by nothing else in suzka/
-    root = Path(__file__).resolve().parents[1] / "suzka"
+    # and the module that defines it is read by nothing else in hiori/
+    root = Path(__file__).resolve().parents[1] / "hiori"
     for path in root.rglob("*.py"):
         if path.name in {"domain_quarantine.py", "startup_reconciliation.py"}:
             continue
@@ -1263,7 +1263,7 @@ def test_the_gate_with_the_legacy_policy_is_unchanged_for_a_damaged_store(
 
 
 def test_the_default_policy_quarantines_experience_only(tmp_path: Path) -> None:
-    from suzka.runtime.domain_quarantine import DEFAULT_QUARANTINE_PARTICIPANTS
+    from hiori.runtime.domain_quarantine import DEFAULT_QUARANTINE_PARTICIPANTS
 
     rig = Rig(tmp_path)
     assert DEFAULT_QUARANTINE_PARTICIPANTS == {EXPERIENCE}
@@ -1316,7 +1316,7 @@ def test_an_unknown_outcome_value_fails_closed_and_the_journal_is_not_touched(
     repaired or rewritten.  (The same check was run against the real code of
     40e0f59 on a real Journal that contains the value: see the DC-4 report.)"""
 
-    from suzka.runtime.event_journal import EventJournal, EventJournalLoadError
+    from hiori.runtime.event_journal import EventJournal, EventJournalLoadError
 
     rig = Rig(tmp_path)
     prepared = rig.prepare("old-binary", 1, experience=True)
@@ -1340,7 +1340,7 @@ def test_a_forged_quarantined_record_for_another_participant_is_not_loadable(
     """The validator is on the READ side too: a Journal line carrying QUARANTINED
     for ``memory.episodic`` is an invalid record."""
 
-    from suzka.runtime.event_journal import EventJournal, EventJournalLoadError
+    from hiori.runtime.event_journal import EventJournal, EventJournalLoadError
 
     rig = Rig(tmp_path)
     prepared = rig.prepare("forged", 1, experience=True)
@@ -1370,14 +1370,14 @@ def test_a_quarantined_outcome_is_never_read_as_the_data_exists(tmp_path: Path) 
 
     from types import SimpleNamespace
 
-    from suzka.runtime.event_journal import (
+    from hiori.runtime.event_journal import (
         EventJournalTransaction,
         ParticipantCapability,
         ParticipantRequirement,
         TransactionKind,
     )
-    from suzka.runtime.semantic_receipt_retention import SemanticReceiptRetentionCoordinator
-    from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
+    from hiori.runtime.semantic_receipt_retention import SemanticReceiptRetentionCoordinator
+    from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
 
     requirement = ParticipantRequirement(
         participant_id=SEMANTIC,
@@ -1451,7 +1451,7 @@ def test_a_quarantined_outcome_is_never_read_as_the_data_exists(tmp_path: Path) 
 def test_a_transient_fault_that_clears_inside_t_retry_finalizes_in_the_same_cycle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from suzka.memory.experience_store import ExperienceStoreUnavailable
+    from hiori.memory.experience_store import ExperienceStoreUnavailable
 
     rig = Rig(tmp_path)
     prepared = rig.prepare("clears", 1, experience=True)
@@ -1477,8 +1477,8 @@ def test_a_transient_fault_that_clears_inside_t_retry_finalizes_in_the_same_cycl
 def test_the_probes_share_one_deadline_and_a_disabled_participant_is_not_probed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from suzka.memory.experience_store import ExperienceStoreUnavailable
-    from suzka.memory.semantic_store import SemanticStoreUnavailable
+    from hiori.memory.experience_store import ExperienceStoreUnavailable
+    from hiori.memory.semantic_store import SemanticStoreUnavailable
 
     rig = Rig(tmp_path)
     rig.prepare("shared", 1, experience=True)

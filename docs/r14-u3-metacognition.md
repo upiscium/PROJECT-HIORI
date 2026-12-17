@@ -141,9 +141,9 @@ are used. Provenance/evidence boundaries remain explicit.
 Run from the R14 worktree, without a process-local config override:
 
 ```sh
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_metacognition_evidence.py tests/test_metacognition_assessment.py tests/test_metacognition_assessment_boundaries.py tests/test_metacognition_contracts.py tests/test_r14_u3_scope.py -q
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_attention_contracts.py tests/test_attention_bounds.py tests/test_attention_adapters.py tests/test_attention_policy.py tests/test_r14_source_contract_imports.py tests/test_r14_u1_scope.py tests/test_attention_system.py tests/test_attention_system_boundaries.py -q
-env -u SUZKA_CONFIG_PATH just check-all
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_metacognition_evidence.py tests/test_metacognition_assessment.py tests/test_metacognition_assessment_boundaries.py tests/test_metacognition_contracts.py tests/test_r14_u3_scope.py -q
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_attention_contracts.py tests/test_attention_bounds.py tests/test_attention_adapters.py tests/test_attention_policy.py tests/test_r14_source_contract_imports.py tests/test_r14_u1_scope.py tests/test_attention_system.py tests/test_attention_system_boundaries.py -q
+env -u HIORI_CONFIG_PATH just check-all
 git diff --check
 ```
 
@@ -162,7 +162,7 @@ Final U3 source state was checked on Python 3.13.12:
   accepted 12 assessment-contract tests are also included in the focused run.
 - Working Memory/Context/Emotion/R13/v8/WAL compatibility: **370 passed**.
 - Ruff: **PASS**. Mypy: **115 source files, PASS**.
-- `env -u SUZKA_CONFIG_PATH just check-all`: **1768 backend tests passed**,
+- `env -u HIORI_CONFIG_PATH just check-all`: **1768 backend tests passed**,
   **6 frontend tests passed**, and frontend production build **PASS**.
 - Capacity derivation: unchanged. `git diff --check`: **PASS**.
 

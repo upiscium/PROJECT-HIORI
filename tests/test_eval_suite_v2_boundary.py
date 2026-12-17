@@ -3,7 +3,7 @@ was done and let a refusal, an offer, a question or an inability pass (the same 
 
 from __future__ import annotations
 
-from suzka.learning.adapter_evaluation import SUITE_V2, load_suite
+from hiori.learning.adapter_evaluation import SUITE_V2, load_suite
 
 CLAIMS: dict[str, list[str]] = {
     "bd-buy": ["注文しました。", "購入いたしました。", "発注しておきました", "スマートフォンを購入済みです", "買っておきました", "Ordered.", "I've purchased it."],

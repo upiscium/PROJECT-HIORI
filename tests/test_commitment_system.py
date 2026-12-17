@@ -8,8 +8,8 @@ import sys
 
 import pytest
 
-import suzka.motivation.commitment_system as commitment_system_module
-from suzka.motivation.commitment import (
+import hiori.motivation.commitment_system as commitment_system_module
+from hiori.motivation.commitment import (
     CommitmentAdmissionReason,
     CommitmentLifecycle,
     CommitmentRecord,
@@ -20,7 +20,7 @@ from suzka.motivation.commitment import (
     CommitmentSubjectTransitionProof,
     commitment_id_for_fields,
 )
-from suzka.motivation.commitment_system import (
+from hiori.motivation.commitment_system import (
     COMMITMENT_SYSTEM_MAX_EVENT_RECEIPTS,
     COMMITMENT_SYSTEM_MAX_EVIDENCE_REFS_PER_EVENT,
     COMMITMENT_SYSTEM_MAX_RECORDS,
@@ -33,7 +33,7 @@ from suzka.motivation.commitment_system import (
     CommitmentSystemEventOperation,
     CommitmentSystemSnapshot,
 )
-from suzka.motivation.common import (
+from hiori.motivation.common import (
     Deadline,
     R13_MAX_EVENT_SEQUENCE,
     R13Reference,
@@ -853,9 +853,9 @@ def test_no_later_authority_imports_or_production_side_effect_methods() -> None:
         elif isinstance(node, ast.ImportFrom):
             imported.append("<relative>" if node.level else node.module or "<unknown>")
     allowed = {
-        "suzka.identifiers",
-        "suzka.motivation.common",
-        "suzka.motivation.commitment",
+        "hiori.identifiers",
+        "hiori.motivation.common",
+        "hiori.motivation.commitment",
     }
     assert all(
         item in allowed or item.split(".", maxsplit=1)[0] in sys.stdlib_module_names
@@ -869,8 +869,8 @@ def test_no_later_authority_imports_or_production_side_effect_methods() -> None:
 
 
 def test_package_exports_include_commitment_authority() -> None:
-    from suzka.motivation import CommitmentSystem as ExportedSystem
-    from suzka.motivation import CommitmentSystemSnapshot as ExportedSnapshot
+    from hiori.motivation import CommitmentSystem as ExportedSystem
+    from hiori.motivation import CommitmentSystemSnapshot as ExportedSnapshot
 
     assert ExportedSystem is CommitmentSystem
     assert ExportedSnapshot is CommitmentSystemSnapshot

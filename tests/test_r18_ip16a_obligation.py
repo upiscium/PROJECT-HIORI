@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config.schema import R18Settings
-from suzka.r18.obligation import (
+from hiori.config.schema import R18Settings
+from hiori.r18.obligation import (
     SECRET_BYTES,
     SECRET_FILE,
     ObligationSecretError,
@@ -17,8 +17,8 @@ from suzka.r18.obligation import (
     normalize_request_text,
     obligation_identity,
 )
-from suzka.r18.target import TargetCorrupt, TargetStore
-from suzka.r18.target_init import initialize, main
+from hiori.r18.target import TargetCorrupt, TargetStore
+from hiori.r18.target_init import initialize, main
 
 SECRET = bytes(range(SECRET_BYTES))
 SUBJECT = "subject-1"
@@ -156,7 +156,7 @@ def test_target_init_refuses_a_shared_directory(tmp_path: Path) -> None:
 
 
 def test_the_target_path_setting_defaults_under_private() -> None:
-    assert R18Settings().target_path == Path(".suzka/private/r18/target.sqlite3")
+    assert R18Settings().target_path == Path(".hiori/private/r18/target.sqlite3")
     assert R18Settings().enabled is False
 
 

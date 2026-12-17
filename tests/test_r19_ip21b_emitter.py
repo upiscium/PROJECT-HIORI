@@ -22,15 +22,15 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16.cycle_contracts import HoldReason, ResultKind
-from suzka.r16.history_codec import CommittedDecisionV1
-from suzka.r16.history_participant import SubjectHistoryRecordParticipant
-from suzka.r16.history_reader import HeadBlockReason, ReaderTransient, SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind as K
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError, PrepareCollisions
-from suzka.r19 import inbox, ledger, outbox_owner, scheduler as scheduler_module
-from suzka.r19.claim_owner import WakeCommitRefused
-from suzka.r19.contracts import (
+from hiori.r16.cycle_contracts import HoldReason, ResultKind
+from hiori.r16.history_codec import CommittedDecisionV1
+from hiori.r16.history_participant import SubjectHistoryRecordParticipant
+from hiori.r16.history_reader import HeadBlockReason, ReaderTransient, SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind as K
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError, PrepareCollisions
+from hiori.r19 import inbox, ledger, outbox_owner, scheduler as scheduler_module
+from hiori.r19.claim_owner import WakeCommitRefused
+from hiori.r19.contracts import (
     MAX_MESSAGE_TTL,
     TERMINAL_ID_PREFIX,
     OutboxMessageV1,
@@ -40,13 +40,13 @@ from suzka.r19.contracts import (
     WakeTerminalV1,
     outbox_reason_for,
 )
-from suzka.r19.inbox import OutboxHold, emission_candidates, plan_emission
-from suzka.r19.ledger import WakeState
-from suzka.r19.outbox_owner import OutboxOwnerV1, OutboxStatus
-from suzka.r19.scheduler import TickAction, WakeScheduler
-from suzka.r19.raw_state import wake_clock_floor
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType, AgentRuntimeExecutionError
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r19.inbox import OutboxHold, emission_candidates, plan_emission
+from hiori.r19.ledger import WakeState
+from hiori.r19.outbox_owner import OutboxOwnerV1, OutboxStatus
+from hiori.r19.scheduler import TickAction, WakeScheduler
+from hiori.r19.raw_state import wake_clock_floor
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType, AgentRuntimeExecutionError
+from hiori.runtime.event_journal import EventLifecycle
 from test_r16_u2a_source_owner import _app
 from test_r16_u3a_plan_preview import _qualified_goal
 
@@ -438,7 +438,7 @@ def test_hold_and_existing_results_have_their_own_templates(w) -> None:  # type:
     EXISTING message is never absorbed by an ISSUED one of the same Goal is the
     IP-13b dedupe-key test; a second real Wake of the Goal cannot be fixtured.)"""
 
-    from suzka.r19.review_owner import ReviewStatus
+    from hiori.r19.review_owner import ReviewStatus
     from test_r16_ip10_decision_issuer import _issue
 
     state = w.state
@@ -723,11 +723,11 @@ def test_a_failed_handler_leaves_no_pending_state_behind(w) -> None:  # type: ig
 
 
 def test_a_hold_after_the_pending_state_was_set_leaves_none_behind(w) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_store import HistoryStoreError
+    from hiori.r16.history_store import HistoryStoreError
 
     state, monkeypatch = w.state, w.monkeypatch
     wake, _claimed, _result = closed(w)
-    from suzka.r19 import claim_owner as module
+    from hiori.r19 import claim_owner as module
 
     def broken(*args, **kwargs):  # type: ignore[no-untyped-def]
         raise HistoryStoreError("store gone")
@@ -741,7 +741,7 @@ def test_a_hold_after_the_pending_state_was_set_leaves_none_behind(w) -> None:  
 
 
 def test_validate_commit_rejects_an_unbound_or_stale_pending(w) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r19 import claim_owner
+    from hiori.r19 import claim_owner
 
     owner = w.state.wake_outbox_owner
     other = SimpleNamespace(event_type=AgentEventType.PLAN_PREVIEW_REVIEW)
@@ -763,7 +763,7 @@ def test_validate_commit_rejects_an_unbound_or_stale_pending(w) -> None:  # type
 
 def test_the_owner_has_no_model_and_the_scheduler_has_no_outbox_authority() -> None:
     root = Path(outbox_owner.__file__).resolve().parent
-    for name, forbidden in (("outbox_owner.py", ("suzka.models",)), ("scheduler.py", ("suzka.models",))):
+    for name, forbidden in (("outbox_owner.py", ("hiori.models",)), ("scheduler.py", ("hiori.models",))):
         tree = ast.parse((root / name).read_text())
         imported = {
             node.module or ""

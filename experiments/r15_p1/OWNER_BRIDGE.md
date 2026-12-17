@@ -1,13 +1,13 @@
 # R15 P1b — owner-backed source bridge and U1 state replay (TEST ONLY)
 
-Parent: https://github.com/upiscium/PROJECT-SUZKA/issues/326
-MVI: https://github.com/upiscium/PROJECT-SUZKA/issues/323
+Parent: https://github.com/upiscium/PROJECT-HIORI/issues/326
+MVI: https://github.com/upiscium/PROJECT-HIORI/issues/323
 
 This is NOT an approved NarrativeSelf positive admission mechanism.
 It is an isolated engineering proof that existing R07/R12/DB1 owner interfaces
 and R15 U1 data formats can encode and recover an A-to-B reinterpretation.
 
-This deliberately lives in the P1 experimental tree, not suzka/r15/.
+This deliberately lives in the P1 experimental tree, not hiori/r15/.
 It does not change or access real installed Source, service, original PR #285,
 AgentRuntime state, persistent AgentState v10 or StateWAL.
 
@@ -25,7 +25,7 @@ AgentRuntime state, persistent AgentState v10 or StateWAL.
   intent, infer another person's identity or verified competence, or mutate
   a real AgentRuntime/Source/Chroma installation.
 - Depends on: the #322 P1a sealed case, the real saved pre-E2 S1 checkpoint,
-  an operator-provided disposable Suzka app, and existing owners' exact data.
+  an operator-provided disposable Hiori app, and existing owners' exact data.
 - Used by: P1b MVI design reviews only, not deployed runtime consumers.
 
 ## What each task proves and what remains
@@ -38,7 +38,7 @@ AgentRuntime state, persistent AgentState v10 or StateWAL.
 
 A later USER E2 statement saying B is evidence of what the user said, not
 independent proof of objective human intention. The test adapter uses
-genuine upstream SUZKA Owner interfaces, but its positive S1/S2 state
+genuine upstream HIORI Owner interfaces, but its positive S1/S2 state
 objects and RevisionProofs are NOT subject-authorized transitions.
 
 ## Source validation and limitations
@@ -90,7 +90,7 @@ tamper/nonoverwrite, removed DB1 E refusal before E2 and removed R12 E2
 refusal before simulated S2 admission.
 
 The P1a real Gemma4 trial and original observations are held separately on
-Adam under ~/Documents/Research/PROJECT-SUZKA-Results/r15-p1-20261017/.
+Adam under ~/Documents/Research/PROJECT-HIORI-Results/r15-p1-20261017/.
 The test-only bridge has also reconstructed a 1,935-byte S1 root and a
 4,353-byte S2 root from a disposable copy of that actual synthetic Source.
 These results do NOT prove actual R15 subject-state mutation or legitimate

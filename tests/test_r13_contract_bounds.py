@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from suzka.motivation import (
+from hiori.motivation import (
     R13Reference,
     R13_SCHEMA_SIZE_BUDGET,
     MOTIVATION_TYPED_EVIDENCE_WITNESS_DOMAIN,
@@ -18,13 +18,13 @@ from suzka.motivation import (
     motivation_evidence_witness,
     validate_r13_schema_size_budget,
 )
-from suzka.runtime.agent_state import (
+from hiori.runtime.agent_state import (
     AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
     AGENT_STATE_MAX_SERIALIZED_BYTES,
     AGENT_STATE_V7_BASE_MAX_SERIALIZED_BYTES,
     project_agent_state_schema_max_bytes,
 )
-from suzka.motivation.bounds import (
+from hiori.motivation.bounds import (
     R13_MAX_FLOAT_HEX,
     R13_MAX_REF,
     R13_SCHEMA_MAX_AGGREGATE_BYTES,
@@ -41,7 +41,7 @@ from suzka.motivation.bounds import (
     max_motivation_candidate_shape,
     max_motivation_record_shape,
 )
-from suzka.motivation.commitment import (
+from hiori.motivation.commitment import (
     COMMITMENT_BENEFICIARY_KINDS,
     COMMITMENT_EVIDENCE_KINDS,
     COMMITMENT_ORIGIN_KINDS,
@@ -51,7 +51,7 @@ from suzka.motivation.commitment import (
     CommitmentRevisionOperation,
     CommitmentRevisionReason,
 )
-from suzka.motivation.common import (
+from hiori.motivation.common import (
     R13_MAX_CANDIDATES_PER_DOMAIN,
     R13_MAX_RECORDS_PER_DOMAIN,
     R13_MAX_SHORT_TEXT_CODEPOINTS,
@@ -60,7 +60,7 @@ from suzka.motivation.common import (
     bounded_fraction,
     canonical_json,
 )
-from suzka.motivation.goal import (
+from hiori.motivation.goal import (
     GOAL_EVIDENCE_KINDS,
     GOAL_ORIGIN_KINDS,
     GOAL_OUTCOME_KINDS,
@@ -70,7 +70,7 @@ from suzka.motivation.goal import (
     GoalRevisionOperation,
     GoalRevisionReason,
 )
-from suzka.motivation.motivation import (
+from hiori.motivation.motivation import (
     MOTIVATION_RELATED_KINDS,
     MOTIVATION_SOURCE_KINDS,
     MOTIVATION_TARGET_KINDS,
@@ -153,9 +153,9 @@ def test_importing_pure_r13_contracts_does_not_import_runtime_or_models() -> Non
             sys.executable,
             "-c",
             (
-                "import sys; import suzka.motivation; "
-                "assert 'suzka.runtime' not in sys.modules; "
-                "assert 'suzka.runtime.agent_state' not in sys.modules; "
+                "import sys; import hiori.motivation; "
+                "assert 'hiori.runtime' not in sys.modules; "
+                "assert 'hiori.runtime.agent_state' not in sys.modules; "
                 "assert 'torch' not in sys.modules; "
                 "assert 'transformers' not in sys.modules"
             ),

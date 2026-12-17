@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from suzka.attention.bounds import (
+from hiori.attention.bounds import (
     ATTENTION_AGENT_STATE_FUTURE_RESERVE_BYTES,
     ATTENTION_AGENT_STATE_MAX_BYTES,
     ATTENTION_AGENT_STATE_V8_BASE_MAX_BYTES,
@@ -20,7 +20,7 @@ from suzka.attention.bounds import (
     maximum_attention_continuity_fixture,
     validate_attention_schema_size_budget,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_FIXED_POINT_SCALE,
     ATTENTION_MAX_COUNTER,
     ATTENTION_MAX_EVENT_RECEIPTS,
@@ -34,14 +34,14 @@ from suzka.attention.common import (
     SourceDigestKind,
     canonical_json,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateContinuity,
     AttentionContinuity,
     AttentionSourceWitness,
     AttentionTarget,
 )
-from suzka.working_memory_contracts import MAX_ITEM_CAPACITY
-from suzka.motivation.common import R13_MAX_RECORDS_PER_DOMAIN
+from hiori.working_memory_contracts import MAX_ITEM_CAPACITY
+from hiori.motivation.common import R13_MAX_RECORDS_PER_DOMAIN
 
 
 def test_supported_identity_capacity_is_source_owned_and_complete() -> None:
@@ -165,7 +165,7 @@ def test_attention_state_value_and_exact_v9_reserved_projection_fit() -> None:
 
     # Runtime is intentionally imported only here, in the test. Production
     # Attention modules remain dependency-light and do not import AgentState.
-    from suzka.runtime.agent_state import project_agent_state_schema_max_bytes
+    from hiori.runtime.agent_state import project_agent_state_schema_max_bytes
 
     whole_v9_with_reserve = project_agent_state_schema_max_bytes(
         schema_version=9,

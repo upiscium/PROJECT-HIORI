@@ -10,7 +10,7 @@ import threading
 import time
 from typing import Any
 
-from suzka.config import Settings
+from hiori.config import Settings
 from test_fastapi_backend import PRIVATE_SENTINEL, FailOnceAfterEmotionProvider, ThinkingProvider, _client, _settings
 
 FINAL = ("COMPLETED", "FAILED", "CANCELLED")
@@ -199,8 +199,8 @@ def test_a_completed_turn_is_still_there_after_a_restart(tmp_path: Path) -> None
 
 
 def test_a_turn_left_unfinished_by_the_previous_process_is_settled_at_start_up(tmp_path: Path) -> None:
-    from suzka.runtime.chat_turn_store import ChatTurnStore
-    from suzka.runtime.chat_turn_service import request_digest
+    from hiori.runtime.chat_turn_store import ChatTurnStore
+    from hiori.runtime.chat_turn_service import request_digest
 
     settings = enabled(tmp_path)
     store = ChatTurnStore(settings.chat_turns.path)
@@ -232,8 +232,8 @@ def test_the_origin_guard_covers_the_new_routes(tmp_path: Path) -> None:
 
 
 def test_the_runtime_refusals_map_like_the_synchronous_route(tmp_path: Path) -> None:
-    from suzka.runtime import AgentRuntimeDurabilityError, AgentRuntimeQueueFull
-    from suzka.runtime.agent_runtime import AgentRuntimeDurabilityPhase
+    from hiori.runtime import AgentRuntimeDurabilityError, AgentRuntimeQueueFull
+    from hiori.runtime.agent_runtime import AgentRuntimeDurabilityPhase
 
     with _client(tmp_path, settings=enabled(tmp_path), provider=ThinkingProvider()) as client:
         service = client.app.state.chat_turn_service

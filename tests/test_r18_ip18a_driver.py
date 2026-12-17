@@ -10,17 +10,17 @@ from __future__ import annotations
 from concurrent.futures import Future
 from typing import Any
 
-from suzka.r16.driver import R16Driver, _GateOpen
-from suzka.r16.successor_policy import SuccessorRow
-from suzka.r18.intent_issuer import IntentIssueStatus, R18IntentReason, _IntentIssueResult
-from suzka.r18.policy_owner import (
+from hiori.r16.driver import R16Driver, _GateOpen
+from hiori.r16.successor_policy import SuccessorRow
+from hiori.r18.intent_issuer import IntentIssueStatus, R18IntentReason, _IntentIssueResult
+from hiori.r18.policy_owner import (
     MAX_POLICY_SCANS_PER_STARTUP,
     PolicyCommitStatus,
     R18PolicyReason,
     _PolicyResult,
 )
-from suzka.r18.sweep import SweepGate
-from suzka.runtime.agent_runtime import AgentEventOutcome
+from hiori.r18.sweep import SweepGate
+from hiori.runtime.agent_runtime import AgentEventOutcome
 
 import test_r18_ip16a2_intent_issuer as ip16a2
 import test_r18_ip17a_policy as ip17a
@@ -229,7 +229,7 @@ def test_a_policy_gate_closed_result_processed_after_the_gate_opened_is_rescanne
 
 
 def test_a_completed_submission_wakes_the_driver_loop() -> None:
-    from suzka.r16.driver import _Wake
+    from hiori.r16.driver import _Wake
 
     gate = SweepGate(enabled=True)
     driver, intent, preview, _policy, _clock = _gated_driver(gate)

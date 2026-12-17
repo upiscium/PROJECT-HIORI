@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.learning import AdapterRegistry, AdapterStatus
+from hiori.config import Settings, load_settings
+from hiori.learning import AdapterRegistry, AdapterStatus
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"

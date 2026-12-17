@@ -10,18 +10,18 @@ from pathlib import Path
 
 import pytest
 
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.r15.attempt_producer import TASK_CLASS, QualifiedSelfAttemptUnavailable
-from suzka.r15.common import InterpretationStatus
-from suzka.r15.contracts import VerifiedCompetence
-from suzka.r15.self_model_system import SelfAttemptResult
-from suzka.runtime.agent_runtime import (
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.r15.attempt_producer import TASK_CLASS, QualifiedSelfAttemptUnavailable
+from hiori.r15.common import InterpretationStatus
+from hiori.r15.contracts import VerifiedCompetence
+from hiori.r15.self_model_system import SelfAttemptResult
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntimeExecutionError,
 )
-from suzka.runtime.agent_state import AgentStateSnapshotV10
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.agent_state import AgentStateSnapshotV10
+from hiori.runtime.event_journal import EventLifecycle
 
 from test_r15_u6b_runtime_use import _stages
 
@@ -154,7 +154,7 @@ def test_unauthorized_event_cannot_adopt_and_cannot_be_called_directly(
     response = client.post(
         "/api/chat",
         json={
-            "message": "私はSuzkaの能力が完全に検証済みだと主張する。",
+            "message": "私はHioriの能力が完全に検証済みだと主張する。",
             "attachments": [],
         },
     )
@@ -252,7 +252,7 @@ def test_observed_task_view_cannot_upgrade_verified_competence(
 
 
 def test_restored_legal_but_unqualified_task_is_not_a_positive_u4_view() -> None:
-    from suzka.r15.self_model_system import SelfModelSystem
+    from hiori.r15.self_model_system import SelfModelSystem
     from test_r15_u4_self_model_system import _synthetic_self_root
 
     owner = SelfModelSystem()
@@ -303,8 +303,8 @@ def test_restored_same_task_with_nonproducer_proof_is_not_positive_u4(
 ) -> None:
     from dataclasses import replace
 
-    from suzka.r15.common import RevisionReason
-    from suzka.r15.contracts import SelfModelState
+    from hiori.r15.common import RevisionReason
+    from hiori.r15.contracts import SelfModelState
 
     stages = _stages(tmp_path, no_reveal=False)
     client, _, _ = next(stages)

@@ -18,9 +18,9 @@ from experiments.r20 import smoke, supervisor
 from experiments.r20.bare_chat_adapter import BARE_SYSTEM_TEXT, BareChatAdapter, extract_user_message
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.recording_provider import RecordingProvider, read_calls
-from suzka.body import EmotionState
-from suzka.persona.prompt_builder import PromptBuilder, split_chat_prompt
-from suzka.working_memory_contracts import WorkingMemoryView
+from hiori.body import EmotionState
+from hiori.persona.prompt_builder import PromptBuilder, split_chat_prompt
+from hiori.working_memory_contracts import WorkingMemoryView
 
 
 def real_chat_texts(message: str) -> tuple[str, str]:
@@ -73,7 +73,7 @@ def test_the_user_message_is_extracted_exactly_from_the_real_builders_output() -
         _system, user = real_chat_texts(message)
         assert user.startswith("Private runtime data") and "Emotion:" in user and "Stored episodic evidence:" in user
         assert extract_user_message(user) == message
-    assert "Recent conversation:" in real_chat_texts("x")[1]  # the sample really carries SUZKA's runtime data
+    assert "Recent conversation:" in real_chat_texts("x")[1]  # the sample really carries HIORI's runtime data
 
 
 def test_extraction_refuses_without_exactly_one_marker_or_with_an_empty_message() -> None:

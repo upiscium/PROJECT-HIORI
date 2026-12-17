@@ -13,7 +13,7 @@ path assembles the model input, and (3) the model itself.  It is OPT-IN: ``serve
 Raw prompts and outputs live ONLY in the private file.  ``assembly_numbers`` turns a row into
 numbers and booleans (no text) for the results file.
 
-Nothing under ``suzka/`` is touched: ``serve`` wraps an injected provider, or replaces the loader
+Nothing under ``hiori/`` is touched: ``serve`` wraps an injected provider, or replaces the loader
 name the app's lifespan calls (so every rebuilt cycle gets a wrapper again).
 """
 
@@ -27,7 +27,7 @@ import re
 import threading
 from typing import Any
 
-from suzka.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
+from hiori.runtime.conversation_trace import RECENT_CONVERSATION_HEADING
 
 CALLS_NAME = "model_calls.jsonl"  # in the subject's private directory (0700 dir, 0600 file)
 _EPISODIC_HEADING = "Stored episodic evidence:"

@@ -1,7 +1,7 @@
 # W0-I0 — FHS source-storage examples (not an installation guide)
 
 **Status:** Human-approved **W0-I0 implementation scope only**, tracked in
-[Issue #300](https://github.com/upiscium/PROJECT-SUZKA/issues/300).
+[Issue #300](https://github.com/upiscium/PROJECT-HIORI/issues/300).
 This stage adds examples, documentation, and isolated tests. It does **not**
 change runtime path semantics, create an installation, register an existing
 source, migrate data, install a systemd unit, or authorize G2 evidence issuance.
@@ -13,7 +13,7 @@ actual served application does not consume that admission. W0-I1b trusted
 production app wiring and W0-I2 external installation/continuation
 registration and pre-service validation are **not** implemented. Migration
 and activation each require further Human approval.
-The active `deploy/systemd/suzka-api.service`, existing
+The active `deploy/systemd/hiori-api.service`, existing
 `deploy/env/backend.env.example`, repository `config.yaml`, and runtime
 configuration loader remain unchanged. (Later change: IP-10b enables
 `subject_history` in the repository `config.yaml`; see the README's
@@ -23,24 +23,24 @@ SubjectHistory section.)
 
 | Purpose | Proposed location | Persistence / authority |
 | --- | --- | --- |
-| Configuration | `/etc/project-suzka/config.yaml` | Operator-managed, read-only to service |
-| Credentials | `/etc/project-suzka/backend.env` | Separately restricted; never publish values |
-| Private state root | `/var/lib/project-suzka` | Durable, owner-controlled source evidence |
-| Journal | `/var/lib/project-suzka/journal/event_journal.jsonl` | R07; keep its adjacent owner lease marker |
-| AgentState | `/var/lib/project-suzka/agent_state.json` | Authoritative persisted state |
-| StateWAL | `/var/lib/project-suzka/state_wal` | Durable WAL and recovery material |
-| Chroma DB1/DB2 | `/var/lib/project-suzka/chroma` | Persistent memory and pending episodic staging |
-| Experience | `/var/lib/project-suzka/experience` | R12 history and derived evidence |
-| Semantic | `/var/lib/project-suzka/semantic` | Independent semantic records and receipts |
-| SubjectHistory | `/var/lib/project-suzka/subject_history/subject_history.sqlite3` | R16 committed Decisions (#376). Once adopted it is inseparable from the Journal: never delete, recreate or restore it apart from the Journal (keep its SQLite sidecar files with it). The service creates the 0700 directory; changing `project.name` after adoption fails closed |
-| Dreams | `/var/lib/project-suzka/dreams/dream_dataset.jsonl` | Private derived training data |
-| Learned adapters | `/var/lib/project-suzka/adapters` | Retained training output |
-| Adapter registry | `/var/lib/project-suzka/adapter_registry.json` | Committed registry |
-| Evaluation results | `/var/lib/project-suzka/eval_results` | Durable results |
-| Evaluation *inputs* | `/usr/share/project-suzka/eval_sets/default.json` | Proposed packaged, immutable source; **not installed** |
-| Runtime-only material | `/run/project-suzka` | Ephemeral sockets/PID; **not** historical proof |
-| Replaceable cache | `/var/cache/project-suzka` | Optional; model/download cache configuration not implemented |
-| Program and virtualenv | `/opt/project-suzka/venv` | Preinstalled immutable/non-editable package, **not installed** |
+| Configuration | `/etc/project-hiori/config.yaml` | Operator-managed, read-only to service |
+| Credentials | `/etc/project-hiori/backend.env` | Separately restricted; never publish values |
+| Private state root | `/var/lib/project-hiori` | Durable, owner-controlled source evidence |
+| Journal | `/var/lib/project-hiori/journal/event_journal.jsonl` | R07; keep its adjacent owner lease marker |
+| AgentState | `/var/lib/project-hiori/agent_state.json` | Authoritative persisted state |
+| StateWAL | `/var/lib/project-hiori/state_wal` | Durable WAL and recovery material |
+| Chroma DB1/DB2 | `/var/lib/project-hiori/chroma` | Persistent memory and pending episodic staging |
+| Experience | `/var/lib/project-hiori/experience` | R12 history and derived evidence |
+| Semantic | `/var/lib/project-hiori/semantic` | Independent semantic records and receipts |
+| SubjectHistory | `/var/lib/project-hiori/subject_history/subject_history.sqlite3` | R16 committed Decisions (#376). Once adopted it is inseparable from the Journal: never delete, recreate or restore it apart from the Journal (keep its SQLite sidecar files with it). The service creates the 0700 directory; changing `project.name` after adoption fails closed |
+| Dreams | `/var/lib/project-hiori/dreams/dream_dataset.jsonl` | Private derived training data |
+| Learned adapters | `/var/lib/project-hiori/adapters` | Retained training output |
+| Adapter registry | `/var/lib/project-hiori/adapter_registry.json` | Committed registry |
+| Evaluation results | `/var/lib/project-hiori/eval_results` | Durable results |
+| Evaluation *inputs* | `/usr/share/project-hiori/eval_sets/default.json` | Proposed packaged, immutable source; **not installed** |
+| Runtime-only material | `/run/project-hiori` | Ephemeral sockets/PID; **not** historical proof |
+| Replaceable cache | `/var/cache/project-hiori` | Optional; model/download cache configuration not implemented |
+| Program and virtualenv | `/opt/project-hiori/venv` | Preinstalled immutable/non-editable package, **not installed** |
 
 The ten `Path`-valued configuration fields are supplied as explicit absolute
 paths in `deploy/config/config.fhs.yaml.example`; an offline migration must move
@@ -58,7 +58,7 @@ provenance, and nonempty required inputs.
 
 ## Current behavior versus W0 service admission
 
-The current `SUZKA_CONFIG_PATH` variable selects a YAML file. The current
+The current `HIORI_CONFIG_PATH` variable selects a YAML file. The current
 `load_settings()` neither authenticates that file's owner and ancestry nor
 resolves relative data paths against a fixed state root. If the variable is
 absent, it falls back to a package-relative default configuration. Current
@@ -76,15 +76,15 @@ hardlinks, and external mounts is an independent review requirement.
 The example service uses an absolute interpreter path rather than the existing
 CWD-sensitive `uv run`/editable checkout path. This documents an intended
 packaged deployment; it does not create or verify the installation at
-`/opt/project-suzka/venv/bin/python3`. The current application still lacks
+`/opt/project-hiori/venv/bin/python3`. The current application still lacks
 the W0-I1 and W0-I2 startup safeguards, so even a syntactically valid unit is
 **not activation-ready**.
 
 ## Development and test profiles
 
 A future rootless developer profile may explicitly select
-`$XDG_STATE_HOME/project-suzka` (when `XDG_STATE_HOME` is absolute), or
-`~/.local/state/project-suzka`. Tests must use isolated temporary roots and
+`$XDG_STATE_HOME/project-hiori` (when `XDG_STATE_HOME` is absolute), or
+`~/.local/state/project-hiori`. Tests must use isolated temporary roots and
 must not write to actual `/etc`, `/var`, or `/opt` locations. W0-I0 does
 not implicitly interpret these variables, does not add a profile switch, and
 does not replace the existing repository defaults. Select all nine paths
@@ -106,10 +106,10 @@ source-owner evidence or part of the persistent-data migration.
 ## File ownership and service manager hazards
 
 The intended private state directory is service-owned (for example,
-`suzka:suzka`, mode `0700`). Config can be operator-owned and read-only to
+`hiori:hiori`, mode `0700`). Config can be operator-owned and read-only to
 the service, while secret credentials need separately restricted admission.
 
-**Do not add `StateDirectory=project-suzka` to an active service before
+**Do not add `StateDirectory=project-hiori` to an active service before
 source migration and pre-service checks are approved.** systemd may create
 the specified state directory and recursively change ownership of its
 contents when the top-level ownership does not match the configured
@@ -120,7 +120,7 @@ must use an independently reviewed, non-mutating pre-service check *before*
 any manager operation that could change the stored evidence; simply placing
 a check inside the same state-managing unit is insufficient.
 
-`RuntimeDirectory=project-suzka` in the example concerns ephemeral
+`RuntimeDirectory=project-hiori` in the example concerns ephemeral
 execution-time state only. The Journal lease and its durable/source-owning
 artifacts are **not** relocated into `/run`.
 
@@ -140,7 +140,7 @@ procedure must verify the expected state root, owner/mode, path ancestry,
 registered source identities, and required Journal/WAL/Chroma/Experience
 presence **before** allowing source constructors or systemd ownership
 changes. A missing/mismatching source must fail closed; do not silently
-initialize a new empty source or fall back to a legacy `.suzka` under an
+initialize a new empty source or fall back to a legacy `.hiori` under an
 arbitrary CWD.
 
 Any later migration requires separate explicit Human approval and at least:
@@ -160,33 +160,33 @@ resolve interrupted owner recovery, or prove an atomic R07 + DB1 + R12 + B
 view. R1a/R1b production readers, W0-I1/I2, W0 migration/activation,
 R1c SourceEpoch and G2 evidence issuance remain separately gated.
 
-See [#299](https://github.com/upiscium/PROJECT-SUZKA/issues/299)
+See [#299](https://github.com/upiscium/PROJECT-HIORI/issues/299)
 for the approved architectural direction, and
-[#300](https://github.com/upiscium/PROJECT-SUZKA/issues/300)
+[#300](https://github.com/upiscium/PROJECT-HIORI/issues/300)
 for the five-new-file I0 implementation scope.
 
 ## W0-I1b-S0a — development-only ASGI import boundary (not service admission)
 
 This section records the bounded, developer-only import split tracked by
-[Issue #307](https://github.com/upiscium/PROJECT-SUZKA/issues/307).
+[Issue #307](https://github.com/upiscium/PROJECT-HIORI/issues/307).
 It does **not** authorize installed service changes, activation, new Source
 Owner startup, or I2 FIRST_INSTALL/CONTINUATION.
 
-- `suzka.api.server` retains `create_app(explicit_settings)` and the current
+- `hiori.api.server` retains `create_app(explicit_settings)` and the current
   FastAPI lifespan/routes but no longer exports a module-level `app` that
   silently loads environment/default configuration on import. Plain import
   is **not** an admission result and does not construct a configured app.
-- `suzka.api.dev_asgi:app` is an **untrusted development-only** ASGI target.
+- `hiori.api.dev_asgi:app` is an **untrusted development-only** ASGI target.
   Importing it intentionally selects the development config through the
   current `get_settings()` fallback; it is not an I1a or I2 verified service.
-- `python -m suzka.api.server` and `just api` remain developer commands and
+- `python -m hiori.api.server` and `just api` remain developer commands and
   use the explicit `dev_asgi:app` Uvicorn target. These commands do **not**
   provide a trusted production launcher or restrict Source Owner authority.
-- The previous external `suzka.api.server:app` address is **intentionally
+- The previous external `hiori.api.server:app` address is **intentionally
   retired**; existing direct users will fail on import and must be inventoried
   and migrated before a separately authorized merge/rollout. The repository
   alone does not prove that other installed clients are unaffected.
-- The existing `deploy/systemd/suzka-api.service` and nonactive FHS example
+- The existing `deploy/systemd/hiori-api.service` and nonactive FHS example
   still run the developer module. They have **not** been changed or verified
   as production installation artifacts and must **not** be started/deployed as
   an authenticated service. A later root-managed, actual-executable/ASGI

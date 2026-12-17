@@ -14,9 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from suzka.r16.history_records import HistoryOperationKind, HistoryRecordOperationV1, RecordKind
-from suzka.r16.history_store import HistoryOperationRow, HistoryPhase
-from suzka.r19.contracts import (
+from hiori.r16.history_records import HistoryOperationKind, HistoryRecordOperationV1, RecordKind
+from hiori.r16.history_store import HistoryOperationRow, HistoryPhase
+from hiori.r19.contracts import (
     ATTEMPT_MAX_EVENTS,
     ATTEMPT_MAX_SECONDS,
     CYCLE_MAX_EVENTS,
@@ -25,7 +25,7 @@ from suzka.r19.contracts import (
     TerminalReason,
     WakeV1,
 )
-from suzka.r19.ledger import (
+from hiori.r19.ledger import (
     QUEUE_WAIT_LIMIT,
     REVIEW_DEADLINE_MARGIN,
     UNCAPPED_HOLDS,
@@ -39,14 +39,14 @@ from suzka.r19.ledger import (
     review_eligibility,
     terminal_eligibility,
 )
-from suzka.r19.raw_state import (
+from hiori.r19.raw_state import (
     journal_clock_floor,
     raw_claims_of,
     review_started_after,
     wake_clock_floor,
 )
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 from test_r19_ip13b_contracts import EXPIRES, INC, NOT_BEFORE, TIMING, _wake
 from test_r19_ip20a_ledger import (
@@ -267,7 +267,7 @@ def _claimed_now() -> tuple[WakeV1, object, object, datetime]:
     """A Wake claimed at 01:30:00; its lease ends at 01:32:00."""
 
     wake = _wake()
-    from suzka.r19.contracts import WakeClaimV1
+    from hiori.r19.contracts import WakeClaimV1
     from test_r19_ip13b_contracts import EVENT_C
 
     claim = WakeClaimV1.for_wake(
@@ -368,7 +368,7 @@ def test_expired_wake_needs_expiry_and_no_live_lease() -> None:
     inside = _at(LEASE_END[0]) - timedelta(seconds=1)
     assert _terminal_check(claimed, wake, E, inside).hold is WakeHold.NOT_DUE  # before expiry
     from test_r19_ip13b_contracts import EVENT_C
-    from suzka.r19.contracts import WakeClaimV1
+    from hiori.r19.contracts import WakeClaimV1
 
     short = _wake(expires_at_utc="2026-11-16T02:01:00Z")
     c = WakeClaimV1.for_wake(
@@ -396,7 +396,7 @@ def test_attempts_exhausted_needs_all_three_claims_and_a_finished_last_attempt()
 
 
 def test_superseded_needs_may_supersede_and_an_unclaimed_old_wake() -> None:
-    from suzka.r19.contracts import WakeCause
+    from hiori.r19.contracts import WakeCause
 
     old = _wake(WakeCause.GOAL_ADMITTED)  # no U2c: may be superseded
     S_ = TerminalReason.SUPERSEDED
@@ -408,7 +408,7 @@ def test_superseded_needs_may_supersede_and_an_unclaimed_old_wake() -> None:
     new_entry = _entry([_wake_rec(new)], T_DUE, new)
     rows = [_wake_rec(old)]
     result = _terminal_check(rows, old, S_, T_DUE, newer=new_entry)
-    from suzka.r19.contracts import may_supersede
+    from hiori.r19.contracts import may_supersede
 
     assert may_supersede(old, new) and result.proceed
     assert _terminal_check(rows, old, S_, T_DUE, newer=None).hold is WakeHold.NOT_SUPERSEDABLE
@@ -572,7 +572,7 @@ def test_expired_wake_waits_for_a_live_lease_and_a_corrupt_successor_is_refused(
 
     from dataclasses import replace
 
-    from suzka.r19.contracts import WakeCause
+    from hiori.r19.contracts import WakeCause
 
     wake = _wake(expires_at_utc="2026-11-16T02:10:00Z")
     long_claim = replace(_claim(wake), claim_lease_expires_utc="2026-11-16T02:30:00Z")

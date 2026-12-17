@@ -11,17 +11,17 @@ import sys
 
 import pytest
 
-from suzka.attention.adapters import project_goal, project_working_memory
-from suzka.attention.bounds import maximum_attention_continuity_fixture
-from suzka.attention.common import (
+from hiori.attention.adapters import project_goal, project_working_memory
+from hiori.attention.bounds import maximum_attention_continuity_fixture
+from hiori.attention.common import (
     ATTENTION_HIGH_AROUSAL_THRESHOLD,
     ATTENTION_MAX_FOCUS,
     AttentionSourceKind,
     SourceDigestKind,
 )
-from suzka.attention.contracts import AttentionContinuity, AttentionEvent
-from suzka.attention.system import AttentionSystem
-from suzka.belief.records import (
+from hiori.attention.contracts import AttentionContinuity, AttentionEvent
+from hiori.attention.system import AttentionSystem
+from hiori.belief.records import (
     BELIEF_MAX_EVIDENCE,
     BeliefEpistemicStatus,
     BeliefEvidence,
@@ -36,10 +36,10 @@ from suzka.belief.records import (
     BeliefSubjectAdmissionReason,
     belief_record_digest,
 )
-from suzka.belief.system import BeliefSystem, belief_id_for_proposition
-from suzka.emotion_contracts import EmotionState
-from suzka.metacognition.assessment import assess_metacognition
-from suzka.metacognition.contracts import (
+from hiori.belief.system import BeliefSystem, belief_id_for_proposition
+from hiori.emotion_contracts import EmotionState
+from hiori.metacognition.assessment import assess_metacognition
+from hiori.metacognition.contracts import (
     EpistemicBoundary,
     EvidenceCondition,
     METACOGNITION_MAX_ASSESSMENT_BYTES,
@@ -48,12 +48,12 @@ from suzka.metacognition.contracts import (
     MetacognitiveReasonCode,
     SourceEventOrigin,
 )
-from suzka.metacognition.evidence import (
+from hiori.metacognition.evidence import (
     METACOGNITION_UNITS_SCALE,
     observe_metacognition,
 )
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.motivation.goal import (
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalRecord,
     GoalRevisionOperation,
@@ -63,8 +63,8 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.motivation.goal_system import GoalMutationEvidence, GoalSystem
-from suzka.working_memory_contracts import (
+from hiori.motivation.goal_system import GoalMutationEvidence, GoalSystem
+from hiori.working_memory_contracts import (
     MAX_PROJECTION_BYTES,
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,
@@ -679,7 +679,7 @@ def test_source_text_is_not_retained_or_scored_and_assessment_is_pure(
     def forbid_attention_policy(*args: object, **kwargs: object) -> object:
         pytest.fail("metacognition attempted to rerank or refresh Attention")
 
-    import suzka.attention.system as attention_system_module
+    import hiori.attention.system as attention_system_module
 
     monkeypatch.setattr(
         attention_system_module,
@@ -964,7 +964,7 @@ def test_maximum_attention_root_and_restore_remain_unchanged_by_explicit_assessm
     def forbid_attention_policy(*args: object, **kwargs: object) -> object:
         pytest.fail("restoration or assessment invoked Attention policy")
 
-    import suzka.attention.system as attention_system_module
+    import hiori.attention.system as attention_system_module
 
     monkeypatch.setattr(
         attention_system_module,
@@ -1038,15 +1038,15 @@ import importlib
 import sys
 
 for module in (
-    'suzka.metacognition',
-    'suzka.metacognition.evidence',
-    'suzka.metacognition.assessment',
+    'hiori.metacognition',
+    'hiori.metacognition.evidence',
+    'hiori.metacognition.assessment',
 ):
     importlib.import_module(module)
 
 for prefix in (
-    'suzka.runtime', 'suzka.memory', 'suzka.cognition', 'suzka.models',
-    'suzka.provider', 'suzka.providers', 'suzka.scheduler', 'suzka.body',
+    'hiori.runtime', 'hiori.memory', 'hiori.cognition', 'hiori.models',
+    'hiori.provider', 'hiori.providers', 'hiori.scheduler', 'hiori.body',
     'torch', 'transformers',
 ):
     assert not any(

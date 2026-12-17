@@ -6,15 +6,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     project_global_emotion,
     project_goal,
     project_working_memory,
 )
-from suzka.attention.common import ATTENTION_FIXED_POINT_SCALE
-from suzka.attention.contracts import AttentionEvent
-from suzka.attention.system import AttentionSystem
-from suzka.belief.records import (
+from hiori.attention.common import ATTENTION_FIXED_POINT_SCALE
+from hiori.attention.contracts import AttentionEvent
+from hiori.attention.system import AttentionSystem
+from hiori.belief.records import (
     BeliefEpistemicStatus,
     BeliefEvidence,
     BeliefEvidenceType,
@@ -25,18 +25,18 @@ from suzka.belief.records import (
     BeliefSubjectAdmissionReason,
     belief_record_digest,
 )
-from suzka.emotion_contracts import EmotionState
-from suzka.metacognition.assessment import (
+from hiori.emotion_contracts import EmotionState
+from hiori.metacognition.assessment import (
     METACOGNITION_QUALITY_WEIGHTS,
     assess_metacognition,
 )
-from suzka.metacognition.contracts import (
+from hiori.metacognition.contracts import (
     EpistemicBoundary,
     MetacognitiveReasonCode,
 )
-from suzka.metacognition.evidence import observe_metacognition
-from suzka.motivation.common import R13Reference, R13ReferenceKind, Deadline
-from suzka.motivation.goal import (
+from hiori.metacognition.evidence import observe_metacognition
+from hiori.motivation.common import R13Reference, R13ReferenceKind, Deadline
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalLifecycle,
     GoalRecord,
@@ -47,7 +47,7 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.working_memory_contracts import (
+from hiori.working_memory_contracts import (
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,
     WorkingMemoryItem,

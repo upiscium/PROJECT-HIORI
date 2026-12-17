@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from suzka.belief import (
+from hiori.belief import (
     AdmissionReason,
     BELIEF_MAX_RECORDS,
     BeliefCapacityExceeded,
@@ -25,7 +25,7 @@ from suzka.belief import (
     BeliefSystemSnapshot,
     belief_id_for_proposition,
 )
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
 
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

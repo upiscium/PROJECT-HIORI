@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-import suzka.r19 as r19
-from suzka.r16.cycle_contracts import (
+import hiori.r19 as r19
+from hiori.r16.cycle_contracts import (
     FrozenPredecessor,
     HoldReason,
     HoldReceiptV1,
@@ -24,8 +24,8 @@ from suzka.r16.cycle_contracts import (
     ResultKind,
     wake_review_intent_key,
 )
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.successor_policy import (
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.successor_policy import (
     Interpretation,
     InterpretationStage,
     LineageState,
@@ -33,9 +33,9 @@ from suzka.r16.successor_policy import (
     PredecessorState,
     RequiredSourceState,
 )
-from suzka.r18.contracts import GoalOrigin
-from suzka.r19 import contracts
-from suzka.r19.contracts import (
+from hiori.r18.contracts import GoalOrigin
+from hiori.r19 import contracts
+from hiori.r19.contracts import (
     INBOX_ASSURANCE,
     MAX_ATTEMPTS,
     MAX_RECORD_BYTES,
@@ -516,7 +516,7 @@ def test_a_terminal_names_its_wakes_cycle() -> None:
 
 def test_the_inbox_assurance_is_the_api_client_claim() -> None:
     """IP-14b D1 r2 §4-2 (P2-2): the SO_PEERCRED socket was dropped, so an
-    ACK claims only that a client the SUZKA API admits acknowledged."""
+    ACK claims only that a client the HIORI API admits acknowledged."""
 
     assert INBOX_ASSURANCE == "SUZKA_API_CLIENT_V1"
     source = inspect.getsource(contracts)
@@ -699,13 +699,13 @@ def test_r19_imports_stay_pure() -> None:
         "datetime",
         "enum",
         "typing",
-        "suzka.limits",
-        "suzka.r16.contracts",
-        "suzka.r16.cycle_contracts",
-        "suzka.r16.history_codec",
-        "suzka.r16.successor_policy",
-        "suzka.r17.contracts",
-        "suzka.r18.contracts",
+        "hiori.limits",
+        "hiori.r16.contracts",
+        "hiori.r16.cycle_contracts",
+        "hiori.r16.history_codec",
+        "hiori.r16.successor_policy",
+        "hiori.r17.contracts",
+        "hiori.r18.contracts",
     }
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     # Submodules (the writers, ledger, scheduler, inbox ...) are imported by

@@ -7,24 +7,24 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.learning import AdapterRegistry, SleepCycleManager
-from suzka.memory import DualMemorySystem, MemorySemanticParticipant
-from suzka.memory.dual_memory_system import SemanticMemoryFormatError
-from suzka.memory.semantic_store import (
+from hiori.config import Settings, load_settings
+from hiori.learning import AdapterRegistry, SleepCycleManager
+from hiori.memory import DualMemorySystem, MemorySemanticParticipant
+from hiori.memory.dual_memory_system import SemanticMemoryFormatError
+from hiori.memory.semantic_store import (
     SEMANTIC_MAX_RECEIPTS,
     SemanticStore,
     SemanticStoreUnavailable,
 )
-from suzka.memory.semantic_lifecycle import (
+from hiori.memory.semantic_lifecycle import (
     SemanticLifecycle,
     SemanticRevision,
     SemanticRevisionOperation,
     SemanticRevisionReason,
     semantic_content_digest,
 )
-from suzka.models import DummyProvider
-from suzka.runtime import (
+from hiori.models import DummyProvider
+from hiori.runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,
@@ -34,7 +34,7 @@ from suzka.runtime import (
     TransactionCoordinator,
     TransactionKind,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventLifecycle,
     EventJournal,
     EventJournalTransaction,
@@ -44,10 +44,10 @@ from suzka.runtime.event_journal import (
     ParticipantOutcome,
     ParticipantRequirement,
 )
-from suzka.runtime.semantic_receipt_retention import (
+from hiori.runtime.semantic_receipt_retention import (
     SemanticReceiptRetentionCoordinator,
 )
-from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"

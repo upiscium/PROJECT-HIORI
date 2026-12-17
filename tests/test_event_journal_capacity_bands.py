@@ -14,9 +14,9 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.config.schema import EventJournalSettings
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.config.schema import EventJournalSettings
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournal,
     EventJournalAdmissionBand,

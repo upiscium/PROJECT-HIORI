@@ -6,10 +6,10 @@ Implement safe adapter lifecycle management and score-based evaluation gates.
 
 ## Target Files
 
-- `suzka/learning/__init__.py`
-- `suzka/learning/adapter_registry.py`
-- `suzka/learning/adapter_evaluator.py`
-- `suzka/learning/eval_sets.py`
+- `hiori/learning/__init__.py`
+- `hiori/learning/adapter_registry.py`
+- `hiori/learning/adapter_evaluator.py`
+- `hiori/learning/eval_sets.py`
 - `tests/test_adapter_registry.py`
 - `tests/test_adapter_evaluator.py`
 

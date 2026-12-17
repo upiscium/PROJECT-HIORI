@@ -39,10 +39,10 @@ from experiments.r20.guards import GuardRefusal
 from experiments.r20.model_config import ModelOverride, apply_config_overrides, validate_config_overrides
 from experiments.r20.polling import short_read
 
-from suzka.config.schema import Settings
-from suzka.config.settings import load_settings
-from suzka.r18.obligation import SECRET_FILE
-from suzka.r18.target_init import initialize as initialize_target
+from hiori.config.schema import Settings
+from hiori.config.settings import load_settings
+from hiori.r18.obligation import SECRET_FILE
+from hiori.r18.target_init import initialize as initialize_target
 
 SUBJECT_JSON = "subject.json"
 PORT_RANGE = (41000, 60999)
@@ -74,7 +74,7 @@ PROFILES: dict[str, Profile] = {
 }
 
 # (section, key) of every Path in the repository config the factory relocates;
-# each value stays under ``.suzka/`` in the subject root.
+# each value stays under ``.hiori/`` in the subject root.
 _PATH_KEYS = (
     ("memory", "persist_directory"),
     ("sleep", "dream_dataset_path"),
@@ -311,7 +311,7 @@ def build_config(
     _relocate(raw, root, tier)
     raw.setdefault("api", {}).update({"host": "127.0.0.1", "port": port})
     # SubjectHistory's subject id is the project name: one per subject.
-    raw.setdefault("project", {})["name"] = f"PROJECT-SUZKA-R20-{run_id}"
+    raw.setdefault("project", {})["name"] = f"PROJECT-HIORI-R20-{run_id}"
     raw["subject_history"]["enabled"] = True
     raw["subject_history"]["plan_hold_receipts"] = profile.plan_hold_receipts
     if deterministic:

@@ -5,16 +5,16 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from suzka.api.server import create_app
-from suzka.config import Settings, load_settings
-from suzka.config.schema import (
+from hiori.api.server import create_app
+from hiori.config import Settings, load_settings
+from hiori.config.schema import (
     AppraisalSettings,
     EmotionSettings,
     ValueConflictSettings,
     ValueSeedSettings,
     ValueSystemSettings,
 )
-from suzka.identity.value_system import (
+from hiori.identity.value_system import (
     ValueScope,
     recompute_seed_contract_digest,
 )
@@ -299,9 +299,9 @@ def test_legacy_admin_token_env_key_is_accepted_ignored_and_warned(
 ) -> None:
     raw = read_raw_config()
     assert "admin_token_env" not in raw["api"]
-    raw["api"]["admin_token_env"] = "SUZKA_ADMIN_TOKEN"
+    raw["api"]["admin_token_env"] = "HIORI_ADMIN_TOKEN"
 
-    with caplog.at_level("WARNING", logger="suzka.config.schema"):
+    with caplog.at_level("WARNING", logger="hiori.config.schema"):
         settings = Settings.model_validate(raw)
 
     warnings = [r for r in caplog.records if "admin_token_env" in r.getMessage()]
@@ -313,7 +313,7 @@ def test_legacy_admin_token_env_key_is_accepted_ignored_and_warned(
 def test_config_without_admin_token_env_loads_without_warning(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level("WARNING", logger="suzka.config.schema"):
+    with caplog.at_level("WARNING", logger="hiori.config.schema"):
         load_settings(CONFIG_PATH)
 
     assert not [r for r in caplog.records if "admin_token_env" in r.getMessage()]
@@ -321,7 +321,7 @@ def test_config_without_admin_token_env_loads_without_warning(
 
 def test_legacy_admin_token_env_config_file_still_loads(tmp_path: Path) -> None:
     raw = read_raw_config()
-    raw["api"]["admin_token_env"] = "SUZKA_ADMIN_TOKEN"
+    raw["api"]["admin_token_env"] = "HIORI_ADMIN_TOKEN"
     legacy = tmp_path / "legacy.yaml"
     legacy.write_text(yaml.safe_dump(raw), encoding="utf-8")
 

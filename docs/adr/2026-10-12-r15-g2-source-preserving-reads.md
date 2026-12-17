@@ -2,8 +2,8 @@
 
 - **Date:** 2026-10-12 (JST)
 - **Status:** **ACCEPTED, DESIGN POLICY ONLY** by explicit Human decision
-- **Authority:** [Issue #288 — Human amendment](https://github.com/upiscium/PROJECT-SUZKA/issues/288#issuecomment-6119507141)
-- **Related:** [A1–A27](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058471359), [EvidenceView v0.1/v0.2](https://github.com/upiscium/PROJECT-SUZKA/issues/288#issuecomment-6107774289), [G1-C0 v1.1](https://github.com/upiscium/PROJECT-SUZKA/issues/288#issuecomment-6116002437)
+- **Authority:** [Issue #288 — Human amendment](https://github.com/upiscium/PROJECT-HIORI/issues/288#issuecomment-6119507141)
+- **Related:** [A1–A27](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058471359), [EvidenceView v0.1/v0.2](https://github.com/upiscium/PROJECT-HIORI/issues/288#issuecomment-6107774289), [G1-C0 v1.1](https://github.com/upiscium/PROJECT-HIORI/issues/288#issuecomment-6116002437)
 - **Implementation status:** No production G2 verifier/issuer exists; positive source proof unavailable
 
 ## Context

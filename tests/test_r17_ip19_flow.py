@@ -11,10 +11,10 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.successor_policy import FeedbackState, SuccessorRow
-from suzka.r17.contracts import DecisionFeedbackV1, OutcomeAssessmentV1
-from suzka.r18.contracts import VerifiedOutcomeV1, VerifiedState
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.successor_policy import FeedbackState, SuccessorRow
+from hiori.r17.contracts import DecisionFeedbackV1, OutcomeAssessmentV1
+from hiori.r18.contracts import VerifiedOutcomeV1, VerifiedState
 
 import test_r16_ip16b_ledger_reader as ip16b
 import test_r18_ip17c_claim as ip17c

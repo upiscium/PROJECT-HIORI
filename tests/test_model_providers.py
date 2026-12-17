@@ -5,12 +5,12 @@ import json
 import pytest
 import torch
 
-from suzka.config import load_settings
-from suzka.models.dummy_provider import DummyProvider
-from suzka.models.model_loader import load_model_provider
-from suzka.persona import ConsciousAgent
-from suzka.persona.prompt_builder import RUNTIME_DATA_HEADING
-from suzka.models.transformers_provider import (
+from hiori.config import load_settings
+from hiori.models.dummy_provider import DummyProvider
+from hiori.models.model_loader import load_model_provider
+from hiori.persona import ConsciousAgent
+from hiori.persona.prompt_builder import RUNTIME_DATA_HEADING
+from hiori.models.transformers_provider import (
     TransformersProvider,
     is_registry_approved_adapter,
 )
@@ -99,11 +99,11 @@ def test_transformers_provider_loads_configured_model_id(monkeypatch: pytest.Mon
         return FakeModel()
 
     monkeypatch.setattr(
-        "suzka.models.transformers_provider.AutoProcessor.from_pretrained",
+        "hiori.models.transformers_provider.AutoProcessor.from_pretrained",
         fake_processor_from_pretrained,
     )
     monkeypatch.setattr(
-        "suzka.models.transformers_provider.AutoModelForImageTextToText.from_pretrained",
+        "hiori.models.transformers_provider.AutoModelForImageTextToText.from_pretrained",
         fake_model_from_pretrained,
     )
 
@@ -315,7 +315,7 @@ def test_transformers_generate_maps_thought_channel_to_think_tags(
 
 
 def test_thought_channel_never_reaches_visible_response() -> None:
-    from suzka.persona.response_postprocessor import ResponsePostprocessor
+    from hiori.persona.response_postprocessor import ResponsePostprocessor
 
     settings = load_settings(CONFIG_PATH)
     provider = TransformersProvider(

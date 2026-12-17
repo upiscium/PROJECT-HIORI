@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from suzka.belief import (
+from hiori.belief import (
     AdmissionReason,
     BeliefEvidence,
     BeliefEvidenceType,
@@ -19,10 +19,10 @@ from suzka.belief import (
     BeliefSystem,
     belief_record_digest,
 )
-from suzka.config import Settings, load_settings
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.config import Settings, load_settings
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateSnapshotV6,
     AgentStateSnapshotV7,
     AppraisalStateSnapshot,
@@ -40,7 +40,7 @@ from suzka.runtime.agent_state import (
     WorkingMemorySnapshot,
     default_agent_state_snapshot,
 )
-from suzka.runtime.state_wal import (
+from hiori.runtime.state_wal import (
     RecoveryReason,
     Manifest,
     StateWAL,
@@ -211,15 +211,15 @@ def make_wal(tmp_path: Path) -> StateWAL:
 
 def test_wal_config_is_strict_and_backward_compatible() -> None:
     settings = load_settings(CONFIG_PATH)
-    assert settings.state_wal.directory == Path(".suzka/private/state_wal")
+    assert settings.state_wal.directory == Path(".hiori/private/state_wal")
 
     pre_r06 = settings.model_dump(mode="python")
     pre_r06.pop("state_wal")
     compatible = Settings.model_validate(pre_r06)
-    assert compatible.state_wal.directory == Path(".suzka/private/state_wal")
+    assert compatible.state_wal.directory == Path(".hiori/private/state_wal")
     with pytest.raises(ValidationError):
         type(settings.state_wal).model_validate(
-            {"directory": ".suzka/private/state_wal", "unexpected": True}
+            {"directory": ".hiori/private/state_wal", "unexpected": True}
         )
 
 
@@ -1064,7 +1064,7 @@ def test_permissive_private_parent_is_hardened(tmp_path: Path) -> None:
 
 
 def test_missing_private_parent_chain_is_created_and_durable(tmp_path: Path) -> None:
-    private = tmp_path / "state" / ".suzka" / "private"
+    private = tmp_path / "state" / ".hiori" / "private"
     wal = StateWAL(private / "state_wal")
 
     wal.bootstrap(make_snapshot(0), 0)

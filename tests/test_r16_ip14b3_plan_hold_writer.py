@@ -18,30 +18,30 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16 import decision_issuer as issuer_module
-from suzka.r16.cycle_contracts import PlanHoldReceiptV1
-from suzka.r16.decision_issuer import (
+from hiori.r16 import decision_issuer as issuer_module
+from hiori.r16.cycle_contracts import PlanHoldReceiptV1
+from hiori.r16.decision_issuer import (
     PLAN_HOLD_RECEIPT_SKIPPED,
     DecisionIssueStatus,
     _PendingPlanHold,
 )
-from suzka.r16.history_adoption import PLAN_HOLD_RECORDS_PRESENT_BUT_DISABLED
-from suzka.r16.history_codec import GENESIS, PolicyKind
-from suzka.r16.history_participant import SubjectHistoryRecordParticipant
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import (
+from hiori.r16.history_adoption import PLAN_HOLD_RECORDS_PRESENT_BUT_DISABLED
+from hiori.r16.history_codec import GENESIS, PolicyKind
+from hiori.r16.history_participant import SubjectHistoryRecordParticipant
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import (
     HistoryOperationKind,
     RecordKind,
 )
-from suzka.r16.history_store import (
+from hiori.r16.history_store import (
     HistoryPhase,
     HistoryStoreCapacityError,
     HistoryStoreUnavailable,
 )
-from suzka.r16.plan_preview import _PlanSourceUnavailable
-from suzka.r16.successor_policy import SuccessorPolicyInputV2, SuccessorRow
-from suzka.runtime.agent_runtime import AgentRuntimeDurabilityError
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r16.plan_preview import _PlanSourceUnavailable
+from hiori.r16.successor_policy import SuccessorPolicyInputV2, SuccessorRow
+from hiori.runtime.agent_runtime import AgentRuntimeDurabilityError
+from hiori.runtime.event_journal import EventLifecycle
 from test_r16_ip10_decision_issuer import _issue
 from test_r16_ip10_decision_issuer import _settings as _ip10_settings
 from test_r16_u2a_source_owner import _app
@@ -281,7 +281,7 @@ def _store_not_active(world):  # type: ignore[no-untyped-def]
 
 def _incarnation_changed(world):  # type: ignore[no-untyped-def]
     world.monkeypatch.setattr(
-        "suzka.r16.history_adoption.current_incarnation", lambda journal, store: "0" * 64
+        "hiori.r16.history_adoption.current_incarnation", lambda journal, store: "0" * 64
     )
 
 
@@ -481,7 +481,7 @@ def test_a_crash_after_the_internal_commit_rolls_forward_and_is_not_written_twic
         _contradictory(state)
 
         def down(self_, binding):  # type: ignore[no-untyped-def]
-            from suzka.runtime.transaction_coordinator import ParticipantUnavailableError
+            from hiori.runtime.transaction_coordinator import ParticipantUnavailableError
 
             raise ParticipantUnavailableError("simulated crash before FINALIZE")
 

@@ -17,16 +17,16 @@ from typing import Any
 import pytest
 import yaml  # type: ignore[import-untyped]
 
-from suzka.config.settings import load_settings
-from suzka.r18.contracts import ActionIntentV1, ApprovalChallengeV1
-from suzka.r18.obligation import SECRET_FILE
-from suzka.r18.target import TargetReader
+from hiori.config.settings import load_settings
+from hiori.r18.contracts import ActionIntentV1, ApprovalChallengeV1
+from hiori.r18.obligation import SECRET_FILE
+from hiori.r18.target import TargetReader
 
 import test_r18_ip13_contracts as ip13
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-PAGE = ROOT / "suzka" / "r18" / "approval_page" / "approve.js"
+PAGE = ROOT / "hiori" / "r18" / "approval_page" / "approve.js"
 
 
 def _lab_prepare() -> ModuleType:
@@ -172,7 +172,7 @@ def test_the_lab_script_wires_r19_and_leaves_the_default_arguments_alone() -> No
 def test_r18_switches_the_lab_on_with_a_localhost_origin_and_a_relative_target(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     code, out, err, lab, prod = _run(tmp_path, capsys, "--r18", port="8123")
     assert (code, err) == (0, "")
-    assert out.splitlines() == ["8000", "r18_target=.suzka/private/r18/target.sqlite3"]
+    assert out.splitlines() == ["8000", "r18_target=.hiori/private/r18/target.sqlite3"]
     settings = load_settings(lab / "config.yaml")
     assert settings.r18.enabled is True
     assert settings.r18.approval_origins == ["http://localhost:8123"]
@@ -203,7 +203,7 @@ def test_r18_keeps_a_production_target_path_when_it_stays_inside_the_lab(tmp_pat
 @pytest.mark.parametrize(
     "sections,message",
     [
-        ({"r18": {"target_path": "/etc/suzka/target.sqlite3"}}, "is not relative"),
+        ({"r18": {"target_path": "/etc/hiori/target.sqlite3"}}, "is not relative"),
         ({"r18": {"target_path": "../../outside/t.sqlite3"}}, "leaves the lab"),
         ({"r18": {"target_path": "target.sqlite3"}}, "inside a directory"),
         ({"api": {"host": "0.0.0.0"}}, "r18.enabled needs api.host on loopback"),
@@ -237,7 +237,7 @@ def test_target_init_creates_the_target_inside_the_lab_as_the_script_runs_it(tmp
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     # The script runs it from the lab directory with ONE absolute path.
     done = subprocess.run(
-        [sys.executable, "-m", "suzka.r18.target_init", str(target)],
+        [sys.executable, "-m", "hiori.r18.target_init", str(target)],
         cwd=lab,
         env=env,
         capture_output=True,
@@ -255,7 +255,7 @@ def test_target_init_creates_the_target_inside_the_lab_as_the_script_runs_it(tmp
         reader.close()
     # Never replaced: a second run is refused, and a bad directory is refused.
     again = subprocess.run(
-        [sys.executable, "-m", "suzka.r18.target_init", str(target)],
+        [sys.executable, "-m", "hiori.r18.target_init", str(target)],
         cwd=lab, env=env, capture_output=True, text=True, timeout=60,
     )
     assert again.returncode == 1 and "refused" in again.stderr
@@ -263,7 +263,7 @@ def test_target_init_creates_the_target_inside_the_lab_as_the_script_runs_it(tmp
     wide.mkdir()
     wide.chmod(0o777)
     bad = subprocess.run(
-        [sys.executable, "-m", "suzka.r18.target_init", str(wide / "t.sqlite3")],
+        [sys.executable, "-m", "hiori.r18.target_init", str(wide / "t.sqlite3")],
         cwd=lab, env=env, capture_output=True, text=True, timeout=60,
     )
     assert bad.returncode == 1
@@ -285,7 +285,7 @@ def test_the_lab_script_parses_and_wires_r18_with_todays_sudo_pattern() -> None:
     # users, groups, sockets or chown of anything outside the lab.
     assert 'sudo -u "${SERVICE_USER}" mkdir -p -m 700 "${LAB}/${R18_DIR}"' in text
     assert "sudo install -d" not in text.split("R18_DIR=")[1]
-    assert '-m suzka.r18.target_init "${LAB}/${R18_TARGET}"' in text
+    assert '-m hiori.r18.target_init "${LAB}/${R18_TARGET}"' in text
     for forbidden in ("useradd", "groupadd", "adduser", "chown -R /", "usermod", "visudo", "sudoers", "ssh-", "systemctl enable", "nix"):
         assert forbidden not in text
     # The target step is inside the R18 branch only.
@@ -332,7 +332,7 @@ def _node_missing() -> None:
 _DRIVER = r"""
 const fs = require("fs");
 eval(fs.readFileSync(process.argv[1], "utf8"));
-const api = globalThis.__suzkaApproval;
+const api = globalThis.__hioriApproval;
 const cases = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const out = [];
@@ -504,12 +504,12 @@ def test_recall_ledger_flag_switches_it_on_in_the_lab_only_with_files_inside_the
 def test_recall_ledger_flag_replaces_production_paths_with_lab_paths(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     code, _out, _err, lab, _prod = _run(
         tmp_path, capsys, "--recall-ledger",
-        recall_ledger={"path": "/opt/project-suzka/.suzka/x.sqlite3", "shadow_path": "../../prod/y.sqlite3"},
+        recall_ledger={"path": "/opt/project-hiori/.hiori/x.sqlite3", "shadow_path": "../../prod/y.sqlite3"},
     )
     assert code == 0
     settings = load_settings(lab / "config.yaml")
-    assert str(settings.recall_ledger.path).startswith(".suzka/private/recall_ledger/")
-    assert str(settings.recall_ledger.shadow_path).startswith(".suzka/private/recall_ledger/")
+    assert str(settings.recall_ledger.path).startswith(".hiori/private/recall_ledger/")
+    assert str(settings.recall_ledger.shadow_path).startswith(".hiori/private/recall_ledger/")
 
 
 def test_without_the_recall_ledger_flag_the_lab_keeps_it_off(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]

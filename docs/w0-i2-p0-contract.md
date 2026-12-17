@@ -16,7 +16,7 @@ capability. Existing deployed services must not rely on it.
 
 ## Trust boundary and outcome
 
-The standard-library-only module suzka/installation_registration.py offers
+The standard-library-only module hiori/installation_registration.py offers
 **local record mechanics**. RegistryCustody must be supplied explicitly
 and names a PRE-EXISTING private directory and a distinct, PRE-EXISTING,
 never-replaced lock file, with expected device/inode/UID/GID/mode. The

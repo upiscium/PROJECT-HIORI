@@ -27,7 +27,7 @@ def _child(
         {
             "PYTHONPATH": str(ROOT),
             "PYTHONDONTWRITEBYTECODE": "1",
-            "SUZKA_CONFIG_PATH": str(config_path),
+            "HIORI_CONFIG_PATH": str(config_path),
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
         }
@@ -55,7 +55,7 @@ def test_plain_server_import_does_not_read_ambient_missing_config(
     assert not absent.exists()
     result = _child(
         tmp_path,
-        "import suzka.api.server as server; "
+        "import hiori.api.server as server; "
         "assert callable(server.create_app); "
         "assert not hasattr(server, 'app'); "
         "print('PASS')",
@@ -71,11 +71,11 @@ def test_legacy_server_app_import_fails_closed_without_config_read(
     result = _child(
         tmp_path,
         "import importlib\n"
-        "server = importlib.import_module('suzka.api.server')\n"
+        "server = importlib.import_module('hiori.api.server')\n"
         "assert callable(server.create_app)\n"
         "assert 'app' not in vars(server)\n"
         "try:\n"
-        " from suzka.api.server import app\n"
+        " from hiori.api.server import app\n"
         "except ImportError as error:\n"
         " assert \"cannot import name 'app'\" in str(error)\n"
         " print('PASS')\n"
@@ -93,7 +93,7 @@ def test_explicit_dev_asgi_still_requires_development_config(
     result = _child(
         tmp_path,
         "try:\n"
-        " import suzka.api.dev_asgi\n"
+        " import hiori.api.dev_asgi\n"
         "except FileNotFoundError:\n"
         " print('PASS')\n"
         "else:\n"
@@ -109,9 +109,9 @@ def test_explicit_dev_asgi_constructs_app_without_running_lifespan(
 ) -> None:
     result = _child(
         tmp_path,
-        "from suzka.api.dev_asgi import app; "
-        "assert app.title == 'PROJECT-SUZKA'; "
-        "assert app.state.settings.project.name == 'PROJECT-SUZKA'; "
+        "from hiori.api.dev_asgi import app; "
+        "assert app.title == 'PROJECT-HIORI'; "
+        "assert app.state.settings.project.name == 'PROJECT-HIORI'; "
         "print('PASS')",
         config_path=BASE_CONFIG,
     )
@@ -124,12 +124,12 @@ def test_development_main_uses_dev_target_not_legacy_asgi(
 ) -> None:
     result = _child(
         tmp_path,
-        "import suzka.api.server as server; import uvicorn; "
+        "import hiori.api.server as server; import uvicorn; "
         "calls=[]; "
         "uvicorn.run=lambda target, **kwargs: calls.append((target, kwargs)); "
         "server.main(); "
         "assert len(calls) == 1; "
-        "assert calls[0][0] == 'suzka.api.dev_asgi:app'; "
+        "assert calls[0][0] == 'hiori.api.dev_asgi:app'; "
         "assert calls[0][1]['reload'] is False; "
         "assert calls[0][1]['host'] == server.get_settings().api.host; "
         "assert calls[0][1]['port'] == server.get_settings().api.port; "
@@ -146,8 +146,8 @@ def test_explicit_factory_never_falls_back_to_unavailable_env(
     result = _child(
         tmp_path,
         "from pathlib import Path; "
-        "from suzka.api.server import create_app; "
-        "from suzka.config.settings import load_settings; "
+        "from hiori.api.server import create_app; "
+        "from hiori.config.settings import load_settings; "
         "settings=load_settings(Path(" + repr(str(BASE_CONFIG)) + ")); "
         "app=create_app(settings); "
         "assert app.state.settings is settings; "

@@ -33,7 +33,7 @@ count as covered.
 explicitly ``NOT_COVERED_KNOWN_VIOLATION`` with its D1 text; ``PENDING`` and
 ``PASS_TRANSITIONAL`` (F14, #463) rows make it exit 3.
 
-Test-side only; nothing under ``suzka/`` imports this module.
+Test-side only; nothing under ``hiori/`` imports this module.
 """
 
 from __future__ import annotations
@@ -613,7 +613,7 @@ F15_KNOWN_VIOLATIONS: tuple[KnownViolation, ...] = (
         "OFF by default: after a Semantic quarantine every chat fails while a DB2 projection row of the old store "
         "exists (S0-c). D1 F-7: 'If unsafe, DC-4 narrows to Experience only'. A Semantic fault therefore ends "
         "RECONCILING as before: a known violation, not covered.",
-        f"{_D1} F-7; suzka/runtime/domain_quarantine.py (DEFAULT_QUARANTINE_PARTICIPANTS)",
+        f"{_D1} F-7; hiori/runtime/domain_quarantine.py (DEFAULT_QUARANTINE_PARTICIPANTS)",
         _t('test_dc4_real_app.py', 'test_s0c_semantic_is_off_by_default_so_a_semantic_fault_is_left_as_it_was'),
         _t('test_dc4_real_app.py', 'test_s0c_a_semantic_quarantine_would_fail_every_chat_which_is_why_it_is_off'),
         _t('test_dc4_participant_quarantine.py', 'test_with_the_default_policy_a_semantic_fault_is_left_as_it_was'),

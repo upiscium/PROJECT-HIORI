@@ -1,0 +1,18 @@
+[Unit]
+Description=PROJECT-HIORI FastAPI backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hiori
+Group=hiori
+WorkingDirectory=/opt/project-hiori
+EnvironmentFile=/etc/project-hiori/backend.env
+Environment=PATH=/home/hiori/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env uv run python -m hiori.api.server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -7,8 +7,8 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent.parent
-R18 = ROOT / "suzka" / "r18"
-SERVER = ROOT / "suzka" / "api" / "server.py"
+R18 = ROOT / "hiori" / "r18"
+SERVER = ROOT / "hiori" / "api" / "server.py"
 NEW_MODULES = ("executor.py", "sweep.py", "outcome_owner.py")
 
 
@@ -19,12 +19,12 @@ def _source(name: str) -> str:
 def test_enqueue_is_reached_only_from_the_approval_owner_and_the_server_wiring() -> None:
     users = sorted(
         str(path.relative_to(ROOT))
-        for path in (ROOT / "suzka").rglob("*.py")
+        for path in (ROOT / "hiori").rglob("*.py")
         if re.search(r"\.enqueue\b", path.read_text())
     )
     # The executor's own backstop calls ``self.enqueue``; the server hands the
     # bound method to the approval owner; nothing else may feed the executor.
-    assert users == ["suzka/api/server.py", "suzka/r18/executor.py"]
+    assert users == ["hiori/api/server.py", "hiori/r18/executor.py"]
     owner = _source("approval_owner.py")
     assert "on_claimed" in owner and ".enqueue" not in owner
 
@@ -108,4 +108,4 @@ def test_the_executor_never_waits_on_the_runtime_thread_work_of_cognition() -> N
 
     text = _source("executor.py")
     assert "TargetStore" in text and "forward_write" in text
-    assert "agent_runtime" not in text.lower().replace("from suzka.runtime.agent_runtime", "")
+    assert "agent_runtime" not in text.lower().replace("from hiori.runtime.agent_runtime", "")

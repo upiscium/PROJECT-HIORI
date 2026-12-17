@@ -11,11 +11,11 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from suzka.config.schema import R19Settings, Settings
-from suzka.r16.history_store import HISTORY_SCHEMA_VERSION, SCHEMA_HASH
-from suzka.r19.contracts import MAX_MESSAGE_TTL
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.config.schema import R19Settings, Settings
+from hiori.r16.history_store import HISTORY_SCHEMA_VERSION, SCHEMA_HASH
+from hiori.r19.contracts import MAX_MESSAGE_TTL
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
 )

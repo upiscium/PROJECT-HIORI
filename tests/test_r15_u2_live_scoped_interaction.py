@@ -8,12 +8,12 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from suzka.body import EmotionEngineAllostasis
-from suzka.r15.common import InterpretationStatus
-from suzka.r15.scoped_interaction import ScopedInteraction
-from suzka.r15.stance import ActorCausation, FeltAssociation
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.context import ContextStatus, ContextType
+from hiori.body import EmotionEngineAllostasis
+from hiori.r15.common import InterpretationStatus
+from hiori.r15.scoped_interaction import ScopedInteraction
+from hiori.r15.stance import ActorCausation, FeltAssociation
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.context import ContextStatus, ContextType
 
 from test_r15_p1_owner_bridge import SequencedProvider, scenario
 
@@ -249,10 +249,10 @@ def test_forged_owner_arguments_and_out_of_actor_replay_hold(tmp_path: Path) -> 
 
 
 def test_restart_does_not_restore_a_live_stance(tmp_path: Path) -> None:
-    from suzka.api.server import create_app
-    from suzka.learning import AdapterRegistry
-    from suzka.memory import DualMemorySystem
-    from suzka.r15.stance import InteractionStance
+    from hiori.api.server import create_app
+    from hiori.learning import AdapterRegistry
+    from hiori.memory import DualMemorySystem
+    from hiori.r15.stance import InteractionStance
 
     app, provider, *_ = scenario(tmp_path, no_reveal=True)
     settings = app.state.settings

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from suzka.r15.bounds import (
+from hiori.r15.bounds import (
     AGENT_STATE_HARD_CAP_BYTES,
     FULL_FUTURE_RESERVE_BYTES,
     R15_ROOT_NAMES,
@@ -15,7 +15,7 @@ from suzka.r15.bounds import (
     maximum_legal_r15_roots,
     require_r15_capacity,
 )
-from suzka.r15.common import (
+from hiori.r15.common import (
     MAX_CAPABILITIES,
     MAX_COUNTER,
     MAX_EPISODES,
@@ -39,7 +39,7 @@ from suzka.r15.common import (
     encode,
     source_disposition,
 )
-from suzka.r15.contracts import (
+from hiori.r15.contracts import (
     NarrativeClaimKind,
     NarrativeSelfState,
     PropositionPolarity,
@@ -75,7 +75,7 @@ def test_r15_full_legal_fixture_fills_every_window_and_roundtrips() -> None:
 
 
 def test_r15_v10_projection_matches_integrated_v9_projector_and_keeps_full_reserve() -> None:
-    from suzka.runtime.agent_state import (
+    from hiori.runtime.agent_state import (
         AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
         AGENT_STATE_MAX_SERIALIZED_BYTES,
         AGENT_STATE_V9_BASE_MAX_SERIALIZED_BYTES,
@@ -234,7 +234,7 @@ def test_r15_legal_status_origin_lifecycle_enum_alternatives_do_not_exceed_full_
         assert len(replace(narrative, episodes=narrative.episodes[:-1] + (inactive,)).canonical_bytes()) < max_narrative
     first_self_claim = self_model.claims[0]
     self_codes = {
-        SelfClaimKind.IDENTITY: (SemanticCode.SELF_IDENTITY_SUZKA,),
+        SelfClaimKind.IDENTITY: (SemanticCode.SELF_IDENTITY_HIORI,),
         SelfClaimKind.ROLE: (SemanticCode.SELF_ROLE_ASSISTANT, SemanticCode.SELF_ROLE_PARTNER),
         SelfClaimKind.POSSIBLE_TRAIT: (SemanticCode.SELF_TRAIT_CAUTIOUS, SemanticCode.SELF_TRAIT_PATIENT),
         SelfClaimKind.LIMITATION: (

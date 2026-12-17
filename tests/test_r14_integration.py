@@ -8,35 +8,35 @@ from pathlib import Path
 
 import pytest
 
-import suzka.attention.system as attention_system_module
-import suzka.metacognition as metacognition
-import suzka.metacognition.assessment as metacognition_assessment
-import suzka.metacognition.evidence as metacognition_evidence
-from suzka.attention.common import AttentionSourceKind, AttentionTargetKind
-from suzka.attention.contracts import AttentionContinuity, AttentionEvent
-from suzka.attention.system import AttentionReplayConflict, AttentionSystem
-from suzka.belief import BeliefSystemSnapshot
-from suzka.config import Settings
-from suzka.identity import ValueConflictDefinition
-from suzka.memory import DualMemorySystem
-from suzka.metacognition.contracts import EpistemicBoundary, EvidenceCondition
-from suzka.motivation import (
+import hiori.attention.system as attention_system_module
+import hiori.metacognition as metacognition
+import hiori.metacognition.assessment as metacognition_assessment
+import hiori.metacognition.evidence as metacognition_evidence
+from hiori.attention.common import AttentionSourceKind, AttentionTargetKind
+from hiori.attention.contracts import AttentionContinuity, AttentionEvent
+from hiori.attention.system import AttentionReplayConflict, AttentionSystem
+from hiori.belief import BeliefSystemSnapshot
+from hiori.config import Settings
+from hiori.identity import ValueConflictDefinition
+from hiori.memory import DualMemorySystem
+from hiori.metacognition.contracts import EpistemicBoundary, EvidenceCondition
+from hiori.motivation import (
     CommitmentSystemSnapshot,
     GoalSystemSnapshot,
     MotivationSystemSnapshot,
 )
-from suzka.persona import AttentionPromptPayload, PromptBuilder
-from suzka.persona.conscious_agent import ConsciousAgent
-from suzka.runtime.agent_runtime import (
+from hiori.persona import AttentionPromptPayload, PromptBuilder
+from hiori.persona.conscious_agent import ConsciousAgent
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
     AgentRuntimeExecutionError,
 )
-from suzka.runtime.agent_state import AgentStateSnapshotV9, AgentStateStore
-from suzka.runtime.context import ContextRegistry, ContextType
-from suzka.runtime.main_loop import SuzkaMainLoop
+from hiori.runtime.agent_state import AgentStateSnapshotV9, AgentStateStore
+from hiori.runtime.context import ContextRegistry, ContextType
+from hiori.runtime.main_loop import HioriMainLoop
 from test_attention_main_loop import _RecordingProvider, _runtime
 from test_attention_production import (
     _ProbingProvider,
@@ -46,7 +46,7 @@ from test_attention_production import (
 )
 
 
-def _source_roots(loop: SuzkaMainLoop) -> tuple[object, ...]:
+def _source_roots(loop: HioriMainLoop) -> tuple[object, ...]:
     """Capture immutable roots on both sides of the test-only U3 call."""
 
     return (
@@ -103,7 +103,7 @@ def _commit_production_v9(
     provider = _ProbingProvider()
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         client.app.state.agent_runtime.submit(
             AgentEventType.CHAT,
@@ -151,7 +151,7 @@ def test_test_harness_metacognition_observes_the_exact_live_r14_turn_only(
     prompt_payloads: list[AttentionPromptPayload] = []
 
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        loop: SuzkaMainLoop = client.app.state.main_loop
+        loop: HioriMainLoop = client.app.state.main_loop
         provider.main_loop = loop
         runtime: AgentRuntime = client.app.state.agent_runtime
         initial_committed_view = loop.attention_view()
@@ -455,7 +455,7 @@ def test_v9_restart_recovers_without_attention_or_cognition_replay(
         settings=settings,
         provider=restart_provider,
     ) as restarted:
-        loop: SuzkaMainLoop = restarted.app.state.main_loop
+        loop: HioriMainLoop = restarted.app.state.main_loop
         restored = restarted.app.state.agent_state_store.load()
         assert restored == committed
         assert settings.agent_state.path.read_bytes() == committed_bytes
@@ -491,7 +491,7 @@ def test_restored_attention_root_rejects_earlier_new_runtime_time_without_mutati
         "chat",
     )
     context_registry.set_current("conversation.default")
-    source_loop = SuzkaMainLoop(
+    source_loop = HioriMainLoop(
         settings,
         _RecordingProvider(),
         DualMemorySystem(settings),
@@ -509,7 +509,7 @@ def test_restored_attention_root_rejects_earlier_new_runtime_time_without_mutati
 
     # Restore a fresh MainLoop from the actual serialized v9 snapshot, then bind
     # a new process-local runtime watermark at the persisted sequence.
-    restored_loop = SuzkaMainLoop(
+    restored_loop = HioriMainLoop(
         settings,
         _RecordingProvider(),
         DualMemorySystem(settings),

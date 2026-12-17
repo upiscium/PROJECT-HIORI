@@ -17,28 +17,28 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.history_records import (
+from hiori.r16.history_records import (
     HistoryOperationKind,
     HistoryRecordOperationV1,
 )
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.successor_policy import LedgerState, SuccessorRow
-from suzka.r18.admission import AdmissionGate
-from suzka.r18.approval_owner import (
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.successor_policy import LedgerState, SuccessorRow
+from hiori.r18.admission import AdmissionGate
+from hiori.r18.approval_owner import (
     ApprovalStatus,
     R18ApprovalReason,
     ReviewStatus,
 )
-from suzka.r18.contracts import (
+from hiori.r18.contracts import (
     ApprovalChallengeV1,
     ApprovalChannel,
     Direction,
     ExecutionClaimV1,
     PolicyVerdictV1,
 )
-from suzka.r18.ledger import RecordAt, derive_ledger
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r18.ledger import RecordAt, derive_ledger
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r16_ip16b_ledger_reader as ip16b
@@ -128,7 +128,7 @@ def _confirm(state, intent_id):  # type: ignore[no-untyped-def]
 
 
 def _ledger(state, intent) -> LedgerState:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_reader import SubjectHistoryReader
+    from hiori.r16.history_reader import SubjectHistoryReader
 
     found = SubjectHistoryReader(state.event_journal, state.subject_history_store).adopted_records()
     return derive_ledger(
@@ -456,7 +456,7 @@ def test_n8_a_closed_admission_gate_holds_the_claim(app) -> None:  # type: ignor
 
 
 def test_drift_after_the_challenge_holds_the_claim_and_closes_at_the_window(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
     with TestClient(app) as client:
         state = client.app.state
         owner = state.approval_owner
@@ -500,7 +500,7 @@ def test_a_claim_after_a_successor_2c_decision_is_refused_even_with_the_clock_se
 
 
 def test_r18_off_the_claim_holds_before_any_read(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_reader import SubjectHistoryReader
+    from hiori.r16.history_reader import SubjectHistoryReader
 
     with TestClient(_app(_settings(tmp_path / "off", r18=False))) as client:
         state = client.app.state
@@ -539,7 +539,7 @@ def test_an_inverse_intent_is_deferred_at_the_claim(app) -> None:  # type: ignor
 
 
 def test_the_soft_band_refuses_the_claim() -> None:
-    from suzka.runtime.event_journal import (
+    from hiori.runtime.event_journal import (
         SOFT_BAND_ADMITTED_EVENT_TYPES,
         EventJournalAdmissionBand,
         EventJournalAdmissionStatus,
@@ -559,8 +559,8 @@ def test_the_soft_band_refuses_the_claim() -> None:
 def test_confirm_never_raises_on_a_refused_band_a_stopped_runtime_or_a_timeout(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from concurrent.futures import Future, TimeoutError as FutureTimeout
 
-    from suzka.runtime.agent_runtime import AgentRuntimeStopped
-    from suzka.runtime.event_journal import EventJournalError
+    from hiori.runtime.agent_runtime import AgentRuntimeStopped
+    from hiori.runtime.event_journal import EventJournalError
 
     with TestClient(app) as client:
         state = client.app.state
@@ -711,7 +711,7 @@ def test_n6_after_a_claim_a_restart_is_still_claimed_with_no_second_claim(tmp_pa
 
 
 def test_a_crash_before_the_claim_wal_is_tombstoned_and_a_new_boot_needs_a_new_attempt(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import AgentRuntimeStopped
+    from hiori.runtime.agent_runtime import AgentRuntimeStopped
 
     settings = _settings(tmp_path / "crash")
     with TestClient(_app(settings)) as client:
@@ -807,7 +807,7 @@ def test_list_and_status_report_ledger_facts_with_no_event_or_write(app) -> None
 
 
 def test_the_facts_reads_are_coalesced(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_reader import SubjectHistoryReader
+    from hiori.r16.history_reader import SubjectHistoryReader
 
     with TestClient(app) as client:
         state = client.app.state

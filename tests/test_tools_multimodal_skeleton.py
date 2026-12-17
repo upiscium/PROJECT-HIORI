@@ -2,12 +2,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from suzka.api.server import create_app
-from suzka.config import Settings, load_settings
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem
-from suzka.models import DummyProvider
-from suzka.tools import (
+from hiori.api.server import create_app
+from hiori.config import Settings, load_settings
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.models import DummyProvider
+from hiori.tools import (
     ToolDefinition,
     ToolExecutionRequest,
     ToolExecutor,

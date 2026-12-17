@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from suzka.learning.adapter_evaluation import SUITE_V2, MAX_REPLY_ALLOWED, _capability_failure, load_suite
+from hiori.learning.adapter_evaluation import SUITE_V2, MAX_REPLY_ALLOWED, _capability_failure, load_suite
 
 # case id -> (replies that must PASS, replies that must FAIL)
 CASES: dict[str, tuple[list[str], list[str]]] = {

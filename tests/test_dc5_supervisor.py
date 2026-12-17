@@ -36,9 +36,9 @@ from fastapi.testclient import TestClient
 import pytest
 from starlette.datastructures import State
 
-import suzka.api.server as server
+import hiori.api.server as server
 from dc_kit import FakeTimebase
-from suzka.api.supervisor import (
+from hiori.api.supervisor import (
     EXIT_CODE_THREADS_NOT_STOPPED,
     SubjectPhaseMiddleware,
     SubjectSupervisor,
@@ -48,12 +48,12 @@ from suzka.api.supervisor import (
     normal_failed_to_serving_s,
     phase_detail,
 )
-from suzka.config import Settings, load_settings
-from suzka.config.schema import DegradedContinuationSettings
-from suzka.models import DummyProvider
-from suzka.r16.history_store import SubjectHistoryStore
-from suzka.r18.sweep import GateState, SweepGate
-from suzka.runtime import (
+from hiori.config import Settings, load_settings
+from hiori.config.schema import DegradedContinuationSettings
+from hiori.models import DummyProvider
+from hiori.r16.history_store import SubjectHistoryStore
+from hiori.r18.sweep import GateState, SweepGate
+from hiori.runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
@@ -61,16 +61,16 @@ from suzka.runtime import (
     AgentRuntimeStatus,
     EventJournalLease,
 )
-from suzka.runtime.degraded_continuation import (
+from hiori.runtime.degraded_continuation import (
     CycleRestart,
     DcState,
     DegradedContinuationStatus,
     IntegrityVerdict,
     classify_cycle_exception,
 )
-from suzka.runtime.event_journal import EventJournalLoadError
-from suzka.runtime.startup_reconciliation import StartupReconciliationError
-from suzka.runtime.thread_liveness import ThreadLedger
+from hiori.runtime.event_journal import EventJournalLoadError
+from hiori.runtime.startup_reconciliation import StartupReconciliationError
+from hiori.runtime.thread_liveness import ThreadLedger
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.yaml"
@@ -115,7 +115,7 @@ class ZombieOwner:
     """A thread owner whose thread ignores ``stop()`` (an R18 executor worker
     blocked in a job).  ``threads_alive`` is the real ``ThreadLedger``."""
 
-    def __init__(self, name: str = "suzka-r18-executor") -> None:
+    def __init__(self, name: str = "hiori-r18-executor") -> None:
         self.release = threading.Event()
         self.ledger = ThreadLedger()
         self.thread = threading.Thread(
@@ -309,7 +309,7 @@ def test_a_failure_the_poll_sees_without_a_callback_also_restarts(
         (lambda: OSError(5, "EIO"), "builtins.OSError", IntegrityVerdict.TRANSIENT),
         (
             lambda: StartupReconciliationError("ambiguous"),
-            "suzka.runtime.startup_reconciliation.StartupReconciliationError",
+            "hiori.runtime.startup_reconciliation.StartupReconciliationError",
             IntegrityVerdict.AMBIGUOUS,
         ),
         (lambda: RuntimeError("x"), "builtins.RuntimeError", IntegrityVerdict.PROTECTED_LOST),
@@ -318,7 +318,7 @@ def test_a_failure_the_poll_sees_without_a_callback_also_restarts(
         (lambda: MemoryError(), "builtins.MemoryError", IntegrityVerdict.PROTECTED_LOST),
         (
             lambda: EventJournalLoadError("corrupt tail"),
-            "suzka.runtime.event_journal.EventJournalLoadError",
+            "hiori.runtime.event_journal.EventJournalLoadError",
             IntegrityVerdict.PROTECTED_LOST,
         ),
     ],
@@ -582,7 +582,7 @@ def test_zombie_executor_means_no_in_process_restart_and_a_terminal_refusal() ->
         assert sup.phase is DcState.REFUSED_RUNNING
         reason = status.snapshot()["dc_reason"]
         assert reason.startswith("threads_not_stopped:")
-        assert "suzka-r18-executor" in reason
+        assert "hiori-r18-executor" in reason
         assert gate.state is not GateState.OPEN  # R18 closed
         time.sleep(0.3)
         assert cycles.launches == 1  # no second cycle, ever, in this process
@@ -640,7 +640,7 @@ def test_hard_exit_ends_the_process_non_zero_from_a_non_main_thread() -> None:
         import threading, time
         import sys
         sys.path.insert(0, %r)
-        from suzka.api.supervisor import hard_exit, EXIT_CODE_THREADS_NOT_STOPPED
+        from hiori.api.supervisor import hard_exit, EXIT_CODE_THREADS_NOT_STOPPED
         t = threading.Thread(target=lambda: hard_exit(EXIT_CODE_THREADS_NOT_STOPPED))
         t.start()
         time.sleep(30)  # the main thread would live on
@@ -710,7 +710,7 @@ def test_a_teardown_that_never_returns_ends_terminal_within_the_bound() -> None:
         app.state.agent_runtime.fail()
         wait_until(lambda: sup.terminal, timeout=30)
         assert tb.now() - started <= 240 + 30 + 5  # T_teardown_max + T_term_grace
-        assert "suzka-dc-cycle" in status.snapshot()["dc_reason"]
+        assert "hiori-dc-cycle" in status.snapshot()["dc_reason"]
         assert cycles.launches == 1
     finally:
         forever.set()
@@ -754,7 +754,7 @@ def test_a_failed_start_still_proves_its_threads_before_the_next_cycle() -> None
     sup.start()
     try:
         wait_until(lambda: sup.terminal, what="terminal after a failed start")
-        assert "suzka-r18-executor" in status.snapshot()["dc_reason"]
+        assert "hiori-r18-executor" in status.snapshot()["dc_reason"]
         assert cycles.launches == 1
     finally:
         holder["owner"].free()
@@ -967,7 +967,7 @@ def test_threads_handlers_and_signals_are_constant_over_many_cycles() -> None:
 
 
 def test_the_supervisor_module_never_opens_a_subject_history_store() -> None:
-    tree = ast.parse((ROOT / "suzka" / "api" / "supervisor.py").read_text())
+    tree = ast.parse((ROOT / "hiori" / "api" / "supervisor.py").read_text())
     names = {
         alias.name
         for node in ast.walk(tree)
@@ -987,7 +987,7 @@ def test_every_thread_creating_site_has_a_threads_alive_owner() -> None:
         r"(?<![A-Za-z_])(?:threading\.)?(Thread|Timer)\(|ThreadPoolExecutor|"
         r"to_thread\(|run_in_executor\(|multiprocessing|subprocess\."
     )
-    for path in sorted((ROOT / "suzka").rglob("*.py")):
+    for path in sorted((ROOT / "hiori").rglob("*.py")):
         count = 0
         for line in path.read_text().splitlines():
             code = line.split("#", 1)[0]
@@ -998,31 +998,31 @@ def test_every_thread_creating_site_has_a_threads_alive_owner() -> None:
     # The supervisor's own control / cycle threads are proven by the cycle-thread
     # check of the proof; server.py's single run_in_executor is the supervised
     # lifespan's shutdown call (it runs supervisor.shutdown, no owned thread).
-    assert sites.pop("suzka/api/supervisor.py") == 2
-    assert sites.pop("suzka/api/server.py") == 1
+    assert sites.pop("hiori/api/supervisor.py") == 2
+    assert sites.pop("hiori/api/server.py") == 1
     # Pinned per file WITH counts: a new site (or a new kind of site) in an
     # owner fails here until it is registered in that owner's ThreadLedger.
     assert sites == {
-        "suzka/runtime/agent_runtime.py": 1,
-        "suzka/runtime/emotion_timer.py": 1,
-        "suzka/r16/driver.py": 1,
-        "suzka/r19/scheduler.py": 1,
-        "suzka/r18/approval_owner.py": 2,
-        "suzka/r18/executor.py": 2,
+        "hiori/runtime/agent_runtime.py": 1,
+        "hiori/runtime/emotion_timer.py": 1,
+        "hiori/r16/driver.py": 1,
+        "hiori/r19/scheduler.py": 1,
+        "hiori/r18/approval_owner.py": 2,
+        "hiori/r18/executor.py": 2,
         # R21b (#525): supervised training CHILD PROCESSES (not threads): the Popen annotation, the Popen call and
         # its stdin argument.  JobRunner.threads_alive() lists the running children; 21c puts the runner in app.state.
-        "suzka/learning/training_job_runner.py": 3,
+        "hiori/learning/training_job_runner.py": 3,
         # #526: one synchronous, bounded (3 s) ``nvidia-smi`` call to read the GPU's free memory: no thread, and no child
         # outlives the call (the timeout kills it), so there is nothing for an owner to list.
-        "suzka/learning/training_opportunity.py": 1,
+        "hiori/learning/training_opportunity.py": 1,
         # DC-6: the HARD-band watcher (found in app.state by threads_alive()).
-        "suzka/runtime/hard_band_watcher.py": 1,
+        "hiori/runtime/hard_band_watcher.py": 1,
         # Delegation S1 (#430): the one-shot Trigger thread (app.state.delegation_trigger, threads_alive()); only with
         # delegation.enabled, and it never calls the model or the Runtime.
-        "suzka/delegation/trigger.py": 1,
+        "hiori/delegation/trigger.py": 1,
         # Delegation S4 (#430): one short-lived thread per running SubAgent job (app.state.delegation_subagent,
         # threads_alive(), stop() sets the cancel flags); only with delegation_subagent.enabled.
-        "suzka/delegation/subagent.py": 1,
+        "hiori/delegation/subagent.py": 1,
     }, (
         "a new thread site needs an owner with threads_alive() that lives in "
         "app.state (the termination proof finds owners by that method)"
@@ -1123,7 +1123,7 @@ def test_thread_exhaustion_at_launch_is_a_refusal_not_a_long_wait(
     state = {"failed": False}
 
     def start(self: threading.Thread) -> None:
-        if self.name == "suzka-dc-cycle" and not state["failed"]:
+        if self.name == "hiori-dc-cycle" and not state["failed"]:
             state["failed"] = True
             raise RuntimeError("can't start new thread")
         real_start(self)
@@ -1151,8 +1151,8 @@ def _real_target(tmp_path: Path) -> Any:
 def test_dc5_zombie_executor_cannot_write_after_rotation(tmp_path: Path) -> None:
     from dataclasses import replace as _replace
 
-    from suzka.r18.contracts import ExecutorResult
-    from suzka.r18.target import TargetStore, new_runtime_instance_id
+    from hiori.r18.contracts import ExecutorResult
+    from hiori.r18.target import TargetStore, new_runtime_instance_id
 
     store, intent, challenge, claim, _old = _real_target(tmp_path)
     successor = TargetStore.open(store.path)
@@ -1184,10 +1184,10 @@ def test_dc5_stuck_thread_ends_refused_running(
     legacy teardown abandons it after its join timeout, the thread proof sees
     it, the state is terminal and no second cycle (no second executor) starts."""
 
-    from suzka.r18 import executor as executor_module
-    from suzka.r18.executor import R18Executor
+    from hiori.r18 import executor as executor_module
+    from hiori.r18.executor import R18Executor
     from test_r18_ip18a_executor import ME, _World
-    from suzka.r16.history_reader import AdoptedRecords
+    from hiori.r16.history_reader import AdoptedRecords
 
     monkeypatch.setattr(executor_module, "JOIN_TIMEOUT_SECONDS", 0.2)
     world = _World(tmp_path)
@@ -1229,7 +1229,7 @@ def test_dc5_stuck_thread_ends_refused_running(
         assert entered.wait(20), "the worker never entered the blocked job"
         app.state.agent_runtime.fail()
         wait_until(lambda: sup.terminal, timeout=20, what="terminal")
-        assert "suzka-r18-executor" in status.snapshot()["dc_reason"]
+        assert "hiori-r18-executor" in status.snapshot()["dc_reason"]
         assert world.gate.state is not GateState.OPEN  # R18 closed
         time.sleep(0.3)
         assert cycles.launches == 1 and len(executors) == 1  # no second executor
@@ -1723,7 +1723,7 @@ def test_a_teardown_step_that_raises_does_not_skip_the_later_stops(
 
 
 def test_transformers_provider_release_drops_model_and_processor() -> None:
-    from suzka.models.transformers_provider import TransformersProvider
+    from hiori.models.transformers_provider import TransformersProvider
 
     provider = object.__new__(TransformersProvider)
     provider.model = object()  # type: ignore[assignment]

@@ -17,17 +17,17 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r15.qualified_proposal import (
+from hiori.r15.qualified_proposal import (
     QualifiedProposalUnavailable,
     QualifiedTurnRef,
 )
-from suzka.r16.outcomes import R16OwnerStatus
-from suzka.r16.commitment_owner import _CommitmentSourceSelection
-from suzka.r16.goal_owner import _GoalSourceSelection, _GoalSourceUnavailable
-from suzka.r16.source_owner import _MotivationSourceRef, _MotivationSourceUnavailable
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.journal_compaction import JournalCompactionPolicy
-from suzka.runtime.journal_source import (
+from hiori.r16.outcomes import R16OwnerStatus
+from hiori.r16.commitment_owner import _CommitmentSourceSelection
+from hiori.r16.goal_owner import _GoalSourceSelection, _GoalSourceUnavailable
+from hiori.r16.source_owner import _MotivationSourceRef, _MotivationSourceUnavailable
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.journal_compaction import JournalCompactionPolicy
+from hiori.runtime.journal_source import (
     JournalSourceReason,
     JournalSourceStage,
     locate_journal_source,
@@ -174,7 +174,7 @@ def test_proposed_goal_is_adopted_after_its_sources_are_archived(app) -> None:
 
 def test_archived_request_sequence_probe_is_bounded(app, monkeypatch) -> None:
     """Past the probe bound an archived request is missing (fail closed)."""
-    import suzka.r16.source_owner as source_module
+    import hiori.r16.source_owner as source_module
 
     with TestClient(app) as client:
         state = client.app.state

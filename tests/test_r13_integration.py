@@ -8,39 +8,39 @@ from pathlib import Path
 
 import pytest
 
-from suzka.attention.common import AttentionTargetKind, canonical_json
-from suzka.attention.policy import (
+from hiori.attention.common import AttentionTargetKind, canonical_json
+from hiori.attention.policy import (
     ATTENTION_PROMPT_AUTHORITY_INTRO,
     ATTENTION_PROMPT_SECTION_HEADERS,
     AttentionPromptReason,
 )
-from suzka.config import Settings
-from suzka.memory import DualMemorySystem
-from suzka.motivation import (
+from hiori.config import Settings
+from hiori.memory import DualMemorySystem
+from hiori.motivation import (
     CommitmentSystem, GoalSystem, MotivationSystem,
     R13Reference, R13ReferenceKind, R13PromptView,
 )
-from suzka.motivation.system import MotivationEvidence, MotivationMutationEvidence
-from suzka.motivation.goal_system import GoalMutationEvidence
-from suzka.runtime import (
+from hiori.motivation.system import MotivationEvidence, MotivationMutationEvidence
+from hiori.motivation.goal_system import GoalMutationEvidence
+from hiori.runtime import (
     AgentEventSource, AgentEventType, AgentRuntimeDurabilityError,
     AgentRuntimeExecutionError, AgentRuntimeStatus, AgentStateSaveError,
     AgentStateSaveStage, AgentStateSnapshotV7, AgentStateSnapshotV8,
     AgentStateSnapshotV9,
-    AgentStateStore, SuzkaMainLoop,
+    AgentStateStore, HioriMainLoop,
 )
 from test_fastapi_backend import _client, _settings, ThinkingProvider
 from r14_attention_fixtures import coherent_r13_systems
 
 
-def _states(loop: SuzkaMainLoop) -> tuple:
+def _states(loop: HioriMainLoop) -> tuple:
     return (loop.export_motivation_state(), loop.export_goal_state(),
             loop.export_commitment_state())
 
 
 def _seed_v8(settings: Settings) -> tuple:
     motivation, goal, commitment = coherent_r13_systems()
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings, ThinkingProvider(), DualMemorySystem(settings),
         motivation_system=motivation, goal_system=goal, commitment_system=commitment,
     )
@@ -57,7 +57,7 @@ def _seed_v8(settings: Settings) -> tuple:
     return _states(loop), loop.r13_view()
 
 
-def _inject_motivation(loop: SuzkaMainLoop, runtime: object) -> None:
+def _inject_motivation(loop: HioriMainLoop, runtime: object) -> None:
     event = runtime.current_event()
     assert event is not None and event.processing_sequence is not None
     source = R13Reference(R13ReferenceKind.EMOTION, "emotion:injected-test")

@@ -6,11 +6,11 @@ from __future__ import annotations
 import pytest
 from test_attention_prompt import _capture, _payload
 
-from suzka.body import EmotionState
-from suzka.identity import ValuePromptView
-from suzka.persona.chat_composition import ChatMessage, compose, composition_input_from_split
-from suzka.persona.prompt_builder import ContextPromptView, PromptBuilder, split_chat_prompt
-from suzka.working_memory_contracts import WorkingMemoryView
+from hiori.body import EmotionState
+from hiori.identity import ValuePromptView
+from hiori.persona.chat_composition import ChatMessage, compose, composition_input_from_split
+from hiori.persona.prompt_builder import ContextPromptView, PromptBuilder, split_chat_prompt
+from hiori.working_memory_contracts import WorkingMemoryView
 
 
 @pytest.mark.parametrize("context", [True, False])

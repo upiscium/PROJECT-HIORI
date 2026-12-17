@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-import suzka.r15.relationship_system as relationship_module
-from suzka.emotion_contracts import EmotionState
-from suzka.r15.bounds import derive_r15_schema_budget
-from suzka.r15.common import (
+import hiori.r15.relationship_system as relationship_module
+from hiori.emotion_contracts import EmotionState
+from hiori.r15.bounds import derive_r15_schema_budget
+from hiori.r15.common import (
     ClaimedOrigin,
     Concept,
     EventRef,
@@ -22,8 +22,8 @@ from suzka.r15.common import (
     SourceWitness,
     source_disposition,
 )
-from suzka.r15.contracts import RelationshipAxisKind, RelationshipState
-from suzka.r15.relationship_system import (
+from hiori.r15.contracts import RelationshipAxisKind, RelationshipState
+from hiori.r15.relationship_system import (
     MAX_OBSERVATION_RECEIPTS,
     RelationshipAuthority,
     RelationshipCapacityExceeded,
@@ -34,7 +34,7 @@ from suzka.r15.relationship_system import (
     RelationshipSystem,
     relationship_authority_status,
 )
-from suzka.runtime.context import ContextRegistry, ContextStatus, ContextType
+from hiori.runtime.context import ContextRegistry, ContextStatus, ContextType
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -415,14 +415,14 @@ def test_r15_u2_competing_exact_events_are_serialized_without_confidence_inflati
 
 
 def test_r15_u2_module_is_not_a_runtime_or_source_truth_consumer() -> None:
-    module = ROOT / "suzka" / "r15" / "relationship_system.py"
+    module = ROOT / "hiori" / "r15" / "relationship_system.py"
     tree = ast.parse(module.read_text(encoding="utf-8"))
     imports = [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
-    assert set(imports).intersection({"suzka.runtime.context"}) == {"suzka.runtime.context"}
+    assert set(imports).intersection({"hiori.runtime.context"}) == {"hiori.runtime.context"}
     assert not any(name.startswith((
-        "suzka.runtime.main_loop", "suzka.runtime.agent_state", "suzka.memory",
-        "suzka.cognition", "suzka.api", "suzka.models", "suzka.motivation",
-        "suzka.attention", "suzka.metacognition", "suzka.identity", "suzka.emotion_contracts",
+        "hiori.runtime.main_loop", "hiori.runtime.agent_state", "hiori.memory",
+        "hiori.cognition", "hiori.api", "hiori.models", "hiori.motivation",
+        "hiori.attention", "hiori.metacognition", "hiori.identity", "hiori.emotion_contracts",
     )) for name in imports)
     assert not any(isinstance(node, ast.Name) and node.id in {
         "uuid4", "datetime", "AgentStateSnapshotV10", "GoalSystem", "Decision"
@@ -430,21 +430,21 @@ def test_r15_u2_module_is_not_a_runtime_or_source_truth_consumer() -> None:
     # U5's private technical port and U2's neutral prompt projection are the
     # only approved imports. MainLoop still cannot create a Relationship claim
     # or directly take R09/DB1 source-truth authority from the U2 domain.
-    main_loop = (ROOT / "suzka" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
+    main_loop = (ROOT / "hiori" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
     runtime_tree = ast.parse(main_loop)
     source_imports = [
         (node.module, tuple(item.name for item in node.names))
         for node in ast.walk(runtime_tree)
         if isinstance(node, ast.ImportFrom)
-        and (node.module or "").startswith("suzka.r15")
+        and (node.module or "").startswith("hiori.r15")
     ]
     assert sorted(source_imports) == [
-        ("suzka.r15.scoped_interaction", ("neutral_prompt_line",)),
-        ("suzka.r15.state_port", ("R15StatePort",)),
-        ("suzka.r15.state_port", ("R15StatePort",)),
+        ("hiori.r15.scoped_interaction", ("neutral_prompt_line",)),
+        ("hiori.r15.state_port", ("R15StatePort",)),
+        ("hiori.r15.state_port", ("R15StatePort",)),
     ]
     assert all(
-        not item.name.startswith("suzka.r15")
+        not item.name.startswith("hiori.r15")
         for node in ast.walk(runtime_tree) if isinstance(node, ast.Import)
         for item in node.names
     )

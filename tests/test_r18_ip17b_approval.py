@@ -17,31 +17,31 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import (
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import (
     MAX_CHALLENGES_PER_INTENT,
     ApprovalExpirationV1,
     ExpirationReason,
     HistoryOperationKind,
     RecordKind,
 )
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.successor_policy import LedgerState, SuccessorRow
-from suzka.r18.approval_owner import (
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.successor_policy import LedgerState, SuccessorRow
+from hiori.r18.approval_owner import (
     ApprovalChallengeOwnerV1,
     ApprovalStatus,
     R18ApprovalReason,
     ReviewStatus,
 )
-from suzka.r18.contracts import (
+from hiori.r18.contracts import (
     ApprovalChallengeV1,
     ApprovalChannel,
     Direction,
     ExecutionClaimV1,
 )
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
     EventJournalAdmissionStatus,
@@ -279,7 +279,7 @@ def test_the_claim_carries_the_deadline_and_a_closed_channel() -> None:
     # The deadline is checked at the claim, and the target binds it.
     with pytest.raises(ValueError, match="deadline"):
         replace(made, claimed_utc="2026-11-16T00:20:00Z")
-    from suzka.r18.target import TargetBindingError, _bind
+    from hiori.r18.target import TargetBindingError, _bind
 
     intent = ip13._intent()
     _bind(challenge, made, Direction.FORWARD, intent.intent_id, intent.intent_digest)
@@ -297,7 +297,7 @@ def test_the_contract_docstring_says_a_restart_voids_every_challenge() -> None:
 def test_the_ttl_setting_is_bounded() -> None:
     from pydantic import ValidationError
 
-    from suzka.config.schema import R18Settings
+    from hiori.config.schema import R18Settings
 
     assert R18Settings().approval_ttl_seconds == 300
     for value in (59, 901, "300", 300.0):
@@ -386,7 +386,7 @@ def test_a_review_holds_until_there_is_an_allow(app) -> None:  # type: ignore[no
 
 
 def test_a_review_of_a_denied_intent_holds(app) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
 
     with TestClient(app) as client:
         state = client.app.state
@@ -419,7 +419,7 @@ def test_confirm_writes_one_challenge_and_a_retry_reuses_it(app) -> None:  # typ
             (HistoryOperationKind.R18_CHALLENGE_ISSUE, HistoryPhase.FINALIZED)
         ]
         # The envelope carries the handler-computed attempt.
-        from suzka.r16.history_records import HistoryRecordOperationV1
+        from hiori.r16.history_records import HistoryRecordOperationV1
 
         assert rows[0].pending_bytes is not None
         assert HistoryRecordOperationV1.from_bytes(rows[0].pending_bytes).attempt == 1
@@ -898,7 +898,7 @@ def test_only_the_approval_owner_submits_the_approval_events() -> None:
 
     import re
 
-    root = Path(__file__).resolve().parents[1] / "suzka"
+    root = Path(__file__).resolve().parents[1] / "hiori"
     types = re.compile(r"AgentEventType\.R18_(CHALLENGE_ISSUE|APPROVAL_EXPIRE)")
     source = re.compile(r"AgentEventSource\.(API_R18_APPROVAL|RUNTIME_R18_APPROVAL_EXPIRE)")
     submits = re.compile(r"\b_submit_(issue|expire|expire_scan)\b")
@@ -928,7 +928,7 @@ def test_only_the_approval_owner_submits_the_approval_events() -> None:
 
 
 def test_drift_after_the_allow_holds_the_confirm_and_closes_at_the_window(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
 
     with TestClient(app) as client:
         state = client.app.state
@@ -982,7 +982,7 @@ def test_never_reviewed_and_never_confirmed_close_at_the_window(app, monkeypatch
 
 
 def test_a_crash_after_prepare_is_tombstoned_and_the_confirm_can_retry(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import AgentRuntimeDurabilityError
+    from hiori.runtime.agent_runtime import AgentRuntimeDurabilityError
 
     settings = _settings(tmp_path / "crash")
     with TestClient(_app(settings)) as client:
@@ -1004,7 +1004,7 @@ def test_a_crash_after_prepare_is_tombstoned_and_the_confirm_can_retry(tmp_path)
         )
         assert held.reason is R18ApprovalReason.JOURNAL_UNAVAILABLE
         # The runtime stopped: a further submit is refused, never a crash.
-        from suzka.runtime.agent_runtime import AgentRuntimeStopped
+        from hiori.runtime.agent_runtime import AgentRuntimeStopped
 
         with pytest.raises(AgentRuntimeStopped):
             owner._submit_issue(review.challenge, review.challenge.confirmation_code)
@@ -1175,8 +1175,8 @@ def test_a_wrong_code_submits_no_event(app) -> None:  # type: ignore[no-untyped-
 def test_issue_never_raises_on_a_refused_band_or_a_timeout(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from concurrent.futures import Future, TimeoutError as FutureTimeout
 
-    from suzka.runtime.agent_runtime import AgentRuntimeStopped
-    from suzka.runtime.event_journal import EventJournalError
+    from hiori.runtime.agent_runtime import AgentRuntimeStopped
+    from hiori.runtime.event_journal import EventJournalError
 
     with TestClient(app) as client:
         state = client.app.state
@@ -1221,8 +1221,8 @@ def test_issue_never_raises_on_a_refused_band_or_a_timeout(app, monkeypatch) -> 
 def test_start_survives_an_unreadable_store_and_the_scan_retries_once(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from concurrent.futures import Future
 
-    from suzka.r18 import approval_owner as module
-    from suzka.runtime.agent_runtime import AgentEventOutcome
+    from hiori.r18 import approval_owner as module
+    from hiori.runtime.agent_runtime import AgentEventOutcome
 
     with TestClient(app) as client:
         state = client.app.state
@@ -1275,7 +1275,7 @@ def test_start_survives_an_unreadable_store_and_the_scan_retries_once(app, monke
 class ApprovalResultFactory:
     @staticmethod
     def none_left():  # type: ignore[no-untyped-def]
-        from suzka.r18.approval_owner import ApprovalResult
+        from hiori.r18.approval_owner import ApprovalResult
 
         return ApprovalResult(ApprovalStatus.NONE_LEFT, None)
 
@@ -1342,7 +1342,7 @@ def test_a_confirm_holds_on_a_target_mismatch_and_on_exhausted_attempts(app) -> 
 
 
 def test_a_confirm_holds_on_a_target_mismatch(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r18.target import TargetStore
+    from hiori.r18.target import TargetStore
 
     with TestClient(_app(_settings(tmp_path / "mismatch"))) as client:
         state = client.app.state
@@ -1372,12 +1372,12 @@ def test_an_unadopted_prepared_row_is_in_flight(app) -> None:  # type: ignore[no
 
     from uuid import uuid4
 
-    from suzka.r16.history_records import (
+    from hiori.r16.history_records import (
         ApprovalExpirationV1 as Expiration,
         HistoryRecordOperationV1,
     )
-    from suzka.r16.history_store import HistoryStoreError
-    from suzka.runtime.event_journal import TransactionKind
+    from hiori.r16.history_store import HistoryStoreError
+    from hiori.runtime.event_journal import TransactionKind
 
     with TestClient(app) as client:
         state = client.app.state
@@ -1411,7 +1411,7 @@ def test_an_unadopted_prepared_row_is_in_flight(app) -> None:  # type: ignore[no
         try:
             classified = owner._policy._classify()
         except Exception as blocked:  # a stray PREPARED row blocks the reader
-            from suzka.r18.policy_owner import _PolicyHold
+            from hiori.r18.policy_owner import _PolicyHold
 
             assert isinstance(blocked, _PolicyHold)
             # The reader refuses to classify at all (a global block), so the

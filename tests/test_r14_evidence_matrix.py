@@ -1062,7 +1062,7 @@ def test_r14_crosscutting_matrices_match_document_and_resolve_by_ast() -> None:
 
 
 def test_source_inventory_and_unwired_assessment_boundary_are_closed() -> None:
-    common_path = ROOT / "suzka" / "attention" / "common.py"
+    common_path = ROOT / "hiori" / "attention" / "common.py"
     common_tree = ast.parse(common_path.read_text(encoding="utf-8"))
     target_enum = next(
         node
@@ -1085,7 +1085,7 @@ def test_source_inventory_and_unwired_assessment_boundary_are_closed() -> None:
         "COMMITMENT": "commitment",
     }
 
-    adapters_path = ROOT / "suzka" / "attention" / "adapters.py"
+    adapters_path = ROOT / "hiori" / "attention" / "adapters.py"
     adapters_tree = ast.parse(adapters_path.read_text(encoding="utf-8"))
     candidate_projectors = {
         node.name
@@ -1102,7 +1102,7 @@ def test_source_inventory_and_unwired_assessment_boundary_are_closed() -> None:
         "project_global_emotion",
     }
 
-    main_loop_path = ROOT / "suzka" / "runtime" / "main_loop.py"
+    main_loop_path = ROOT / "hiori" / "runtime" / "main_loop.py"
     main_loop_tree = ast.parse(main_loop_path.read_text(encoding="utf-8"))
     refresh = next(
         node
@@ -1128,7 +1128,7 @@ def test_source_inventory_and_unwired_assessment_boundary_are_closed() -> None:
 
 
 def test_documented_capacity_is_derived_and_scope_limits_are_explicit() -> None:
-    from suzka.attention.bounds import (
+    from hiori.attention.bounds import (
         ATTENTION_AGENT_STATE_FUTURE_RESERVE_BYTES,
         ATTENTION_AGENT_STATE_MAX_BYTES,
         ATTENTION_AGENT_STATE_V8_BASE_MAX_BYTES,
@@ -1137,7 +1137,7 @@ def test_documented_capacity_is_derived_and_scope_limits_are_explicit() -> None:
         attention_candidate_capacity,
         derive_attention_schema_size_budget,
     )
-    from suzka.attention.common import (
+    from hiori.attention.common import (
         ATTENTION_HIGH_AROUSAL_MAX_FOCUS,
         ATTENTION_HIGH_AROUSAL_THRESHOLD,
         ATTENTION_MAX_FOCUS,

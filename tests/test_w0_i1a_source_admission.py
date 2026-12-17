@@ -12,7 +12,7 @@ import stat
 import pytest
 import yaml
 
-from suzka.config.source_admission import (
+from hiori.config.source_admission import (
     AdmissionReason,
     AdmittedSourceSelection,
     ExpectedInput,
@@ -21,7 +21,7 @@ from suzka.config.source_admission import (
     TrustedDirectory,
     admit_source_configuration,
 )
-import suzka.config.source_admission as admission
+import hiori.config.source_admission as admission
 
 
 SOURCE_NAMES = (
@@ -66,9 +66,9 @@ def source_case(tmp_path: Path) -> tuple[TrustedAdmissionPolicy, dict]:
     )
     for section, name in SOURCE_NAMES:
         old = config[section][name]
-        assert str(old).startswith("/var/lib/project-suzka/")
+        assert str(old).startswith("/var/lib/project-hiori/")
         config[section][name] = str(old).replace(
-            "/var/lib/project-suzka", str(state_root), 1
+            "/var/lib/project-hiori", str(state_root), 1
         )
     eval_file = eval_root / "required.json"
     eval_file.write_text(
@@ -165,7 +165,7 @@ def test_absolute_source_paths_are_cwd_independent_and_pending_i2(
         cwd.mkdir()
         monkeypatch.chdir(cwd)
         results.append(admit_source_configuration(policy))
-        assert not (cwd / ".suzka").exists()
+        assert not (cwd / ".hiori").exists()
     assert results[0] == results[1]
     result = results[0]
     assert result.source_start_status == "SOURCE_START_BLOCKED_PENDING_I2"
@@ -396,10 +396,10 @@ def test_yaml_alias_or_duplicate_key_is_denied(
 @pytest.mark.parametrize(
     "replacement",
     [
-        ".suzka/relative.jsonl",
+        ".hiori/relative.jsonl",
         "/var/lib/../external/out.jsonl",
         "/tmp/foreign-source.jsonl",
-        "/var//lib//project-suzka/file.jsonl",
+        "/var//lib//project-hiori/file.jsonl",
     ],
 )
 def test_unadmitted_or_ambiguous_journal_path_is_denied(
@@ -533,7 +533,7 @@ def test_no_env_fallback_or_default_configuration_selection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     policy, _ = source_case
-    monkeypatch.setenv("SUZKA_CONFIG_PATH", "/tmp/untrusted.yaml")
+    monkeypatch.setenv("HIORI_CONFIG_PATH", "/tmp/untrusted.yaml")
     snapshot = admit_source_configuration(policy)
     assert snapshot.config.path == str(policy.config_path)
     assert snapshot.source_start_status.endswith("PENDING_I2")
@@ -621,7 +621,7 @@ def test_verified_original_config_bytes_survive_file_disappearance(
     source_case: tuple[TrustedAdmissionPolicy, dict],
 ) -> None:
     """I1b can consume exactly the admitted bytes without reopening a path."""
-    from suzka.config.schema import Settings
+    from hiori.config.schema import Settings
 
     policy, original_dict = source_case
     admitted = admit_source_configuration(policy)

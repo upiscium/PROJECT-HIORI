@@ -19,30 +19,30 @@ import pytest
 
 from experiments.r15_p1 import protocol
 from experiments.r15_p1.protocol import run_trial
-from suzka.api.server import create_app
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem
-from suzka.r15.common import (
+from hiori.api.server import create_app
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.r15.common import (
     InterpretationStatus,
     RevisionReason,
 )
-from suzka.r15.continuity_state import ContinuityInvalid, NarrativeContinuation
-from suzka.r15.interpretation_status import (
+from hiori.r15.continuity_state import ContinuityInvalid, NarrativeContinuation
+from hiori.r15.interpretation_status import (
     Assessment,
     ReferentRelation,
     Uncertainty,
     Witness,
     interpretation_status_v2,
 )
-from suzka.r15.private_projection import HOLD, _qualify_source_meaning
-from suzka.r15.qualified_proposal import (
+from hiori.r15.private_projection import HOLD, _qualify_source_meaning
+from hiori.r15.qualified_proposal import (
     QualifiedProposalUnavailable,
     s2_relation,
 )
-from suzka.r15 import request_templates as templates
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.main_loop import SuzkaMainLoop as MainLoop
-from suzka.runtime.r15_interpretation_reader import R15InterpretationReader
+from hiori.r15 import request_templates as templates
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.main_loop import HioriMainLoop as MainLoop
+from hiori.runtime.r15_interpretation_reader import R15InterpretationReader
 
 from test_r15_p1_owner_bridge import SequencedProvider, scenario
 from test_r15_p1b_positive import _admit, _source_ref
@@ -481,7 +481,7 @@ def test_r15_shaped_turn_without_episode(
 
 def test_s1_request_ends_with_the_measured_format_rules_and_s2_is_unchanged() -> None:
     """#523: the S1 rules are the LAST text of the turn (as measured in the lab); they restate the closed field values."""
-    from suzka.r15 import request_templates as templates
+    from hiori.r15 import request_templates as templates
 
     request = templates.s1_request("案AとBのどちらですか？", "案Bにします。")
     assert request.endswith(templates._S1_FORMAT_RULES)  # noqa: SLF001

@@ -8,34 +8,34 @@ import json
 
 import pytest
 
-from suzka.attention.adapters import (
+from hiori.attention.adapters import (
     _R13_RENDERED_ROW_DOMAIN,
     _WM_RENDERED_ROW_DOMAIN,
     project_attention_candidates,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_PROMPT_BUDGET_BYTES,
     AttentionTargetKind,
     canonical_json,
     digest_payload,
 )
-from suzka.attention.contracts import AttentionEvent
-from suzka.attention.policy import (
+from hiori.attention.contracts import AttentionEvent
+from hiori.attention.policy import (
     ATTENTION_PROMPT_AUTHORITY_INTRO,
     ATTENTION_PROMPT_FRAME_BYTES,
     ATTENTION_PROMPT_FRAME_TEXT,
     ATTENTION_PROMPT_SECTION_HEADERS,
     AttentionPromptReason,
 )
-from suzka.attention.system import AttentionRefreshResult, AttentionSystem
-from suzka.body import EmotionState
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.motivation.goal import GoalLifecycle as R13GoalLifecycle
-from suzka.motivation.motivation import MotivationLifecycle
-from suzka.motivation.commitment_system import CommitmentSystemSnapshot
-from suzka.motivation.goal_system import GoalSystemSnapshot
-from suzka.motivation.system import MotivationSystemSnapshot
-from suzka.motivation.projection import (
+from hiori.attention.system import AttentionRefreshResult, AttentionSystem
+from hiori.body import EmotionState
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.motivation.goal import GoalLifecycle as R13GoalLifecycle
+from hiori.motivation.motivation import MotivationLifecycle
+from hiori.motivation.commitment_system import CommitmentSystemSnapshot
+from hiori.motivation.goal_system import GoalSystemSnapshot
+from hiori.motivation.system import MotivationSystemSnapshot
+from hiori.motivation.projection import (
     CommitmentPromptEntry,
     GoalPromptEntry,
     MotivationPromptEntry,
@@ -43,12 +43,12 @@ from suzka.motivation.projection import (
     _goal_value,
     _motivation_value,
 )
-from suzka.persona.attention_prompt import (
+from hiori.persona.attention_prompt import (
     AttentionPromptPayload,
     build_attention_prompt_payload,
 )
-from suzka.persona.prompt_builder import PromptBuilder
-from suzka.working_memory_contracts import (
+from hiori.persona.prompt_builder import PromptBuilder
+from hiori.working_memory_contracts import (
     MAX_PROJECTION_BYTES,
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,
@@ -195,8 +195,8 @@ def _payload(
 def test_current_selected_rows_are_revalidated_redacted_and_byte_truthful(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.attention.policy as attention_policy
-    from suzka.motivation.projection import R13PromptView
+    import hiori.attention.policy as attention_policy
+    from hiori.motivation.projection import R13PromptView
 
     items, view, motivation, goals, commitments, refresh = _capture()
     source_memory = items[0]
@@ -518,7 +518,7 @@ def test_payload_copy_detects_text_or_digest_tampering_without_repair() -> None:
 def test_payload_character_bound_precedes_event_copy_and_digest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.persona.attention_prompt as attention_prompt_module
+    import hiori.persona.attention_prompt as attention_prompt_module
 
     items, view, motivation, goals, commitments, refresh = _capture()
     payload = _payload(items, view, motivation, goals, commitments, refresh)
@@ -575,7 +575,7 @@ def test_oversized_selected_row_is_omitted_whole_without_repacking_or_truncation
 
 
 def test_attention_builder_rejects_combined_legacy_r13_fallback() -> None:
-    from suzka.motivation.projection import R13PromptView
+    from hiori.motivation.projection import R13PromptView
 
     items, view, motivation, goals, commitments, refresh = _capture()
     payload = _payload(items, view, motivation, goals, commitments, refresh)
@@ -592,7 +592,7 @@ def test_attention_builder_rejects_combined_legacy_r13_fallback() -> None:
 
 
 def test_none_payload_preserves_legacy_working_memory_and_r13_rendering() -> None:
-    from suzka.motivation.projection import R13PromptView
+    from hiori.motivation.projection import R13PromptView
 
     _, view, motivation, goals, commitments, _ = _capture()
     r13_view = R13PromptView.from_snapshots(motivation, goals, commitments)

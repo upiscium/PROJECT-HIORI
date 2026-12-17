@@ -15,7 +15,7 @@ Byte-identity holds only with a fixed clock (D1 §5-1): with a live clock the tw
 reads could straddle a window or deadline boundary, as they can today.
 
 Used by ``test_r19_ip20a_issuer_equivalence`` on the issuer's own fixtures, and
-by ``conftest`` for the whole suite when ``SUZKA_ISSUER_EQUIVALENCE=1``.
+by ``conftest`` for the whole suite when ``HIORI_ISSUER_EQUIVALENCE=1``.
 """
 
 from __future__ import annotations
@@ -26,12 +26,12 @@ from dataclasses import dataclass, field
 import pytest
 
 from legacy_issuer_path import _Legacy
-from suzka.r16.decision_issuer import (
+from hiori.r16.decision_issuer import (
     _DecisionIssuer,
     _DecisionIssueResult,
     _PendingIssue,
 )
-from suzka.runtime.transaction_coordinator import CoordinatedResult
+from hiori.runtime.transaction_coordinator import CoordinatedResult
 
 
 @dataclass

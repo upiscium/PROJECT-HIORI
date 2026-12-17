@@ -29,7 +29,7 @@ from experiments.r20.ablation import DefectClass, ablate_feedback, replay_defect
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.polling import poll_until
 from experiments.r20.s0 import FINALIZED, KINDS, Evidence, KillPoint, S0Session
-from suzka.r16.successor_policy import FeedbackState, SuccessorPolicyInputV2, SuccessorRow
+from hiori.r16.successor_policy import FeedbackState, SuccessorPolicyInputV2, SuccessorRow
 
 #: The expected-result table of D1 sec. 4-3 (all after U2c acceptance).
 #: ``tier``: the only tier in which the point can be hit exactly.

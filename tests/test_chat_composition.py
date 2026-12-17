@@ -10,9 +10,9 @@ import random
 
 import pytest
 
-from suzka.body import EmotionState
-from suzka.identity import ValuePromptView
-from suzka.persona.chat_composition import (
+from hiori.body import EmotionState
+from hiori.identity import ValuePromptView
+from hiori.persona.chat_composition import (
     ChatMessage,
     CompositionCaps,
     CompositionInput,
@@ -23,7 +23,7 @@ from suzka.persona.chat_composition import (
     compose_with_report,
     composition_input_from_split,
 )
-from suzka.persona.prompt_builder import (
+from hiori.persona.prompt_builder import (
     CURRENT_MESSAGE_HEADING,
     PROMPT_HEADER,
     RUNTIME_DATA_HEADING,
@@ -31,7 +31,7 @@ from suzka.persona.prompt_builder import (
     PromptBuilder,
     split_chat_prompt,
 )
-from suzka.working_memory_contracts import WorkingMemoryView
+from hiori.working_memory_contracts import WorkingMemoryView
 
 MARK = f"\n\n{CURRENT_MESSAGE_HEADING}\n"
 MODES = tuple(CompositionMode)

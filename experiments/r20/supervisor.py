@@ -48,7 +48,7 @@ def child_environment(
     gpu: bool = False,
     alloc_conf: str | None = None,
 ) -> dict[str, str]:
-    """An allow-list environment: the parent's ``SUZKA_*`` variables are not
+    """An allow-list environment: the parent's ``HIORI_*`` variables are not
     inherited (as the lab script's ``env -i``).  HOME and the XDG directories
     are disposable and under the run directory; ``HF_HOME`` is set only when a
     real-model run names it explicitly."""
@@ -58,7 +58,7 @@ def child_environment(
     env.update(
         {
             "PYTHONPATH": str(guards.repo_root()),
-            "SUZKA_CONFIG_PATH": str(subject.config_path),
+            "HIORI_CONFIG_PATH": str(subject.config_path),
             "PYTHONDONTWRITEBYTECODE": "1",  # no new .pyc is written by (or planted for) a run
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",

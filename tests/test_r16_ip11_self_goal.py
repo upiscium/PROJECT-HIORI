@@ -9,18 +9,18 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.motivation.goal import GoalLifecycle
-from suzka.r16.activation import (
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation.goal import GoalLifecycle
+from hiori.r16.activation import (
     R16SelfGoalAlreadyActive,
     self_goal_activation,
     self_goal_activation_handler,
 )
-from suzka.r16.commitment_owner import _CommitmentSourceSelection
-from suzka.r16.goal_owner import GoalOrigin, _SelfGoalSelection
-from suzka.r16.outcomes import R16OwnerReason, R16OwnerStatus
-from suzka.r16.source_owner import INTEREST_APPLIED
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.r16.commitment_owner import _CommitmentSourceSelection
+from hiori.r16.goal_owner import GoalOrigin, _SelfGoalSelection
+from hiori.r16.outcomes import R16OwnerReason, R16OwnerStatus
+from hiori.r16.source_owner import INTEREST_APPLIED
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
 
 from test_r16_u2a_source_owner import _app, settings_in
 from test_r16_u2b_goal_owner import chat, x_id
@@ -148,7 +148,7 @@ def test_weak_interest_holds(tmp_path) -> None:
 def test_stale_interest_holds(app, monkeypatch) -> None:
     """D2 P2-3 / D3 P2-4: the owner compares against the frozen event time."""
 
-    from suzka.r16 import goal_owner as module
+    from hiori.r16 import goal_owner as module
 
     with TestClient(app) as client:
         state = client.app.state
@@ -183,7 +183,7 @@ def test_existing_goal_and_user_commitment_come_first(app) -> None:
         _activate(state)
         # A user Goal on X first: the self proposal holds.
         x = _interest(state)
-        from suzka.r16.goal_owner import _GoalSourceSelection
+        from hiori.r16.goal_owner import _GoalSourceSelection
 
         p = chat(state, f"REVIEW_EXPERIENCE:{x_id(x)}")
         user = state._goal_source_owner._submit_proposal(
@@ -205,7 +205,7 @@ def test_existing_goal_and_user_commitment_come_first(app) -> None:
 def test_self_goal_occupies_x_for_user_requests(app) -> None:
     """D2 P1-3 / D3 addendum: no Commitment record on a self-occupied X."""
 
-    from suzka.r16.goal_owner import _GoalSourceSelection
+    from hiori.r16.goal_owner import _GoalSourceSelection
 
     with TestClient(app) as client:
         state = client.app.state
@@ -253,8 +253,8 @@ def test_self_goal_plan_never_takes_plan_b(tmp_path) -> None:
             )
         }
     )
-    from suzka.r16.decision_issuer import DecisionIssueStatus
-    from suzka.r16.successor_policy import (
+    from hiori.r16.decision_issuer import DecisionIssueStatus
+    from hiori.r16.successor_policy import (
         CommitmentState,
         SuccessorPolicyInputV2,
         SuccessorRow,
@@ -279,9 +279,9 @@ def test_self_origin_with_a_commitment_is_ineligible_row_1(tmp_path) -> None:
 
     from types import SimpleNamespace
 
-    from suzka.r16 import decision_issuer as module
-    from suzka.r16.goal_owner import GoalOrigin as Origin
-    from suzka.r16.successor_policy import CommitmentState
+    from hiori.r16 import decision_issuer as module
+    from hiori.r16.goal_owner import GoalOrigin as Origin
+    from hiori.r16.successor_policy import CommitmentState
 
     issuer = object.__new__(module._DecisionIssuer)
     record = SimpleNamespace(deadline=SimpleNamespace(at=None))
@@ -322,7 +322,7 @@ def test_self_proposal_needs_its_owner_to_commit(app) -> None:
 def _self_activation_records(client):  # type: ignore[no-untyped-def]
     from test_r16_ip6a_driver_plumbing import _chat as plain_chat
 
-    from suzka.runtime.journal_compaction import JournalCompactionPolicy
+    from hiori.runtime.journal_compaction import JournalCompactionPolicy
 
     state = client.app.state
     assert client.post("/api/r16/self-goal/activate").status_code == 200
@@ -348,7 +348,7 @@ def test_c11_marker_is_carried_verified_and_kind_checked(tmp_path, monkeypatch) 
 
     from test_r16_ip4c_past_retention import app as _unused  # noqa: F401
 
-    from suzka.runtime.event_journal import (
+    from hiori.runtime.event_journal import (
         EventJournal,
         EventJournalCompaction,
         EventJournalIntegrityError,
@@ -383,7 +383,7 @@ def test_c11_marker_is_carried_verified_and_kind_checked(tmp_path, monkeypatch) 
 def test_a_compaction_without_the_marker_keeps_its_bytes(tmp_path, monkeypatch) -> None:
     from test_r16_ip6a_driver_plumbing import _chat as plain_chat
 
-    from suzka.runtime.journal_compaction import JournalCompactionPolicy
+    from hiori.runtime.journal_compaction import JournalCompactionPolicy
     with TestClient(_app(_settings(tmp_path / "nomarker", small_journal=True))) as client:
         state = client.app.state
         for number in range(8):
@@ -411,7 +411,7 @@ def test_target_reference_is_experience(app) -> None:
 def _self_driver(*, self_goal_active=True, limit=3):
     from test_r16_ip6b_driver import _Clock, _FakeOwner, _FakeRuntime
 
-    from suzka.r16.driver import R16Driver
+    from hiori.r16.driver import R16Driver
 
     runtime, source, goal, commitment, preview = (
         _FakeRuntime(),
@@ -485,7 +485,7 @@ def test_driver_needs_the_self_goal_marker_and_caps_per_incarnation() -> None:
 
 
 def _owner(status, subject):
-    from suzka.r16.outcomes import R16OwnerOutcome
+    from hiori.r16.outcomes import R16OwnerOutcome
 
     return R16OwnerOutcome(status, subject)
 
@@ -493,8 +493,8 @@ def _owner(status, subject):
 def test_rescan_selects_eligible_interests_and_proposed_self_goals(app) -> None:
     from datetime import datetime, timezone
 
-    from suzka.r16.driver import rescan_from, self_goal_targets
-    from suzka.r16.source_owner import _MotivationSourceRef
+    from hiori.r16.driver import rescan_from, self_goal_targets
+    from hiori.r16.source_owner import _MotivationSourceRef
 
     with TestClient(app) as client:
         state = client.app.state
@@ -573,7 +573,7 @@ def test_a_waiting_user_command_keeps_x_from_the_subject() -> None:
 
     from test_r16_ip6b_driver import _resolve, _turn, _until
 
-    from suzka.r16.driver import R16DriverReason, R16TicketStatus
+    from hiori.r16.driver import R16DriverReason, R16TicketStatus
 
     driver, source, goal = _self_driver()
     try:
@@ -594,7 +594,7 @@ def test_a_waiting_user_command_keeps_x_from_the_subject() -> None:
         time.sleep(0.5)
         assert goal.calls == []  # no self proposal on the user's X
         # Later INTERESTs on that X (e.g. rescan) stay excluded too.
-        from suzka.r16.driver import _SelfTarget
+        from hiori.r16.driver import _SelfTarget
 
         driver._maybe_self_propose(_SelfTarget(_x(1), source.calls[0][1]))  # type: ignore[arg-type]
         assert goal.calls == []
@@ -609,7 +609,7 @@ def test_cap_holds_while_submissions_wait_for_retry() -> None:
 
     from test_r16_ip6b_driver import _resolve, _turn, _until
 
-    from suzka.runtime.agent_runtime import AgentRuntimeQueueFull
+    from hiori.runtime.agent_runtime import AgentRuntimeQueueFull
 
     driver, source, goal = _self_driver(limit=3)
     try:
@@ -672,9 +672,9 @@ def test_self_head_verification_and_plan_b_refusal(tmp_path) -> None:
 
     from dataclasses import replace
 
-    from suzka.r16.contracts import CandidateSelection
-    from suzka.r16.decision_issuer import DecisionIssueStatus, _IssuerHold
-    from suzka.r16.history_reader import SubjectHistoryReader
+    from hiori.r16.contracts import CandidateSelection
+    from hiori.r16.decision_issuer import DecisionIssueStatus, _IssuerHold
+    from hiori.r16.history_reader import SubjectHistoryReader
 
     with TestClient(_app(_history_settings(tmp_path / "head"))) as client:
         state = client.app.state
@@ -708,7 +708,7 @@ def test_self_head_verification_and_plan_b_refusal(tmp_path) -> None:
             forged, committed.incarnation_id, head.transaction_id, True
         )
         # Issuing a self Plan B is refused explicitly (not an ``assert``).
-        from suzka.r16 import decision_issuer as module
+        from hiori.r16 import decision_issuer as module
 
         real = module._decision_record
 
@@ -735,7 +735,7 @@ def test_self_head_verification_and_plan_b_refusal(tmp_path) -> None:
 def _committed_args(state, issuer, goal_id, committed):  # type: ignore[no-untyped-def]
     from types import SimpleNamespace
 
-    from suzka.r16.successor_policy import (
+    from hiori.r16.successor_policy import (
         PolicyOutputKind,
         SuccessorPolicyInputV2,
         SuccessorPolicyResult,
@@ -770,7 +770,7 @@ def test_preview_alone_holds_a_self_goal_with_a_commitment(tmp_path) -> None:
 
     from dataclasses import replace
 
-    from suzka.r16.plan_preview import _PlanSourceUnavailable
+    from hiori.r16.plan_preview import _PlanSourceUnavailable
 
     with TestClient(_app(_settings(tmp_path / "preview"))) as client:
         state = client.app.state

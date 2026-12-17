@@ -1,9 +1,9 @@
 # R15 U3 — bounded process-local NarrativeSelf / positive-admission DESIGN HOLD (#287)
 
-U3 follows [Human-accepted U1](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6073619240)
-and [U2](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6078285032).
-The binding [A1–A27 contract](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058471359)
-does **not** authorize invented autobiography. `suzka/r15/narrative_self_system.py`
+U3 follows [Human-accepted U1](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6073619240)
+and [U2](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6078285032).
+The binding [A1–A27 contract](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058471359)
+does **not** authorize invented autobiography. `hiori/r15/narrative_self_system.py`
 does not import runtime, R12 Memory, Journal, model providers or another R15
 owner and does not modify accepted U1/U2 code or schema. U3 has no production
 consumer. The R15 v10 schema is still only a *projection*, not U5 persistence.
@@ -25,7 +25,7 @@ consumer. The R15 v10 schema is still only a *projection*, not U5 persistence.
   AgentState v10/WAL, MainLoop/API/prompt, Decision/Action or scheduler.
 - **Depends on:** accepted U1 `NarrativeSelfState`/closed `ClaimMeaning`, exact
   caller `EventRef` shape. Actual event authorization, R12 finality, event-time
-  Context revision and Suzka semantic/subject admission are *missing* and
+  Context revision and Hiori semantic/subject admission are *missing* and
   remain independent future U5/U6/U3 source-producer gates.
 - **Used by:** only a later reviewed joined R12/R07 event-capture producer,
   U5 durability and U6 ordered runtime. No production consumer can mutate it
@@ -39,14 +39,14 @@ consumer. The R15 v10 schema is still only a *projection*, not U5 persistence.
 | R07 EventJournal | `inspect()` verifies transaction completion and participant operation digests read-only, but does not contain the R12 artifact or Context payload; creating an inspection owner can acquire a lease and mutate lock permissions. | Journal finality alone does not prove a specific Experience, source episode, Context or subject meaning. No U3 Journal reader. |
 | DB1 episodic memory | `DualMemorySystem.get_committed_episodic()` can read one document without repair; it lacks the R12/Journal/Context joined proof. | No story/actor/history construction from a Memory scan. |
 | R09 Context | `ContextRegistry.state` is a current snapshot, not an authenticated event-time Context revision/digest history. | No real-person or actor attribution and no cross-context auto-merge. |
-| U1 narrative semantics | `current_semantic_producer(ClaimMeaning)` returns `UNAVAILABLE` for **every** current code. R12 Experience stores event measurement/affect, not the actual first-person role/trait/narrative predicate; a Belief text/digest is not that mapping. | `SEMANTIC_ADMISSION_UNAVAILABLE` for claim/interpretation/accessibility reactivation. Closed code, matching statement ID or apparent first-person endorsement never authenticates Suzka. |
+| U1 narrative semantics | `current_semantic_producer(ClaimMeaning)` returns `UNAVAILABLE` for **every** current code. R12 Experience stores event measurement/affect, not the actual first-person role/trait/narrative predicate; a Belief text/digest is not that mapping. | `SEMANTIC_ADMISSION_UNAVAILABLE` for claim/interpretation/accessibility reactivation. Closed code, matching statement ID or apparent first-person endorsement never authenticates Hiori. |
 
 **Positive-admission DESIGN HOLD:** A production episode/claim mutation needs
 a separately reviewed *strictly read-only* joined source owner that verifies
 R07 terminal participant/operation proof against the exact externally
 finalized R12 Experience artifact/revision/lifecycle/operation digest and
 source episode, at the actual event-time R09 Context/revision. A distinct
-Suzka-owned first-person semantic mapping/admission must then qualify bounded
+Hiori-owned first-person semantic mapping/admission must then qualify bounded
 support, independent contrary evidence, candidate links, inertia and
 accessibility. No combination of the current APIs provides that joined
 authority. U3 does **not** call recovery-capable loaders, wrap a test-only
@@ -121,9 +121,9 @@ rollback and cross-owner atomic publication are **not** claimed.
 
 - `nix develop --command uv run pytest tests/test_r15_u3_narrative_self_system.py -q`
 - `nix develop --command uv run pytest tests/test_r15_u3_narrative_self_system.py tests/test_r15_u2_relationship_system.py tests/test_r15_u1_contracts.py tests/test_r15_u1_capacity.py tests/test_context_model.py tests/test_experience_participant.py tests/test_r13_contract_bounds.py tests/test_r14_u1_scope.py -q`
-- `nix develop --command uv run ruff check suzka tests`
-- `nix develop --command uv run mypy suzka`
-- `nix develop --command env -u SUZKA_CONFIG_PATH just check-all`
+- `nix develop --command uv run ruff check hiori tests`
+- `nix develop --command uv run mypy hiori`
+- `nix develop --command env -u HIORI_CONFIG_PATH just check-all`
 - `git diff --check origin/rebuild/develop...HEAD` after commit.
 
 These commands are verification requirements, not claimed executions. U3

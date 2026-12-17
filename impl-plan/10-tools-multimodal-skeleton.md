@@ -6,12 +6,12 @@ Prepare schema and extension points for later tool execution and multimodal supp
 
 ## Target Files
 
-- `suzka/tools/__init__.py`
-- `suzka/tools/tool_schema.py`
-- `suzka/tools/tool_registry.py`
-- `suzka/tools/tool_executor.py`
-- `suzka/tools/tool_sandbox.py`
-- `suzka/tools/tool_generator.py`
+- `hiori/tools/__init__.py`
+- `hiori/tools/tool_schema.py`
+- `hiori/tools/tool_registry.py`
+- `hiori/tools/tool_executor.py`
+- `hiori/tools/tool_sandbox.py`
+- `hiori/tools/tool_generator.py`
 - API chat schemas that include `attachments`.
 
 ## Tool Skeleton Requirements

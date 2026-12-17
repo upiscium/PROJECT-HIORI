@@ -16,9 +16,9 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r18.executor import BLOCKED_AFTER_SECONDS
-from suzka.r18.sweep import BLOCKED_MIN_DWELL_SECONDS, GateState
-from suzka.r18.target import TargetStore, new_runtime_instance_id
+from hiori.r18.executor import BLOCKED_AFTER_SECONDS
+from hiori.r18.sweep import BLOCKED_MIN_DWELL_SECONDS, GateState
+from hiori.r18.target import TargetStore, new_runtime_instance_id
 
 import test_r18_ip16a2_intent_issuer as ip16a2
 from test_r16_u2a_source_owner import _app, _chat

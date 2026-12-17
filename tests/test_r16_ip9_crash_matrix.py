@@ -18,22 +18,22 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_participant import SubjectHistoryParticipant  # noqa: E402
-from suzka.runtime.transaction_coordinator import ParticipantDivergedError  # noqa: E402
-from suzka.r16.history_reader import HeadBlockReason, HeadStatus  # noqa: E402
-from suzka.r16.history_store import (  # noqa: E402
+from hiori.r16.history_participant import SubjectHistoryParticipant  # noqa: E402
+from hiori.runtime.transaction_coordinator import ParticipantDivergedError  # noqa: E402
+from hiori.r16.history_reader import HeadBlockReason, HeadStatus  # noqa: E402
+from hiori.r16.history_store import (  # noqa: E402
     HistoryPhase,
     HistoryStoreConflict,
     SubjectHistoryStore,
 )
-from suzka.runtime.event_journal import (  # noqa: E402
+from hiori.runtime.event_journal import (  # noqa: E402
     AbortOutcome,
     ParticipantOutcome,
 )
-from suzka.runtime.startup_reconciliation import (  # noqa: E402
+from hiori.runtime.startup_reconciliation import (  # noqa: E402
     StartupReconciliationCoordinator,
 )
-from suzka.runtime.state_recovery import StateRecoveryCoordinator  # noqa: E402
+from hiori.runtime.state_recovery import StateRecoveryCoordinator  # noqa: E402
 from test_r16_ip9_history_reader import SCOPE, _World  # noqa: E402
 from test_r16_ip9_subject_history import (  # noqa: E402
     _binding,
@@ -156,7 +156,7 @@ def test_crash_after_participant_finalized_before_transaction_completed(
 def test_crash_after_ambiguous_state_stays_blocked(tmp_path: Path) -> None:
     """Ambiguous R06 evidence never aborts or finalizes the operation."""
 
-    from suzka.runtime.startup_reconciliation import StartupReconciliationError
+    from hiori.runtime.startup_reconciliation import StartupReconciliationError
 
     world = _World(tmp_path)
     event, decision = world.decision("ambiguous", intent="a" * 64)
@@ -175,7 +175,7 @@ def test_crash_after_ambiguous_state_stays_blocked(tmp_path: Path) -> None:
 def test_tombstone_and_prepare_race_has_one_winner(tmp_path: Path) -> None:
     """Review P2-7: both read "no row", then race; exactly one write wins."""
 
-    import suzka.r16.history_participant as participant_module
+    import hiori.r16.history_participant as participant_module
 
     world = _World(tmp_path)
     event, decision = world.decision("race", intent="a" * 64)
@@ -235,7 +235,7 @@ def test_interrupted_create_is_completed_on_open(tmp_path: Path) -> None:
     directory.mkdir(mode=0o700)
     path = directory / "subject_history.sqlite3"
     store = SubjectHistoryStore.create(
-        path, subject_id="suzka", journal_lineage_id="lineage-1", max_page_count=4096
+        path, subject_id="hiori", journal_lineage_id="lineage-1", max_page_count=4096
     )
     store.close()
     staging = directory / f".{path.name}.{'0' * 32}.creating"
@@ -248,7 +248,7 @@ def test_interrupted_create_is_completed_on_open(tmp_path: Path) -> None:
     # Any other second link is refused, not "repaired".
     other = directory / "unrelated-link"
     os.link(path, other)
-    from suzka.r16.history_store import HistoryStoreCorrupt
+    from hiori.r16.history_store import HistoryStoreCorrupt
 
     with pytest.raises(HistoryStoreCorrupt):
         SubjectHistoryStore.open(path, max_page_count=4096)
@@ -285,7 +285,7 @@ def test_true_rollback_starts_a_new_incarnation(tmp_path: Path) -> None:
     assert result.participants_consistent
     assert world.journal.inspect().terminal_gate_clear is not None
 
-    from suzka.r16.history_adoption import resolve_incarnation
+    from hiori.r16.history_adoption import resolve_incarnation
 
     new_incarnation, horizon = resolve_incarnation(world.journal.inspect(), world.store)
     assert new_incarnation != old_incarnation and horizon >= world.sequence

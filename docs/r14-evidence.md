@@ -72,7 +72,7 @@ limit is the Attention-selected contribution, not the entire model prompt.
   crosscutting reference inventory, and review caveats for accepted U1–U5.
 - **May:** map existing exact tests; check rows/references against the local AST;
   summarize bounded integration, recovery, privacy, and compatibility claims.
-- **Must not:** redesign or edit `suzka/**`, mutate upstream source truth, create
+- **Must not:** redesign or edit `hiori/**`, mutate upstream source truth, create
   subject or optional-Metacognition production, introduce capability/Decision/
   outcome/scheduler authority, alter persistence, or claim security/performance
   properties not tested here.
@@ -110,7 +110,7 @@ assert that it has occurred.
 
 The clause descriptions below are concise accepted-contract summaries, not
 verbatim quotations. They index the [authoritative #281 issue and final
-acceptance](https://github.com/upiscium/PROJECT-SUZKA/issues/281#issuecomment-5996825681); that final
+acceptance](https://github.com/upiscium/PROJECT-HIORI/issues/281#issuecomment-5996825681); that final
 acceptance and the accepted U1–U5 policy govern any compression here. The
 related F rows and executable nodes are indexed together, and the matrix test
 requires complete ordered A1–A24 coverage and resolves every test node by AST.
@@ -244,12 +244,12 @@ cross-restart watermark or clock-migration guarantee is introduced.
 Run from this R14 worktree. Executed results are recorded separately below:
 
 ```sh
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_r14_integration.py tests/test_r14_focus_regressions.py tests/test_r14_evidence_matrix.py -q
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_attention*.py tests/test_metacognition*.py tests/test_r14*.py tests/test_agent_state_v9.py tests/test_agent_runtime_ordered_time.py -q
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_r14_evidence_matrix.py tests/test_r14_focus_regressions.py tests/test_agent_runtime_ordered_time.py -q
-env -u SUZKA_CONFIG_PATH just check-all
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_r14_integration.py tests/test_r14_focus_regressions.py tests/test_r14_evidence_matrix.py -q
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_attention*.py tests/test_metacognition*.py tests/test_r14*.py tests/test_agent_state_v9.py tests/test_agent_runtime_ordered_time.py -q
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_r14_evidence_matrix.py tests/test_r14_focus_regressions.py tests/test_agent_runtime_ordered_time.py -q
+env -u HIORI_CONFIG_PATH just check-all
 git diff --check
-git diff --exit-code 8c63d21501d09fe843694f6cc8cd5cfe40087892 -- suzka frontend config.yaml pyproject.toml uv.lock AGENTS.md Justfile .github
+git diff --exit-code 8c63d21501d09fe843694f6cc8cd5cfe40087892 -- hiori frontend config.yaml pyproject.toml uv.lock AGENTS.md Justfile .github
 ```
 
 ### Evidence author verification record
@@ -306,8 +306,8 @@ The new cases are **5 behavioral cases + 6 checked-index/scope cases = 11**:
 | All R14 unit/integration/adversarial/scope suites plus v9 and runtime-time regressions | **327 PASS** in 458.11 s |
 | Final matrix after downgrade locator closure | **6 PASS** |
 | Independent matrix/focus/runtime-time set | **14 PASS** |
-| `env -u SUZKA_CONFIG_PATH just check-all` | **1912 backend PASS**, Ruff PASS, Mypy **118 source files PASS**, Frontend **6 tests/build PASS** |
-| Independent `uv run ruff check suzka tests` / `uv run mypy suzka` | **PASS / PASS (118 files)** |
+| `env -u HIORI_CONFIG_PATH just check-all` | **1912 backend PASS**, Ruff PASS, Mypy **118 source files PASS**, Frontend **6 tests/build PASS** |
+| Independent `uv run ruff check hiori tests` / `uv run mypy hiori` | **PASS / PASS (118 files)** |
 | `git diff --check` and unchanged-source comparison to accepted U5 | **PASS / exit 0** |
 
 Local Python **3.13.12**. Full backend completed in **566.86 s**; durations are

@@ -8,13 +8,13 @@ import sys
 
 import pytest
 
-import suzka.motivation.goal_system as goal_system_module
-from suzka.motivation.common import (
+import hiori.motivation.goal_system as goal_system_module
+from hiori.motivation.common import (
     R13_MAX_EVENT_SEQUENCE,
     R13Reference,
     R13ReferenceKind,
 )
-from suzka.motivation.goal import (
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalLifecycle,
     GoalRecord,
@@ -26,7 +26,7 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.motivation.goal_system import (
+from hiori.motivation.goal_system import (
     GOAL_SYSTEM_MAX_EVENT_RECEIPTS,
     GOAL_SYSTEM_MAX_RECORDS,
     GOAL_SYSTEM_MAX_SERIALIZED_BYTES,
@@ -924,19 +924,19 @@ def test_goal_system_module_has_no_later_runtime_model_or_scheduler_imports() ->
                 imported_modules.append(node.module)
 
     forbidden_prefixes = (
-        "suzka.runtime",
-        "suzka.motivation.commitment",
-        "suzka.decision",
-        "suzka.attention",
-        "suzka.relationship",
-        "suzka.self_model",
-        "suzka.action",
-        "suzka.scheduler",
-        "suzka.api",
-        "suzka.models",
-        "suzka.cognition",
-        "suzka.persona",
-        "suzka.tools",
+        "hiori.runtime",
+        "hiori.motivation.commitment",
+        "hiori.decision",
+        "hiori.attention",
+        "hiori.relationship",
+        "hiori.self_model",
+        "hiori.action",
+        "hiori.scheduler",
+        "hiori.api",
+        "hiori.models",
+        "hiori.cognition",
+        "hiori.persona",
+        "hiori.tools",
         "torch",
         "transformers",
     )
@@ -946,9 +946,9 @@ def test_goal_system_module_has_no_later_runtime_model_or_scheduler_imports() ->
         for prefix in forbidden_prefixes
     )
     allowed_project_imports = {
-        "suzka.identifiers",
-        "suzka.motivation.common",
-        "suzka.motivation.goal",
+        "hiori.identifiers",
+        "hiori.motivation.common",
+        "hiori.motivation.goal",
     }
     assert all(
         module in allowed_project_imports
@@ -962,8 +962,8 @@ def test_goal_system_module_has_no_later_runtime_model_or_scheduler_imports() ->
 
 
 def test_public_exports_include_goal_system_authority() -> None:
-    from suzka.motivation import GoalSystem as ExportedGoalSystem
-    from suzka.motivation import GoalSystemSnapshot as ExportedGoalSystemSnapshot
+    from hiori.motivation import GoalSystem as ExportedGoalSystem
+    from hiori.motivation import GoalSystemSnapshot as ExportedGoalSystemSnapshot
 
     assert ExportedGoalSystem is GoalSystem
     assert ExportedGoalSystemSnapshot is GoalSystemSnapshot

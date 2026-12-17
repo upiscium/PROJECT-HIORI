@@ -2,7 +2,7 @@
 
 **Status:** Rootless **mechanical** storage helper and failure tests, never an
 installed operator-supervisor or an authorization to create/continue an actual
-SUZKA Source. No production import or real data mutation.
+HIORI Source. No production import or real data mutation.
 
 **Owns:** strict one-shot no-replace publication of immutable canonical
 OwnerWitness schema-1 bytes to an **explicitly preprovisioned** private

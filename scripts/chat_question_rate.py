@@ -1,7 +1,7 @@
 """Offline, read-only measurement of the share of assistant replies that END IN A QUESTION (#518).
 
 Run it on a COPY of the chat display log (``chat_log.sqlite3``; tables ``chat_sessions`` / ``chat_turns``, see
-``suzka/chat_log.py``), never on the live file::
+``hiori/chat_log.py``), never on the live file::
 
     python scripts/chat_question_rate.py COPY.sqlite3 [--deploy 2026-12-01] [--utc-offset-hours 9]
 
@@ -12,7 +12,7 @@ SQLite ``mode=ro`` URI; a path that is a symlink or not a regular file is refuse
 Which definition of "ends in a question": this script reuses ``experiments.r20.style_labels.ends_with_question``, the
 SAME predicate the R20 smoke recorded as ``ends_with_question`` (final sentence ends with ``？`` / ``?`` or with a
 polite / plain Japanese question ending such as ですか / でしょうか / かな), so a rate measured here is directly
-comparable with the C9 smoke numbers.  ``suzka.learning.adapter_evaluation._is_question`` is a similar but SEPARATE
+comparable with the C9 smoke numbers.  ``hiori.learning.adapter_evaluation._is_question`` is a similar but SEPARATE
 definition (last letter/number character, a smaller ending set, built for the adapter evaluation suite); it is not
 reused, because mixing it in would make this rate incomparable with the R20 smoke it is meant to check.
 

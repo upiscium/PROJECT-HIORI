@@ -14,9 +14,9 @@ import json
 
 import pytest
 
-from suzka.attention.contracts import AttentionContinuity
-from suzka.runtime import attention_state_codec as codec
-from suzka.runtime.attention_state_codec import validated_attention_continuity
+from hiori.attention.contracts import AttentionContinuity
+from hiori.runtime import attention_state_codec as codec
+from hiori.runtime.attention_state_codec import validated_attention_continuity
 from tests.test_agent_state_v9 import _continuity
 
 

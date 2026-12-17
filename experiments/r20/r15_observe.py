@@ -20,7 +20,7 @@ from typing import Any
 
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.provider import S0_TARGET
-from suzka.r15.qualified_proposal import prior_referents
+from hiori.r15.qualified_proposal import prior_referents
 
 STEPS = ("setup", "E", "S1", "E2", "S2")  # the protocol's turn order (a no-reveal control has no E2; not used here)
 _REFERENTS = frozenset({"A", "B", "UNKNOWN"})

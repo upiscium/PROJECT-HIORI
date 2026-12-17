@@ -17,14 +17,14 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import _IssuerHold
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind as K, RecordKind as R
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.outcomes import R16OwnerReason
-from suzka.r17.contracts import OutcomeState
-from suzka.r18.contracts import VerifiedState
-from suzka.r19.contracts import (
+from hiori.r16.decision_issuer import _IssuerHold
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind as K, RecordKind as R
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.outcomes import R16OwnerReason
+from hiori.r17.contracts import OutcomeState
+from hiori.r18.contracts import VerifiedState
+from hiori.r19.contracts import (
     COMMITMENT_REF_KIND,
     TerminalReason,
     WakeCause,
@@ -33,13 +33,13 @@ from suzka.r19.contracts import (
     WakeV1,
     may_supersede,
 )
-from suzka.r19.materializer import (
+from hiori.r19.materializer import (
     MaterializeReason,
     MaterializeStatus,
     SkipReason,
     WakeMaterializerV1,
 )
-from suzka.runtime.agent_runtime import AgentEventType
+from hiori.runtime.agent_runtime import AgentEventType
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r16_ip16b_ledger_reader as ip16b
@@ -417,7 +417,7 @@ def test_a_candidate_that_does_not_qualify_is_skipped_and_retried(app, monkeypat
     with TestClient(app) as client:
         state = client.app.state
         _qualified_goal(state)
-        monkeypatch.setattr("suzka.r19.contracts.wake_fingerprint", lambda _value: None)
+        monkeypatch.setattr("hiori.r19.contracts.wake_fingerprint", lambda _value: None)
         _assert_skip_writes_nothing(
             state, _scan(state), [(WakeCause.GOAL_ADMITTED, SkipReason.NOT_QUALIFIED)]
         )
@@ -445,7 +445,7 @@ def test_an_unqualified_source_or_an_issuer_hold_is_not_qualified(app, monkeypat
             state._plan_preview_owner,
             "_qualify",
             lambda *_a, **_k: (_ for _ in ()).throw(
-                __import__("suzka.r16.plan_preview", fromlist=["x"])._PlanSourceUnavailable("gone")
+                __import__("hiori.r16.plan_preview", fromlist=["x"])._PlanSourceUnavailable("gone")
             ),
         )
         _assert_skip_writes_nothing(
@@ -478,7 +478,7 @@ def test_a_cause_that_cannot_be_timed_or_is_over_age_makes_no_wake(tmp_path, mon
     """HD-20-1 (a): current incarnation, retained Journal record, at most
     ``materialize_max_age_s`` old."""
 
-    import suzka.r19.materializer as module
+    import hiori.r19.materializer as module
 
     with TestClient(_app(_settings(tmp_path / "age", materialize_max_age_s=1))) as client:
         state = client.app.state
@@ -550,7 +550,7 @@ def test_the_no_deadline_seal_becomes_none(app) -> None:
     """The issuer seals a Commitment without a deadline as ``NO_DEADLINE_UTC``;
     the Wake field and the window take ``None`` for it (D1 §3-1)."""
 
-    from suzka.r16.decision_issuer import NO_DEADLINE_UTC
+    from hiori.r16.decision_issuer import NO_DEADLINE_UTC
 
     with TestClient(app) as client:
         state = client.app.state
@@ -607,7 +607,7 @@ def test_the_same_fingerprint_never_makes_a_second_wake_even_after_the_cycle_end
 
 
 def _never_prepare(monkeypatch) -> list[object]:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_participant import SubjectHistoryRecordParticipant
+    from hiori.r16.history_participant import SubjectHistoryRecordParticipant
 
     entered: list[object] = []
     real = SubjectHistoryRecordParticipant.prepare
@@ -634,7 +634,7 @@ def test_a_live_key_holds_before_prepare(app, monkeypatch, key_of) -> None:  # t
     or FINALIZED-not-terminal row the reader cannot see) is HOLD IN_FLIGHT, and
     ``participant.prepare`` is never entered with a colliding key."""
 
-    from suzka.r16.history_store import PrepareCollisions
+    from hiori.r16.history_store import PrepareCollisions
 
     with TestClient(app) as client:
         state = client.app.state
@@ -691,7 +691,7 @@ def test_an_invalid_wake_is_skipped_never_raised(app, monkeypatch) -> None:  # t
     """A closed contract refusal while building the Wake is a logged skip, so
     the scan never raises into the runtime."""
 
-    import suzka.r19.materializer as module
+    import hiori.r19.materializer as module
 
     with TestClient(app) as client:
         state = client.app.state
@@ -759,7 +759,7 @@ def test_the_server_wires_validate_commit_and_clear(app, monkeypatch) -> None:  
 
 
 def test_validate_commit_refuses_stale_or_changed_state(app) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource
+    from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource
 
     with TestClient(app) as client:
         state = client.app.state
@@ -817,7 +817,7 @@ def test_the_driver_never_imports_r19_and_calls_a_nonblocking_hook() -> None:
     import ast
     from pathlib import Path
 
-    import suzka.r16.driver as driver_module
+    import hiori.r16.driver as driver_module
 
     tree = ast.parse(Path(driver_module.__file__).read_text())
     imported = {
@@ -825,11 +825,11 @@ def test_the_driver_never_imports_r19_and_calls_a_nonblocking_hook() -> None:
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     } | {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-    assert not [name for name in imported if name.startswith("suzka.r19")]
+    assert not [name for name in imported if name.startswith("hiori.r19")]
 
 
 def _hooked_driver(**kwargs: Any):  # type: ignore[no-untyped-def]
-    from suzka.r16.driver import R16Driver
+    from hiori.r16.driver import R16Driver
 
     from test_r17_ip19_driver import _FakeFeedback
 
@@ -854,17 +854,17 @@ def test_the_driver_nudges_after_each_cause_is_terminal() -> None:
 
     from concurrent.futures import Future
 
-    from suzka.r16.driver import _Done, _Stage
-    from suzka.r16.outcomes import R16OwnerOutcome, R16OwnerReason, R16OwnerStatus
-    from suzka.r16.driver import _FeedbackTarget
-    from suzka.r17.feedback_owner import (
+    from hiori.r16.driver import _Done, _Stage
+    from hiori.r16.outcomes import R16OwnerOutcome, R16OwnerReason, R16OwnerStatus
+    from hiori.r16.driver import _FeedbackTarget
+    from hiori.r17.feedback_owner import (
         AssessmentCommitStatus,
         FeedbackCommitStatus,
         R17FeedbackReason,
         _AssessmentResult,
         _FeedbackResult,
     )
-    from suzka.runtime.agent_runtime import AgentEventOutcome
+    from hiori.runtime.agent_runtime import AgentEventOutcome
     from test_r17_ip19_driver import _assessed, _fed, _none_left_assessment, _none_left_feedback
 
     driver, feedback, calls = _hooked_driver()
@@ -912,7 +912,7 @@ def test_the_driver_nudges_after_each_cause_is_terminal() -> None:
 
 
 def test_a_failing_or_absent_hook_never_stops_the_driver() -> None:
-    from suzka.r16.driver import R16Driver
+    from hiori.r16.driver import R16Driver
 
     driver, _feedback, _calls = _hooked_driver()
     driver._on_cause_terminal = lambda: (_ for _ in ()).throw(RuntimeError("scheduler"))
@@ -929,7 +929,7 @@ def test_a_failing_or_absent_hook_never_stops_the_driver() -> None:
 
 
 def test_an_outcome_that_does_not_reach_its_goal_is_a_binding_mismatch(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    import suzka.r19.materializer as module
+    import hiori.r19.materializer as module
 
     with TestClient(app) as client:
         state = client.app.state

@@ -13,8 +13,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.motivation.goal import GoalLifecycle
-from suzka.r16.driver import (
+from hiori.motivation.goal import GoalLifecycle
+from hiori.r16.driver import (
     IDLE_WAIT_LIMIT_SECONDS,
     R16CommandKind,
     R16Driver,
@@ -22,16 +22,16 @@ from suzka.r16.driver import (
     R16TicketStatus,
     parse_command,
 )
-from suzka.r16.outcomes import R16OwnerOutcome, R16OwnerReason, R16OwnerStatus
-from suzka.runtime.agent_runtime import (
+from hiori.r16.outcomes import R16OwnerOutcome, R16OwnerReason, R16OwnerStatus
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventOutcome,
     AgentEventSource,
     AgentEventType,
     AgentRuntimeQueueFull,
 )
-from suzka.runtime.event_journal import EventLifecycle
-from suzka.runtime.main_loop import ChatResult
+from hiori.runtime.event_journal import EventLifecycle
+from hiori.runtime.main_loop import ChatResult
 
 from test_r16_ip4c_past_retention import app  # noqa: F401
 from test_r16_u2a_source_owner import _app
@@ -226,7 +226,7 @@ def test_tickets_are_capabilities_and_do_not_survive_restart(app) -> None:  # no
 def test_neutral_turns_are_not_submitted_to_u2a(app, monkeypatch) -> None:  # noqa: F811
     import dataclasses
 
-    from suzka.experience.records import ExperienceAppraisalEvidence
+    from hiori.experience.records import ExperienceAppraisalEvidence
 
     original = ExperienceAppraisalEvidence.from_result.__func__  # type: ignore[attr-defined]
 
@@ -475,7 +475,7 @@ def test_results_are_never_dropped_even_when_inputs_are_full(fakes, monkeypatch)
 
 
 def test_a_stopped_runtime_stops_the_driver(fakes) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime.agent_runtime import AgentRuntimeStopped
+    from hiori.runtime.agent_runtime import AgentRuntimeStopped
 
     driver, runtime, source, goal, *_rest = fakes
     driver.notify_chat_terminal(_turn(5, X1), "hello")
@@ -497,7 +497,7 @@ def test_a_stopped_runtime_stops_the_driver(fakes) -> None:  # type: ignore[no-u
 
 
 def test_callbacks_only_append_without_io(fakes, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    import suzka.r16.driver as driver_module
+    import hiori.r16.driver as driver_module
 
     driver, *_rest = fakes
     callback = driver._callback(driver_module._Stage.PLAN_PREVIEW, "goal-1")

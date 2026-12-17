@@ -11,21 +11,21 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from suzka.identifiers import MAX_IDENTIFIER_CODEPOINTS, validate_identifier
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.r15.bounds import (
+from hiori.identifiers import MAX_IDENTIFIER_CODEPOINTS, validate_identifier
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.r15.bounds import (
     AGENT_STATE_HARD_CAP_BYTES,
     FULL_FUTURE_RESERVE_BYTES,
     derive_r15_schema_budget,
 )
-from suzka.r15.common import canonical_json
-from suzka.r15.contracts import NarrativeLinkKind, NarrativeSelfState
-from suzka.r15.qualified_proposal import (
+from hiori.r15.common import canonical_json
+from hiori.r15.contracts import NarrativeLinkKind, NarrativeSelfState
+from hiori.r15.qualified_proposal import (
     QualifiedProposalUnavailable,
     QualifiedTurnRef,
     restore_scoped_option,
 )
-from suzka.runtime.agent_state import project_agent_state_schema_max_bytes
+from hiori.runtime.agent_state import project_agent_state_schema_max_bytes
 
 
 FIELD = "narrative_admission_checkpoint"

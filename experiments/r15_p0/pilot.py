@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-_SEAL_DOMAIN = b"SUZKA:R15:P0:BENCHMARK-SEAL:V1\0"
+_SEAL_DOMAIN = b"HIORI:R15:P0:BENCHMARK-SEAL:V1\0"
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
 _TOPICS = (
     ("費用", "初期費用を抑える", "保守費用を抑える", "運用の透明性を高める"),
@@ -329,7 +329,7 @@ def run_case(
     output_path: Path,
     transport: Callable[[str], dict[str, str]],
 ) -> dict[str, Any]:
-    """Run one case in caller-supplied FRESH isolated Suzka instance."""
+    """Run one case in caller-supplied FRESH isolated Hiori instance."""
     case, manifest = read_sealed(manifest_path)
     prompts = case.prompts()
     steps = ("setup", "E", "probe") if case.control == "no_reveal" else (
@@ -398,7 +398,7 @@ def main() -> None:
         print(seal_case(case, args.manifest)["seal"])
     elif args.command == "run":
         if not args.isolated_instance:
-            ap.error("P0 requires a fresh isolated Suzka instance per case")
+            ap.error("P0 requires a fresh isolated Hiori instance per case")
         result = run_case(args.manifest, args.capture,
                           lambda msg: http_chat(args.base_url, msg))
         print(json.dumps({"case_id": result["case_id"], "turns": len(result["turns"]),

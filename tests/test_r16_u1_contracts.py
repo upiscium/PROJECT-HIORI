@@ -9,9 +9,9 @@ from typing import cast
 
 import pytest
 
-import suzka.r16 as r16
-from suzka.r16 import contracts
-from suzka.r16.contracts import (
+import hiori.r16 as r16
+from hiori.r16 import contracts
+from hiori.r16.contracts import (
     MAX_CANDIDATES,
     MAX_EDGES,
     MAX_JSON_BYTES,
@@ -38,9 +38,9 @@ GOAL_ID = "a" * 64
 GOAL_DIGEST = "b" * 64
 VALUE_ID = "private-value-17"
 VALUE_DIGEST = "c" * 64
-PLAN_DOMAIN = b"PROJECT-SUZKA:R16:PLAN-DAG:V1\0"
-DECISION_DOMAIN = b"PROJECT-SUZKA:R16:DECISION-RECORD:V1\0"
-EXPLANATION_DOMAIN = b"PROJECT-SUZKA:R16:EXPLANATION-PROJECTION:V1\0"
+PLAN_DOMAIN = b"PROJECT-HIORI:R16:PLAN-DAG:V1\0"
+DECISION_DOMAIN = b"PROJECT-HIORI:R16:DECISION-RECORD:V1\0"
+EXPLANATION_DOMAIN = b"PROJECT-HIORI:R16:EXPLANATION-PROJECTION:V1\0"
 
 
 def canonical(value: object) -> bytes:
@@ -433,7 +433,7 @@ def test_nested_future_version_cannot_be_hidden_by_resealing_parent() -> None:
     raw = plan().canonical_value()
     steps = cast(list[dict[str, object]], raw["steps"])
     steps[0]["schema_version"] = 2
-    steps[0] = seal(steps[0], b"PROJECT-SUZKA:R16:PLAN-STEP:V1\0")
+    steps[0] = seal(steps[0], b"PROJECT-HIORI:R16:PLAN-STEP:V1\0")
     with pytest.raises(ValueError):
         PlanDAG.from_value(seal(raw, PLAN_DOMAIN))
 
@@ -451,7 +451,7 @@ def test_closed_shape_rejects_unknown_missing_fields_and_invalid_enum() -> None:
     dag = plan().canonical_value()
     steps = cast(list[dict[str, object]], dag["steps"])
     steps[0]["command"] = "private executable text"
-    steps[0] = seal(steps[0], b"PROJECT-SUZKA:R16:PLAN-STEP:V1\0")
+    steps[0] = seal(steps[0], b"PROJECT-HIORI:R16:PLAN-STEP:V1\0")
     with pytest.raises(ValueError):
         PlanDAG.from_value(seal(dag, PLAN_DOMAIN))
 
@@ -557,10 +557,10 @@ def test_exports_and_direct_imports_remain_pure_without_runtime_authority() -> N
         "hashlib",
         "json",
         "typing",
-        "suzka.identifiers",
-        "suzka.limits",
+        "hiori.identifiers",
+        "hiori.limits",
     }
-    assert "suzka.r15.common" not in imported
+    assert "hiori.r15.common" not in imported
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     assert set(r16.__all__) == {
         "CandidateKind",

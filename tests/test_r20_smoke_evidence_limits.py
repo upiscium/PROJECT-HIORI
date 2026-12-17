@@ -17,7 +17,7 @@ from experiments.r20 import bare_chat_adapter as bca
 from experiments.r20 import serve, smoke
 from experiments.r20.bare_chat_adapter import BareChatAdapter, apply_evidence_limit
 from experiments.r20.guards import GuardRefusal
-from suzka.attention.common import canonical_json
+from hiori.attention.common import canonical_json
 
 HEADING = "WorkingMemory evidence:"
 ELLIPSIS = bca.ELLIPSIS

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import load_settings
-from suzka.models.dummy_provider import DummyProvider
-from suzka.models.transformers_provider import TransformersProvider
-from suzka.persona import ConsciousAgent
+from hiori.config import load_settings
+from hiori.models.dummy_provider import DummyProvider
+from hiori.models.transformers_provider import TransformersProvider
+from hiori.persona import ConsciousAgent
 from tests.test_model_providers import FakeChatProcessor, FakeModel
 
 

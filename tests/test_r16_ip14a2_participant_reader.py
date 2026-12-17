@@ -16,18 +16,18 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_codec import PolicyKind  # noqa: E402
-from suzka.r16.history_participant import (  # noqa: E402
+from hiori.r16.history_codec import PolicyKind  # noqa: E402
+from hiori.r16.history_participant import (  # noqa: E402
     JournalCommitProofSource,
     SubjectHistoryParticipant,
     SubjectHistoryRecordParticipant,
 )
-from suzka.r16.history_reader import HeadBlockReason, SubjectHistoryReader  # noqa: E402
-from suzka.r16.history_records import HistoryOperationKind, RecordKind  # noqa: E402
-from suzka.r16.successor_policy import LedgerState, as_version  # noqa: E402
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType  # noqa: E402
-from suzka.runtime.event_journal import ParticipantOutcome  # noqa: E402
-from suzka.runtime.transaction_coordinator import (  # noqa: E402
+from hiori.r16.history_reader import HeadBlockReason, SubjectHistoryReader  # noqa: E402
+from hiori.r16.history_records import HistoryOperationKind, RecordKind  # noqa: E402
+from hiori.r16.successor_policy import LedgerState, as_version  # noqa: E402
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType  # noqa: E402
+from hiori.runtime.event_journal import ParticipantOutcome  # noqa: E402
+from hiori.runtime.transaction_coordinator import (  # noqa: E402
     ParticipantDivergedError,
     ParticipantUnavailableError,
     TransactionBinding,
@@ -79,8 +79,8 @@ class _RecordWorld(_World):
 
 
 def _binding(operation) -> TransactionBinding:  # noqa: ANN001
-    from suzka.r16.history_codec import SUBJECT_HISTORY_PARTICIPANT_ID
-    from suzka.runtime.event_journal import TransactionKind
+    from hiori.r16.history_codec import SUBJECT_HISTORY_PARTICIPANT_ID
+    from hiori.runtime.event_journal import TransactionKind
 
     event = AgentEvent(operation.event_id, AgentEventType.CHAT, AgentEventSource.API_CHAT, NOW, operation.processing_sequence)
     return TransactionBinding(
@@ -212,7 +212,7 @@ def test_startup_rolls_a_committed_record_forward(tmp_path: Path) -> None:
     """A committed record whose FINALIZE did not run is rebuilt from its
     envelope and rolled forward at startup (same path as a Decision)."""
 
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
     world = _RecordWorld(tmp_path)
     operation = _steps(world.chain())[0]
@@ -268,8 +268,8 @@ def test_an_unchanged_lineage_stays_existing_across_the_policy_switch(
 
     from fastapi.testclient import TestClient
 
-    from suzka.r16 import decision_issuer as issuer_module
-    from suzka.r16.decision_issuer import DecisionIssueStatus
+    from hiori.r16 import decision_issuer as issuer_module
+    from hiori.r16.decision_issuer import DecisionIssueStatus
 
     from test_r16_ip10_decision_issuer import _app, _issue, _settings
     from test_r16_u3a_plan_preview import _qualified_goal

@@ -1,6 +1,6 @@
-"""Dual-read hash-domain tests for the StateWAL (SUZKA -> HIORI rename prep).
+"""Dual-read hash-domain tests for the StateWAL (HIORI -> HIORI rename prep).
 
-Writing keeps the legacy ``suzka`` prefix; verification accepts ``suzka`` and
+Writing keeps the legacy ``hiori`` prefix; verification accepts ``hiori`` and
 ``hiori`` and nothing else.  A single constant (``_WRITE_PREFIX``) flips writes.
 """
 
@@ -10,8 +10,8 @@ from uuid import uuid4
 
 import pytest
 
-import suzka.runtime.state_wal as sw
-from suzka.runtime.state_wal import StateWAL, StateWALIntegrityError
+import hiori.runtime.state_wal as sw
+from hiori.runtime.state_wal import StateWAL, StateWALIntegrityError
 
 from tests.test_state_wal import append, bootstrap
 
@@ -54,8 +54,8 @@ def _rehash_manifest(wal: StateWAL, prefix: str) -> None:
 
 
 def test_constants_and_domain_strings() -> None:
-    assert sw._WRITE_PREFIX == "suzka"
-    assert sw._ACCEPTED_PREFIXES == ("suzka", "hiori")
+    assert sw._WRITE_PREFIX == "hiori"
+    assert sw._ACCEPTED_PREFIXES == ("hiori", "hiori")
     assert sw._wal_domain("hiori", "boot-anchor") == "hiori.state-wal.boot-anchor"
 
 
@@ -64,7 +64,7 @@ def test_legacy_wal_written_with_old_prefix(tmp_path: Path) -> None:
     append(wal, 10, 12)
     _anchor(wal, manifest)
     for line in _gen_path(wal, manifest).read_text().splitlines():
-        assert json.loads(_rehash_line(line, "suzka")) == json.loads(line)
+        assert json.loads(_rehash_line(line, "hiori")) == json.loads(line)
     mraw = json.loads((wal.root / "manifest.json").read_text())
     assert mraw["manifest_hash"] == sw._domain_hash(
         "suzka.state-wal.manifest",
@@ -87,7 +87,7 @@ def test_forward_full_wal_under_new_prefix(tmp_path: Path, monkeypatch) -> None:
     _anchor(wal, manifest)
     for line in _gen_path(wal, manifest).read_text().splitlines():
         assert json.loads(_rehash_line(line, "hiori")) == json.loads(line)
-        assert json.loads(_rehash_line(line, "suzka")) != json.loads(line)
+        assert json.loads(_rehash_line(line, "hiori")) != json.loads(line)
     monkeypatch.undo()  # verification must not depend on the write prefix
     fresh = StateWAL(wal.root)
     assert fresh.inspect().latest_snapshot_sequence == 12
@@ -166,7 +166,7 @@ def test_kind_cannot_cross_domains(tmp_path: Path) -> None:
         StateWAL(wal.root).inspect()
 
 
-@pytest.mark.parametrize("prefix", ["suzka", "hiori"])
+@pytest.mark.parametrize("prefix", ["hiori", "hiori"])
 def test_tampered_records_rejected_under_either_prefix(
     tmp_path: Path, monkeypatch, prefix: str
 ) -> None:

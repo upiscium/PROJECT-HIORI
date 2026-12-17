@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from suzka.identifiers import validate_identifier
-from suzka.limits import MAX_PERSISTED_REVISION
-import suzka.runtime.context as context_module
-from suzka.runtime import (
+from hiori.identifiers import validate_identifier
+from hiori.limits import MAX_PERSISTED_REVISION
+import hiori.runtime.context as context_module
+from hiori.runtime import (
     MAX_CONTEXTS,
     MAX_EVIDENCE_REFERENCES,
     MAX_INTERLOCUTOR_BINDINGS,
@@ -973,7 +973,7 @@ def test_context_domain_has_no_later_authority_or_raw_local_text_fields() -> Non
         "dataclasses",
         "datetime",
         "enum",
-        "suzka",
+        "hiori",
         "math",
         "re",
         "threading",

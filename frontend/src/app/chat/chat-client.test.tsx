@@ -44,7 +44,7 @@ async function send(text: string) {
   const user = vi.isFakeTimers()
     ? userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
     : userEvent.setup();
-  await user.type(screen.getByPlaceholderText("Send a message to PROJECT-SUZKA (Ctrl+Enter to send)"), text);
+  await user.type(screen.getByPlaceholderText("Send a message to PROJECT-HIORI (Ctrl+Enter to send)"), text);
   await user.click(screen.getByRole("button", { name: "Send" }));
   return user;
 }
@@ -75,12 +75,12 @@ describe("ChatClient", () => {
     await send("long message");
 
     expect(await screen.findByText(/Not sent: 500 Server Error/)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Send a message to PROJECT-SUZKA (Ctrl+Enter to send)")).toHaveValue("long message");
+    expect(screen.getByPlaceholderText("Send a message to PROJECT-HIORI (Ctrl+Enter to send)")).toHaveValue("long message");
   });
 
   it("keeps plain Enter as a newline and ignores Ctrl+Enter while an IME is composing", async () => {
     renderWithQuery();
-    const box = screen.getByPlaceholderText("Send a message to PROJECT-SUZKA (Ctrl+Enter to send)");
+    const box = screen.getByPlaceholderText("Send a message to PROJECT-HIORI (Ctrl+Enter to send)");
     await userEvent.type(box, "line one{Enter}line two");
     expect(box).toHaveValue("line one\nline two");
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, isComposing: true });
@@ -94,7 +94,7 @@ describe("ChatClient", () => {
     fetchMock.mockResolvedValue(chatResponse({ experience_id: EXPERIENCE, incarnation: "inc-1" }));
     renderWithQuery();
     const user = await send("hello");
-    const box = screen.getByPlaceholderText("Send a message to PROJECT-SUZKA (Ctrl+Enter to send)");
+    const box = screen.getByPlaceholderText("Send a message to PROJECT-HIORI (Ctrl+Enter to send)");
     await user.type(box, "half-written");
     await user.click(await screen.findByRole("button", { name: "Review this" }));
     await waitFor(() => expect(sentBodies()).toContain(`REVIEW_EXPERIENCE:${EXPERIENCE}`));
@@ -105,16 +105,16 @@ describe("ChatClient", () => {
     let resolve: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(new Promise((r) => { resolve = r; }));
     renderWithQuery();
-    const box = screen.getByPlaceholderText("Send a message to PROJECT-SUZKA (Ctrl+Enter to send)");
+    const box = screen.getByPlaceholderText("Send a message to PROJECT-HIORI (Ctrl+Enter to send)");
     await userEvent.type(box, "hi there{Control>}{Enter}{/Control}");
 
     expect(await screen.findByText("hi there")).toBeInTheDocument();
     expect(box).toHaveValue("");
-    expect(screen.getByRole("status", { name: "SUZKA is responding" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "HIORI is responding" })).toBeInTheDocument();
 
     await act(async () => resolve(chatResponse({ response: "Reply" })));
     expect(await screen.findByText("Reply")).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "SUZKA is responding" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "HIORI is responding" })).not.toBeInTheDocument();
   });
 
   it("builds the exact command text from a turn's experience", async () => {

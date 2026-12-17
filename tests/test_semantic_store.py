@@ -7,13 +7,13 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.memory.semantic_lifecycle import (
+from hiori.memory.semantic_lifecycle import (
     SemanticRevision,
     SemanticRevisionOperation,
     SemanticRevisionReason,
     semantic_content_digest,
 )
-from suzka.memory.semantic_store import (
+from hiori.memory.semantic_store import (
     SEMANTIC_MAX_RECEIPTS,
     SEMANTIC_REVISION_RETENTION,
     SemanticStore,

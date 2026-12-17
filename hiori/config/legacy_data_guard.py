@@ -1,0 +1,28 @@
+"""Refuse to start a fresh subject next to the pre-rename data directory.
+
+The project was renamed (SUZKA -> HIORI) and the default data directory changed from ``.suzka`` to ``.hiori``.  A deployment whose
+state still lives in ``./.suzka`` but whose config points at ``./.hiori`` would otherwise start with EMPTY stores and quietly become a
+brand-new subject.  The data directory is moved by the operator (stop the service, ``mv .suzka .hiori``), never by the code.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
+
+NEW_DIR = ".hiori"
+LEGACY_DIR = ".suzka"
+
+
+class LegacyDataDirectoryError(RuntimeError):
+    """The legacy data directory exists and the new one does not, while the config uses the new one."""
+
+
+def check_legacy_data_directory(paths: Iterable[Path], cwd: Path | None = None) -> None:
+    base = Path.cwd() if cwd is None else cwd
+    uses_new = any(not p.is_absolute() and p.parts[:1] == (NEW_DIR,) for p in paths)
+    if uses_new and (base / LEGACY_DIR).is_dir() and not (base / NEW_DIR).exists():
+        raise LegacyDataDirectoryError(
+            f"{base / LEGACY_DIR} exists but {base / NEW_DIR} does not, and the config uses {NEW_DIR}/... paths. Starting now would create an "
+            f"EMPTY subject. Stop the service and move the data first: mv {LEGACY_DIR} {NEW_DIR} (see the rename runbook), "
+            f"or keep the {LEGACY_DIR}/... paths in the config until then.")

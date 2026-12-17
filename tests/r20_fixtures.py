@@ -18,7 +18,7 @@ def r20_base(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A short throwaway base under /tmp (AF_UNIX paths are length-limited);
     the inherited variables the factory refuses are removed."""
 
-    for name in ("SUZKA_CONFIG_PATH", "PYTHONPATH", BASE_ENV):
+    for name in ("HIORI_CONFIG_PATH", "PYTHONPATH", BASE_ENV):
         monkeypatch.delenv(name, raising=False)
     base = Path(tempfile.mkdtemp(prefix="r20t-", dir="/tmp"))
     try:

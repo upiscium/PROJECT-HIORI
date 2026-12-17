@@ -1,9 +1,9 @@
 # W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
-# This file is an example for /etc/project-suzka/config.yaml.
+# This file is an example for /etc/project-hiori/config.yaml.
 # Evaluation inputs must be installed and verified before evaluation.
 # Repository development/dummy model defaults remain; no production activation.
 project:
-  name: PROJECT-SUZKA
+  name: PROJECT-HIORI
   environment: development
 model:
   primary_id: google/gemma-4-E4B
@@ -22,7 +22,7 @@ emotion:
   high_emotion_threshold: 0.75
   decay_rate: 0.05
 memory:
-  persist_directory: /var/lib/project-suzka/chroma
+  persist_directory: /var/lib/project-hiori/chroma
   db1_collection: hippocampus
   db2_collection: cortex
   db1_top_k: 5
@@ -34,11 +34,11 @@ working_memory:
   projection_max_bytes: 2048
 sleep:
   enabled: true
-  dream_dataset_path: /var/lib/project-suzka/dreams/dream_dataset.jsonl
+  dream_dataset_path: /var/lib/project-hiori/dreams/dream_dataset.jsonl
   min_emotion_score: 0.75
   max_episodes_per_cycle: 100
 qlora:
-  output_dir: /var/lib/project-suzka/adapters
+  output_dir: /var/lib/project-hiori/adapters
   dry_run: true
   r: 16
   alpha: 32
@@ -49,10 +49,10 @@ qlora:
   num_train_epochs: 1
   max_steps: 10
 adapter_registry:
-  path: /var/lib/project-suzka/adapter_registry.json
-  eval_result_dir: /var/lib/project-suzka/eval_results
+  path: /var/lib/project-hiori/adapter_registry.json
+  eval_result_dir: /var/lib/project-hiori/eval_results
   eval_sets:
-  - /usr/share/project-suzka/eval_sets/default.json
+  - /usr/share/project-hiori/eval_sets/default.json
   trial_threshold: 0.8
   reject_threshold: 0.4
   allowed_states:
@@ -79,9 +79,9 @@ frontend:
 runtime:
   queue_capacity: 64
 agent_state:
-  path: /var/lib/project-suzka/agent_state.json
+  path: /var/lib/project-hiori/agent_state.json
 event_journal:
-  path: /var/lib/project-suzka/journal/event_journal.jsonl
+  path: /var/lib/project-hiori/journal/event_journal.jsonl
   max_bytes: 1048576
   retained_files: 4  # deprecated: no longer deletes segments (IP-4a)
   retention_days: 30
@@ -89,11 +89,11 @@ event_journal:
   max_total_bytes: 75497472  # 72 MiB: hard limit, no new events above it
   soft_band_bytes: 16777216  # 16 MiB: above max - band, cognition only
 state_wal:
-  directory: /var/lib/project-suzka/state_wal
+  directory: /var/lib/project-hiori/state_wal
 conversation_trace:
   # #417: the subject's short-term trace of recent Chat turns. Enabling it
   # moves AgentState to V11 one way; disabling it again later freezes the
-  # trace. Back up .suzka/ before enabling.
+  # trace. Back up .hiori/ before enabling.
   enabled: false
   base_stability_hours: 1.0
   surprise_gain: 2.0
@@ -117,48 +117,48 @@ prompt_composition:
   evidence_item_max_chars: 200  # 20..2000, null = no limit
 chat_log:
   # Display-only Chat transcript (never read by the runtime).
-  path: /var/lib/project-suzka/chat_log/chat_log.sqlite3
+  path: /var/lib/project-hiori/chat_log/chat_log.sqlite3
 chat_turns:
   # R23 (#546): durable asynchronous chat turns.  OFF by default; the index holds
   # ids, states and digests only (no message or reply text).
   enabled: false
-  path: /var/lib/project-suzka/chat_turns/chat_turns.sqlite3
+  path: /var/lib/project-hiori/chat_turns/chat_turns.sqlite3
   retention_days: 30
 recall_ledger:
   # #489/#488 first slice: recall-event ledger (ids and ranks only) and a shadow retention score.  OFF by default.
   enabled: false
-  path: /var/lib/project-suzka/recall_ledger/recall_ledger.sqlite3
-  shadow_path: /var/lib/project-suzka/recall_ledger/retention_shadow.sqlite3
+  path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
+  shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
 subject_history:
   # IP-10b (#376 H2, Human-approved 2026-11-14): one-way adoption at the next
   # clean startup.  Rows are never deleted; at max_page_count every later
   # Decision HOLDs with HISTORY_CAPACITY.  Disabling afterwards fails closed.
   enabled: true
-  path: /var/lib/project-suzka/subject_history/subject_history.sqlite3
+  path: /var/lib/project-hiori/subject_history/subject_history.sqlite3
   max_page_count: 65536  # 256 MiB with SQLite's usual 4096-byte pages (#376 D1-9, Human-approved)
 # IP-14a (#411 §1, HP-6): governed Actions (R18 / R17 records) and Wakes /
 # Outbox (R19). Off in production until HP-6.
 r18:
   enabled: false
-  # Created only by `python -m suzka.r18.target_init` (IP-16a).
-  target_path: /var/lib/project-suzka/r18/target.sqlite3
+  # Created only by `python -m hiori.r18.target_init` (IP-16a).
+  target_path: /var/lib/project-hiori/r18/target.sqlite3
 r19:
   enabled: false
 delegation:
   # #430 S1: Human-registered one-shot Trigger -> notification row.  OFF: no thread, no file.
   enabled: false
-  path: /var/lib/project-suzka/delegation/delegation.sqlite3
+  path: /var/lib/project-hiori/delegation/delegation.sqlite3
   poll_seconds: 1.0
 delegation_watch:
   # #430 S3: read-only local file Watcher -> notification row (needs delegation.enabled).  OFF: no file.
   enabled: false
-  path: /var/lib/project-suzka/delegation/watch.sqlite3
+  path: /var/lib/project-hiori/delegation/watch.sqlite3
   roots: []
 delegation_subagent:
   # #430 S4: read-only stub SubAgent -> stored CANDIDATE rows (needs delegation.enabled).  OFF: no file.
   enabled: false
-  path: /var/lib/project-suzka/delegation/subagent.sqlite3
+  path: /var/lib/project-hiori/delegation/subagent.sqlite3
 # IP-11 (#379): the subject's own Goal proposal from an INTEREST Motivation.
 # Inert until the one-time operator activation (POST /api/r16/self-goal/activate).
 self_goal:

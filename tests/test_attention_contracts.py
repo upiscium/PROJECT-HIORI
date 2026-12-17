@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_HIGH_AROUSAL_MAX_FOCUS,
     ATTENTION_MAX_FOCUS,
     ATTENTION_MAX_RENDERED_ITEM_BYTES,
@@ -23,7 +23,7 @@ from suzka.attention.common import (
     attention_focus_capacity,
     prompt_budget_accepts,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateContinuity,
     AttentionCandidateProjection,
     AttentionContinuity,
@@ -599,8 +599,8 @@ def test_continuity_roundtrip_closure_and_independent_receipt_digest() -> None:
 
 
 def test_wire_size_gate_runs_before_json_parser(monkeypatch: pytest.MonkeyPatch) -> None:
-    import suzka.attention.contracts as contracts_module
-    from suzka.attention.bounds import ATTENTION_STATE_MAX_VALUE_BYTES
+    import hiori.attention.contracts as contracts_module
+    from hiori.attention.bounds import ATTENTION_STATE_MAX_VALUE_BYTES
 
     def parser_must_not_run(*args: object, **kwargs: object) -> object:
         pytest.fail("JSON parser ran before the Attention size gate")
@@ -629,7 +629,7 @@ def test_wire_array_counts_are_gated_before_nested_constructors(
     field: str,
     limit: int | None,
 ) -> None:
-    from suzka.attention.bounds import attention_candidate_capacity
+    from hiori.attention.bounds import attention_candidate_capacity
 
     count_limit = attention_candidate_capacity() if limit is None else limit
     root: dict[str, object] = {
@@ -885,12 +885,12 @@ def test_fresh_imports_do_not_load_runtime_or_model_modules() -> None:
 import importlib
 import sys
 for module in (
-    'suzka.attention.common',
-    'suzka.attention.contracts',
-    'suzka.attention.bounds',
+    'hiori.attention.common',
+    'hiori.attention.contracts',
+    'hiori.attention.bounds',
 ):
     importlib.import_module(module)
-for prefix in ('suzka.runtime', 'suzka.models', 'torch', 'transformers', 'suzka.scheduler'):
+for prefix in ('hiori.runtime', 'hiori.models', 'torch', 'transformers', 'hiori.scheduler'):
     assert not any(name == prefix or name.startswith(prefix + '.') for name in sys.modules), prefix
 """
     completed = subprocess.run(

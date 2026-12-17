@@ -24,15 +24,15 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-import suzka.api.server as server
+import hiori.api.server as server
 from dc4_kit import Rig
 from dc_kit import QuarantineAccessSpy, assert_trees_equal, tree_snapshot
-from suzka.config import Settings
-from suzka.models.dummy_provider import DummyProvider
-from suzka.runtime import AgentRuntimeStatus
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.degraded_continuation import DcState
-from suzka.runtime.event_journal import AbortOutcome, EventLifecycle
+from hiori.config import Settings
+from hiori.models.dummy_provider import DummyProvider
+from hiori.runtime import AgentRuntimeStatus
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.degraded_continuation import DcState
+from hiori.runtime.event_journal import AbortOutcome, EventLifecycle
 from test_r15_p1_owner_bridge import settings_in
 
 SERVING = DcState.SERVING
@@ -310,7 +310,7 @@ def test_s0c_r15_with_an_emptied_experience_store_does_not_loop_or_stop_the_subj
 def test_s0c_r16_with_an_emptied_experience_store_does_not_loop_or_stop_the_subject(
     tmp_path: Path, provider: SimpleNamespace
 ) -> None:
-    from suzka.r16.source_owner import _MotivationSourceRef
+    from hiori.r16.source_owner import _MotivationSourceRef
 
     settings = _settings(tmp_path, "continue")
     with TestClient(server.create_app(settings)) as client:
@@ -362,7 +362,7 @@ def test_s0c_r16_goal_adopted_on_an_experience_survives_that_experience_being_em
     from test_r16_u2a_source_owner import _Provider as R16Provider
     from test_r16_u2a_source_owner import _app as r16_app
     from test_r16_u2b_goal_owner import chat, preexisting_interest, x_id
-    from suzka.r16.goal_owner import _GoalSourceSelection
+    from hiori.r16.goal_owner import _GoalSourceSelection
 
     base = settings_in(tmp_path / "s0c-goal")
     base = base.model_copy(
@@ -430,8 +430,8 @@ def _semantic_orphan(settings: Settings) -> None:
     after any real Semantic consolidation)."""
 
     from dc4_kit import _semantic_participant, binding_for
-    from suzka.runtime.event_journal import TransactionKind
-    from suzka.runtime.transaction_coordinator import TransactionCoordinator
+    from hiori.runtime.event_journal import TransactionKind
+    from hiori.runtime.transaction_coordinator import TransactionCoordinator
 
     rig = Rig(settings.memory.persist_directory.parent, settings=settings, attach=True)
     try:
@@ -493,8 +493,8 @@ def test_s0c_a_semantic_quarantine_would_fail_every_chat_which_is_why_it_is_off(
     makes EVERY chat raise ``SemanticMemoryReadError``.  When the read path is
     changed by a design decision this test must be revisited, not deleted."""
 
-    from suzka.memory.dual_memory_system import SemanticMemoryReadError
-    from suzka.runtime import domain_quarantine
+    from hiori.memory.dual_memory_system import SemanticMemoryReadError
+    from hiori.runtime import domain_quarantine
 
     monkeypatch.setattr(
         domain_quarantine,

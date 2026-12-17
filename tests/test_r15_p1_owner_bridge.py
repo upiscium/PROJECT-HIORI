@@ -22,11 +22,11 @@ from experiments.r15_p1.owner_bridge import (
     save_test_root,
 )
 from experiments.r15_p1.protocol import audit_trial, run_trial
-from suzka.api.server import create_app
-from suzka.config import load_settings
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem, ExperienceStore
-from suzka.models.dummy_provider import DummyProvider
+from hiori.api.server import create_app
+from hiori.config import load_settings
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem, ExperienceStore
+from hiori.models.dummy_provider import DummyProvider
 
 REPO = Path(__file__).resolve().parents[1]
 CONFIG = REPO / "config.yaml"
@@ -228,7 +228,7 @@ def test_option_key_needs_exact_original_source_scope() -> None:
 def test_snapshot_injection_is_detected_by_existing_u1_parser(tmp_path: Path) -> None:
     # The actual Stage 1/2 fixture above verifies positive persistence;
     # this test rejects arbitrary bytes rather than silently repairing them.
-    from suzka.r15.contracts import NarrativeSelfState
+    from hiori.r15.contracts import NarrativeSelfState
 
     root = NarrativeSelfState(1, 0, (), (), None, ())
     file = tmp_path / "state.json"
@@ -242,7 +242,7 @@ def test_snapshot_injection_is_detected_by_existing_u1_parser(tmp_path: Path) ->
 
 
 def test_no_arbitrary_overwrite_of_synthetic_snapshot(tmp_path: Path) -> None:
-    from suzka.r15.contracts import NarrativeSelfState
+    from hiori.r15.contracts import NarrativeSelfState
 
     state = NarrativeSelfState(1, 0, (), (), None, ())
     file = tmp_path / "state.json"

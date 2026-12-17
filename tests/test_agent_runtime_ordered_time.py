@@ -8,10 +8,10 @@ from threading import Condition, Event, Lock, Thread, current_thread
 
 import pytest
 
-import suzka.runtime.agent_runtime as agent_runtime_module
-from suzka.attention.contracts import AttentionEvent
-from suzka.attention.system import AttentionRefreshResult, AttentionSystem
-from suzka.belief import (
+import hiori.runtime.agent_runtime as agent_runtime_module
+from hiori.attention.contracts import AttentionEvent
+from hiori.attention.system import AttentionRefreshResult, AttentionSystem
+from hiori.belief import (
     AdmissionReason,
     BeliefEvidence,
     BeliefEvidenceType,
@@ -19,9 +19,9 @@ from suzka.belief import (
     BeliefRecord,
     BeliefSubjectAdmission,
 )
-from suzka.memory import DualMemorySystem, MemoryContext
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.motivation.goal import (
+from hiori.memory import DualMemorySystem, MemoryContext
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalRecord,
     GoalRevisionOperation,
@@ -31,11 +31,11 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.motivation.goal_system import (
+from hiori.motivation.goal_system import (
     GoalMutationEvidence,
     GoalSystemEventOperation,
 )
-from suzka.runtime.agent_runtime import (
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventOutcome,
     AgentEventSource,
@@ -44,7 +44,7 @@ from suzka.runtime.agent_runtime import (
     AgentRuntimeAdmissionBlocked,
     AgentRuntimeStatus,
 )
-from suzka.runtime.main_loop import SuzkaMainLoop
+from hiori.runtime.main_loop import HioriMainLoop
 from test_attention_main_loop import _RecordingProvider, _settings
 
 
@@ -400,7 +400,7 @@ def test_real_chat_attention_belief_and_goal_keep_runtime_event_identity(
     provider = _RecordingProvider()
     memory = DualMemorySystem(settings)
     monkeypatch.setattr(memory, "retrieve_context", lambda _query: MemoryContext())
-    loop = SuzkaMainLoop(settings, provider, memory)
+    loop = HioriMainLoop(settings, provider, memory)
     capture = _EventCapture()
     initial_sequence = 80
     runtime = _make_runtime(capture, initial_sequence)

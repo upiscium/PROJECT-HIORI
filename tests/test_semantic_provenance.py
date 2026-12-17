@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.dual_memory_system import (
+from hiori.config import Settings, load_settings
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.dual_memory_system import (
     EpisodicMemoryFormatError,
     EpisodicMemoryReadError,
     SemanticMemoryFormatError,
 )
-from suzka.models import DummyProvider
+from hiori.models import DummyProvider
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"

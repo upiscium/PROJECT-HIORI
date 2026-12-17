@@ -27,7 +27,7 @@ and active Commitment, in canonical identity order, up to the projection's
 per-domain bound of 32. It does not rank or truncate active records. Its
 minimal schema omits evidence, histories, proofs, outcomes, and the Commitment
 subject. Projection and rendering are bounded by the schema-derived serialized
-and rendered byte limits in `suzka/motivation/projection.py`.
+and rendered byte limits in `hiori/motivation/projection.py`.
 
 | Projection bound | Maximum |
 | --- | ---: |

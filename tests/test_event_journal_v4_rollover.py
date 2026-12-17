@@ -14,7 +14,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from pydantic import ValidationError
 
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     CURRENT_EVENT_JOURNAL_SCHEMA_VERSION,
     EventJournal,
     EventJournalAppendError,
@@ -575,7 +575,7 @@ def test_v4_records_use_the_v4_hash_domain(tmp_path: Path) -> None:
         separators=(",", ":"),
     ).encode("utf-8")
     expected = hashlib.sha256(
-        b"PROJECT-SUZKA:event-journal:v4\0" + canonical
+        b"PROJECT-HIORI:event-journal:v4\0" + canonical
     ).hexdigest()
     assert record.record_hash == expected
     value.close()

@@ -18,11 +18,11 @@ from pydantic import BaseModel
 # The ports of the production service, its Caddy front and its neighbour.
 FORBIDDEN_PORTS = frozenset({8000, 8080, 8101})
 # Directories a harness root must never be, or be inside.
-PRODUCTION_ROOTS = (Path("/opt/project-suzka"), Path("/var/lib/suzka"), Path("/etc"))
+PRODUCTION_ROOTS = (Path("/opt/project-hiori"), Path("/var/lib/hiori"), Path("/etc"))
 MARKER_NAME = ".r20_throwaway"
-BASE_ENV = "SUZKA_R20_BASE"
+BASE_ENV = "HIORI_R20_BASE"
 JOURNAL_NAME = "event_journal.jsonl"
-CONFIG_ENV = "SUZKA_CONFIG_PATH"
+CONFIG_ENV = "HIORI_CONFIG_PATH"
 
 
 class GuardRefusal(Exception):
@@ -58,17 +58,17 @@ def _is_inside(path: Path, parent: Path) -> bool:
 
 def check_production_prefix(path: Path, *, repo: Path | None = None) -> Path:
     """Refuse a path that is, or is inside, a production location or the
-    repository's own ``.suzka``."""
+    repository's own ``.hiori``."""
 
     resolved = Path(os.path.realpath(path))
     for production in PRODUCTION_ROOTS:
         if _is_inside(resolved, Path(os.path.realpath(production))):
             raise GuardRefusal("PRODUCTION_PATH", str(production))
-    checkout = Path(os.path.realpath((repo or repo_root()) / ".suzka"))
+    checkout = Path(os.path.realpath((repo or repo_root()) / ".hiori"))
     if _is_inside(resolved, checkout):
         raise GuardRefusal("REPOSITORY_STATE_PATH", str(checkout))
     # The operator's own state directory, even when no journal exists there.
-    for home_state in {Path.home() / ".suzka", Path(os.path.realpath(Path.home() / ".suzka"))}:
+    for home_state in {Path.home() / ".hiori", Path(os.path.realpath(Path.home() / ".hiori"))}:
         if _is_inside(resolved, home_state):
             raise GuardRefusal("HOME_STATE_PATH", str(home_state))
     return resolved
@@ -81,7 +81,7 @@ def check_no_foreign_journal(path: Path) -> None:
 
     resolved = Path(os.path.realpath(path))
     for ancestor in (resolved, *resolved.parents):
-        for candidate in (ancestor / JOURNAL_NAME, ancestor / ".suzka" / JOURNAL_NAME):
+        for candidate in (ancestor / JOURNAL_NAME, ancestor / ".hiori" / JOURNAL_NAME):
             if os.path.lexists(candidate):
                 raise GuardRefusal("EXISTING_JOURNAL", str(candidate))
 
@@ -95,7 +95,7 @@ def check_not_production(path: Path, *, repo: Path | None = None) -> Path:
 
 
 def resolve_base(base: Path | str | None, environ: Mapping[str, str] | None = None) -> Path:
-    """The explicit base: argument, then ``$SUZKA_R20_BASE``, else a new
+    """The explicit base: argument, then ``$HIORI_R20_BASE``, else a new
     ``mkdtemp`` under ``/tmp``.  Never a production location."""
 
     import tempfile
@@ -103,7 +103,7 @@ def resolve_base(base: Path | str | None, environ: Mapping[str, str] | None = No
     env = os.environ if environ is None else environ
     chosen = base if base is not None else env.get(BASE_ENV)
     if chosen is None:
-        resolved = Path(tempfile.mkdtemp(prefix="suzka-r20-", dir="/tmp"))
+        resolved = Path(tempfile.mkdtemp(prefix="hiori-r20-", dir="/tmp"))
     else:
         resolved = Path(chosen)
         if not resolved.is_absolute():
