@@ -19,9 +19,14 @@ class LegacyDataDirectoryError(RuntimeError):
 
 
 def check_legacy_data_directory(paths: Iterable[Path], cwd: Path | None = None) -> None:
-    base = Path.cwd() if cwd is None else cwd
     uses_new = any(not p.is_absolute() and p.parts[:1] == (NEW_DIR,) for p in paths)
-    if uses_new and (base / LEGACY_DIR).is_dir() and not (base / NEW_DIR).exists():
+    if not uses_new:
+        return  # nothing relative to protect: no cwd lookup at all (a deleted cwd must not stop an app that never needed it)
+    try:
+        base = Path.cwd() if cwd is None else cwd
+    except OSError:
+        return  # the working directory is gone: relative paths cannot resolve to a legacy directory either
+    if (base / LEGACY_DIR).is_dir() and not (base / NEW_DIR).exists():
         raise LegacyDataDirectoryError(
             f"{base / LEGACY_DIR} exists but {base / NEW_DIR} does not, and the config uses {NEW_DIR}/... paths. Starting now would create an "
             f"EMPTY subject. Stop the service and move the data first: mv {LEGACY_DIR} {NEW_DIR} (see the rename runbook), "

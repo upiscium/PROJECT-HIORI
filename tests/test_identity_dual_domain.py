@@ -57,8 +57,8 @@ OLD = {
     "ledger": "suzka.identity.value-evidence-ledger/v1",
     "origin": "suzka.identity.origin/v1",
 }
-NEW = {k: v.replace("hiori.", "hiori.", 1) for k, v in OLD.items()}
-THIRD = {k: v.replace("hiori.", "other.", 1) for k, v in OLD.items()}
+NEW = {k: v.replace("suzka.", "hiori.", 1) for k, v in OLD.items()}
+THIRD = {k: v.replace("suzka.", "other.", 1) for k, v in OLD.items()}
 
 
 def _write(monkeypatch: pytest.MonkeyPatch, names: dict[str, str]) -> None:
