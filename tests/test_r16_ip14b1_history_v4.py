@@ -117,7 +117,7 @@ def _uuid(name: str) -> str:
 def _store(tmp_path: Path, *, r18: bool = False, r19: bool = True, holds: bool = True, pages: int = PAGES) -> SubjectHistoryStore:
     store = SubjectHistoryStore.create(
         _private_dir(tmp_path) / "subject_history.sqlite3",
-        subject_id="hiori",
+        subject_id="suzka",
         journal_lineage_id="lineage-1",
         max_page_count=pages,
         r18_enabled=r18,
@@ -245,7 +245,7 @@ def test_startup_names_the_migration_for_a_v3_store(tmp_path: Path) -> None:
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with pytest.raises(HistoryAdoptionError, match="v3.*history_migration"):
-            open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
+            open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
     assert path.exists()

@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-_SEAL_DOMAIN = b"HIORI:R15:P0:BENCHMARK-SEAL:V1\0"
+_SEAL_DOMAIN = b"SUZKA:R15:P0:BENCHMARK-SEAL:V1\0"
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
 _TOPICS = (
     ("費用", "初期費用を抑える", "保守費用を抑える", "運用の透明性を高める"),

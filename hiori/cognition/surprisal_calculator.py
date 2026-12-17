@@ -21,7 +21,7 @@ from hiori.models import ModelProvider
 MODEL_KEY_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0"
 MODEL_KEY_DOMAINS: Final[tuple[bytes, ...]] = (
     b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
-    b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
+    b"PROJECT-HIORI:R10:CALIBRATION-MODEL:V1\0",
 )
 _MODEL_KEY_PATTERN: Final[re.Pattern[str]] = re.compile(r"model\.[0-9a-f]{64}")
 _MAX_APPROVED_KEYS: Final[int] = 64

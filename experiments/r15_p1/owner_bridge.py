@@ -52,7 +52,7 @@ from hiori.r15.contracts import (
 from hiori.runtime.event_journal import EventJournal, EventLifecycle, EventJournalError
 
 ZERO_DIGEST = "0" * 64
-DOMAIN = b"HIORI:R15:P1b:EXPERIMENTAL-OPTION:V1\0"
+DOMAIN = b"SUZKA:R15:P1b:EXPERIMENTAL-OPTION:V1\0"
 AUTHORITATIVE = False  # deliberately never an R15 owner or SourceSetVerified
 MAX_TEST_EXPERIENCES = 16
 

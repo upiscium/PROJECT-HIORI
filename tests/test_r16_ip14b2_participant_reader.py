@@ -610,7 +610,7 @@ def _open(path: Path, caplog: pytest.LogCaptureFixture, **switches: bool) -> tup
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with caplog.at_level(logging.WARNING, logger="hiori.r16.history_adoption"):
-            store = open_or_create_store(_Journal(), path, subject_id="hiori", max_page_count=PAGES, **switches)  # type: ignore[arg-type]
+            store = open_or_create_store(_Journal(), path, subject_id="suzka", max_page_count=PAGES, **switches)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
     return store, [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"]
@@ -698,7 +698,7 @@ def test_the_r07_world_starts_switched_off_and_still_reads(tmp_path: Path, caplo
     world.store.close()
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="hiori.r16.history_adoption"):
-        store = open_or_create_store(world.journal, path, subject_id="hiori", max_page_count=PAGES)
+        store = open_or_create_store(world.journal, path, subject_id="suzka", max_page_count=PAGES)
     assert [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"] == ["R19_RECORDS_PRESENT_BUT_DISABLED"]
     world.store = store
     coordinator = StartupReconciliationCoordinator(
