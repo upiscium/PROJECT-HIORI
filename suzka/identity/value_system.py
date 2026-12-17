@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from types import MappingProxyType
-from typing import ClassVar, Final, TypeVar, cast
+from typing import Any, ClassVar, Final, TypeVar, cast
 
 from suzka.identifiers import validate_identifier
 from suzka.identity.origin import (
@@ -18,6 +18,7 @@ from suzka.identity.origin import (
     OriginActor,
     OriginInputKind,
     ValueAdmissionStatus,
+    provenance_basis,
 )
 from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
 
@@ -65,13 +66,19 @@ __all__ = [
     "canonical_revision_record_payload",
     "canonical_seed_payload",
     "canonical_value_state_payload",
+    "RecordDomainMismatch",
+    "accepted_record_domains",
+    "build_revision_record_matching",
     "evidence_ledger_digest",
+    "evidence_ledger_digest_matches",
     "recompute_revision_record_digest",
     "recompute_seed_contract_digest",
+    "seed_contract_digest_matches",
     "validate_seed_contract_digest",
     "validate_revision_record_digest",
     "validate_value_history_immutable_basis",
     "value_state_digest",
+    "value_state_digest_matches",
 ]
 
 
@@ -138,11 +145,47 @@ _MAX_APPLIED_EVIDENCE_REFS: Final = VALUE_MAX_APPLIED_EVIDENCE_REFS
 _MAX_OPPOSITION_COUNT: Final = VALUE_MAX_OPPOSITION_COUNT
 _PROMPT_CONCEPT_MAX_BYTES: Final = 256
 _EVENT_UPDATE_BUDGET: Final = 0.10
+# Dual-read rename phase.  The ``_*_DOMAIN`` constants are the single WRITE
+# constants (what new digests are derived under).  The ``_*_DOMAINS`` tuples
+# are every domain verification accepts; they are independent of the write
+# constants, so flipping a write constant never narrows what can be read.
+# A stored digest is accepted when it matches under ANY accepted domain,
+# evaluated per record (a chain may mix the two), and never under a third.
 _SEED_DOMAIN: Final = "suzka.identity.value-seed/v1"
 _STATE_DOMAIN: Final = "suzka.identity.value-state/v1"
 _RECORD_DOMAIN: Final = "suzka.identity.value-revision/v1"
 _GENESIS_DOMAIN: Final = "suzka.identity.value-genesis/v1"
 _LEDGER_DOMAIN: Final = "suzka.identity.value-evidence-ledger/v1"
+_SEED_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.value-seed/v1",
+    "hiori.identity.value-seed/v1",
+)
+_STATE_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.value-state/v1",
+    "hiori.identity.value-state/v1",
+)
+_RECORD_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.value-revision/v1",
+    "hiori.identity.value-revision/v1",
+)
+_GENESIS_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.value-genesis/v1",
+    "hiori.identity.value-genesis/v1",
+)
+_LEDGER_DOMAINS: Final[tuple[str, ...]] = (
+    "suzka.identity.value-evidence-ledger/v1",
+    "hiori.identity.value-evidence-ledger/v1",
+)
+
+
+def _domain_bytes(domain: str) -> bytes:
+    return domain.encode("ascii") + b"\0"
+
+
+def accepted_record_domains() -> tuple[str, ...]:
+    """Revision-record digest domains accepted by verification."""
+
+    return _RECORD_DOMAINS
 
 
 _ValueEnum = TypeVar("_ValueEnum", bound=Enum)
@@ -507,7 +550,9 @@ def _state_fields(value: ValueState) -> dict[str, object]:
     }
 
 
-def canonical_value_state_payload(value: ValueState) -> bytes:
+def canonical_value_state_payload(
+    value: ValueState, domain: str | None = None
+) -> bytes:
     """Return canonical, domain-separated bytes for one current Value state."""
 
     if not isinstance(value, ValueState):
@@ -515,17 +560,26 @@ def canonical_value_state_payload(value: ValueState) -> bytes:
     encoded = json.dumps(
         _state_fields(value), ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("ascii")
-    return _STATE_DOMAIN.encode("ascii") + b"\0" + encoded
+    return _domain_bytes(_STATE_DOMAIN if domain is None else domain) + encoded
 
 
-def value_state_digest(value: ValueState) -> str:
-    """Return the content address of all authoritative current Value fields."""
+def value_state_digest(value: ValueState, domain: str | None = None) -> str:
+    """Return the content address of all authoritative current Value fields.
 
-    return hashlib.sha256(canonical_value_state_payload(value)).hexdigest()
+    Without ``domain`` this is the write-side digest.
+    """
+
+    return hashlib.sha256(canonical_value_state_payload(value, domain)).hexdigest()
+
+
+def value_state_digest_matches(value: ValueState, digest: str) -> bool:
+    """True when ``digest`` is the state digest under ANY accepted domain."""
+
+    return any(value_state_digest(value, d) == digest for d in _STATE_DOMAINS)
 
 
 def canonical_evidence_ledger_payload(
-    value_id: str, evidence_refs: tuple[str, ...]
+    value_id: str, evidence_refs: tuple[str, ...], domain: str | None = None
 ) -> bytes:
     """Return canonical bytes authenticating one complete evidence ledger."""
 
@@ -537,15 +591,28 @@ def canonical_evidence_ledger_payload(
         sort_keys=True,
         separators=(",", ":"),
     ).encode("ascii")
-    return _LEDGER_DOMAIN.encode("ascii") + b"\0" + encoded
+    return _domain_bytes(_LEDGER_DOMAIN if domain is None else domain) + encoded
 
 
-def evidence_ledger_digest(value_id: str, evidence_refs: tuple[str, ...]) -> str:
+def evidence_ledger_digest(
+    value_id: str, evidence_refs: tuple[str, ...], domain: str | None = None
+) -> str:
     """Return the content address of one complete bounded evidence ledger."""
 
     return hashlib.sha256(
-        canonical_evidence_ledger_payload(value_id, evidence_refs)
+        canonical_evidence_ledger_payload(value_id, evidence_refs, domain)
     ).hexdigest()
+
+
+def evidence_ledger_digest_matches(
+    value_id: str, evidence_refs: tuple[str, ...], digest: str
+) -> bool:
+    """True when ``digest`` is the ledger digest under ANY accepted domain."""
+
+    return any(
+        evidence_ledger_digest(value_id, evidence_refs, d) == digest
+        for d in _LEDGER_DOMAINS
+    )
 
 
 class ValueDomainError(ValueError):
@@ -630,7 +697,9 @@ def _seed_fields(seed: ValueSeedDeclaration) -> dict[str, object]:
     }
 
 
-def canonical_seed_payload(seed: ValueSeedDeclaration) -> bytes:
+def canonical_seed_payload(
+    seed: ValueSeedDeclaration, domain: str | None = None
+) -> bytes:
     """Return the domain-separated canonical seed declaration bytes."""
 
     if not isinstance(seed, ValueSeedDeclaration):
@@ -638,17 +707,28 @@ def canonical_seed_payload(seed: ValueSeedDeclaration) -> bytes:
     encoded = json.dumps(
         _seed_fields(seed), ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("ascii")
-    return _SEED_DOMAIN.encode("ascii") + b"\0" + encoded
+    return _domain_bytes(_SEED_DOMAIN if domain is None else domain) + encoded
 
 
-def recompute_seed_contract_digest(seed: ValueSeedDeclaration) -> str:
-    return hashlib.sha256(canonical_seed_payload(seed)).hexdigest()
+def recompute_seed_contract_digest(
+    seed: ValueSeedDeclaration, domain: str | None = None
+) -> str:
+    """Return the seed digest; without ``domain`` this is the write-side digest."""
+
+    return hashlib.sha256(canonical_seed_payload(seed, domain)).hexdigest()
+
+
+def seed_contract_digest_matches(seed: ValueSeedDeclaration, digest: object) -> bool:
+    """True when ``digest`` is the seed digest under ANY accepted domain."""
+
+    return isinstance(digest, str) and any(
+        recompute_seed_contract_digest(seed, d) == digest for d in _SEED_DOMAINS
+    )
 
 
 def validate_seed_contract_digest(seed: ValueSeedDeclaration, digest: str) -> str:
     _validate_seed_digest_format(digest)
-    expected = recompute_seed_contract_digest(seed)
-    if digest != expected:
+    if not seed_contract_digest_matches(seed, digest):
         raise ValueError("seed_contract_digest does not match the seed declaration")
     return digest
 
@@ -691,11 +771,16 @@ class ValueProposal(ValueEvidence):
     """A bounded observation; no method here applies it to ValueState."""
 
 
-def _genesis_digest(value_id: str) -> str:
+def _genesis_digest(value_id: str, domain: str | None = None) -> str:
     validate_identifier(value_id)
     return hashlib.sha256(
-        _GENESIS_DOMAIN.encode("ascii") + b"\0" + value_id.encode("ascii")
+        _domain_bytes(_GENESIS_DOMAIN if domain is None else domain)
+        + value_id.encode("ascii")
     ).hexdigest()
+
+
+def _is_genesis_digest(value_id: str, digest: str) -> bool:
+    return any(_genesis_digest(value_id, d) == digest for d in _GENESIS_DOMAINS)
 
 
 def _canonical_record_fields(record: ValueRevisionRecord) -> dict[str, object]:
@@ -717,8 +802,13 @@ def _canonical_record_fields(record: ValueRevisionRecord) -> dict[str, object]:
     }
 
 
-def canonical_revision_record_payload(record: ValueRevisionRecord) -> bytes:
-    """Return canonical, domain-separated bytes for a revision record."""
+def canonical_revision_record_payload(
+    record: ValueRevisionRecord, domain: str | None = None
+) -> bytes:
+    """Return canonical, domain-separated bytes for a revision record.
+
+    ``domain`` defaults to the record's own domain, else the write domain.
+    """
 
     if not isinstance(record, ValueRevisionRecord):
         raise TypeError("record must be a ValueRevisionRecord")
@@ -728,16 +818,22 @@ def canonical_revision_record_payload(record: ValueRevisionRecord) -> bytes:
         sort_keys=True,
         separators=(",", ":"),
     ).encode("ascii")
-    return _RECORD_DOMAIN.encode("ascii") + b"\0" + encoded
+    if domain is None:
+        domain = record.record_domain
+    return _domain_bytes(_RECORD_DOMAIN if domain is None else domain) + encoded
 
 
-def recompute_revision_record_digest(record: ValueRevisionRecord) -> str:
-    return hashlib.sha256(canonical_revision_record_payload(record)).hexdigest()
+def recompute_revision_record_digest(
+    record: ValueRevisionRecord, domain: str | None = None
+) -> str:
+    return hashlib.sha256(canonical_revision_record_payload(record, domain)).hexdigest()
 
 
 def validate_revision_record_digest(record: ValueRevisionRecord) -> str:
-    expected = recompute_revision_record_digest(record)
-    if record.record_digest != expected:
+    if not any(
+        record.record_digest == recompute_revision_record_digest(record, d)
+        for d in _RECORD_DOMAINS
+    ):
         raise ValueError("record_digest does not match the immutable revision record")
     return record.record_digest
 
@@ -760,6 +856,7 @@ class ValueRevisionRecord:
     recorded_at: datetime
     previous_record_digest: str | None = None
     target_revision: int | None = None
+    record_domain: str | None = field(default=None, repr=False, compare=False)
     record_digest: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -793,10 +890,12 @@ class ValueRevisionRecord:
         _validate_sha256_digest(self.after_digest, "after_digest")
         if (
             self.operation is ValueRevisionOperation.ADMISSION
-            and self.before_digest != _genesis_digest(self.value_id)
+            and not _is_genesis_digest(self.value_id, self.before_digest)
         ):
             raise ValueError("admission records must use their deterministic genesis digest")
-        if self.after_digest != value_state_digest(self.after_state_projection):
+        if not value_state_digest_matches(
+            self.after_state_projection, self.after_digest
+        ):
             raise ValueError("after_digest does not match the after-state projection")
         _validate_sha256_digest(self.origin_id, "origin_id")
         refs = _refs(self.evidence_refs, "evidence_refs")
@@ -808,11 +907,39 @@ class ValueRevisionRecord:
         _validate_utc_datetime(self.recorded_at)
         if self.previous_record_digest is not None:
             _validate_sha256_digest(self.previous_record_digest, "previous_record_digest")
+        record_domain = _RECORD_DOMAIN if self.record_domain is None else self.record_domain
+        if record_domain not in _RECORD_DOMAINS:
+            raise ValueError("record_domain is not an accepted record domain")
+        object.__setattr__(self, "record_domain", record_domain)
         object.__setattr__(
             self,
             "record_digest",
-            hashlib.sha256(canonical_revision_record_payload(self)).hexdigest(),
+            hashlib.sha256(
+                canonical_revision_record_payload(self, record_domain)
+            ).hexdigest(),
         )
+
+
+class RecordDomainMismatch(ValueError):
+    """The stored record digest matches no accepted record domain."""
+
+
+def build_revision_record_matching(
+    record_digest: str, **fields: Any
+) -> ValueRevisionRecord:
+    """Build a record whose digest equals ``record_digest`` under some accepted domain.
+
+    For decoders: stored records carry no domain marker, so each accepted
+    domain is tried per record; a third domain is rejected.
+    """
+
+    for domain in _RECORD_DOMAINS:
+        record = ValueRevisionRecord(record_domain=domain, **fields)
+        if record.record_digest == record_digest:
+            return record
+    raise RecordDomainMismatch(
+        "record_digest does not match the immutable revision record"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -877,7 +1004,7 @@ class ValueRevisionHistory:
                 raise ValueError("revision history has a discontinuous state digest")
             if previous_record is None and self.history_anchor_revision is None:
                 if record.operation is ValueRevisionOperation.ADMISSION:
-                    if record.before_digest != _genesis_digest(self.value_id):
+                    if not _is_genesis_digest(self.value_id, record.before_digest):
                         raise ValueError("admission record does not begin at its genesis digest")
                 elif record.from_revision != 0:
                     raise ValueError("ordinary history must begin at revision zero")
@@ -942,7 +1069,7 @@ def _immutable_value_state_basis(value: ValueState) -> tuple[object, ...]:
         origin.context_id,
         origin.event_sequence,
         origin.confidence,
-        origin.origin_id,
+        provenance_basis(origin),
     )
 
 
@@ -1262,8 +1389,9 @@ class ValueSystem:
                     )
                 except (TypeError, ValueError) as exc:
                     raise ValueDomainError("restore evidence ledger digest is invalid") from exc
-                expected_digest = evidence_ledger_digest(key, ledger_map[key])
-                if checked_digest != expected_digest:
+                if not evidence_ledger_digest_matches(
+                    key, ledger_map[key], checked_digest
+                ):
                     raise ValueDomainError(
                         "restore evidence ledger digest does not match its ledger"
                     )
@@ -1450,11 +1578,24 @@ class ValueSystem:
         _next_revision(before.revision)
         history = self._histories[before.value_id]
         previous = history.last_record
+        # Chain on the digest already stored for ``before`` (it may use the
+        # other accepted domain); recompute only when nothing is stored.
+        stored_before = (
+            previous.after_digest
+            if previous is not None
+            else history.history_anchor_state_digest
+        )
+        before_digest = (
+            stored_before
+            if stored_before is not None
+            and value_state_digest_matches(before, stored_before)
+            else value_state_digest(before)
+        )
         return ValueRevisionRecord(
             value_id=before.value_id,
             from_revision=before.revision,
             to_revision=after.revision,
-            before_digest=value_state_digest(before),
+            before_digest=before_digest,
             after_state_projection=after,
             after_digest=value_state_digest(after),
             operation=operation,
@@ -1887,7 +2028,7 @@ class ValueSystem:
                 existing.origin.actor is OriginActor.SYSTEM
                 and existing.origin.input_kind is OriginInputKind.CONFIG_SEED
                 and existing.origin.admission is ValueAdmissionStatus.SYSTEM_AUTHORIZED
-                and existing.seed_contract_digest == seed_digest
+                and seed_contract_digest_matches(seed, existing.seed_contract_digest)
             ):
                 return ValueMutationResult(
                     status=ValueMutationStatus.IDEMPOTENT,
@@ -2073,8 +2214,9 @@ class ValueSystem:
                 raise ValueDomainError("applied evidence ledger is not canonical")
             for evidence_ref in ledger:
                 validate_identifier(evidence_ref)
-            expected_ledger_digest = evidence_ledger_digest(value_id, ledger)
-            if self._evidence_ledger_digests[value_id] != expected_ledger_digest:
+            if not evidence_ledger_digest_matches(
+                value_id, ledger, self._evidence_ledger_digests[value_id]
+            ):
                 raise ValueDomainError("evidence ledger digest does not match its ledger")
             if not set(value.evidence_refs) <= set(ledger):
                 raise ValueDomainError("current Value evidence is missing from its ledger")
@@ -2088,7 +2230,7 @@ class ValueSystem:
                     raise ValueDomainError(
                         "current Value does not match the last retained state projection"
                     )
-                if value_state_digest(value) != last.after_digest:
+                if not value_state_digest_matches(value, last.after_digest):
                     raise ValueDomainError("current Value digest does not match retained history")
                 for record in history.records:
                     if not set(record.evidence_refs) <= set(ledger):

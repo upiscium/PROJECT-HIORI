@@ -5,6 +5,10 @@ from suzka.identity.origin import (
     OriginActor,
     OriginInputKind,
     ValueAdmissionStatus,
+    OriginDomainMismatch,
+    accepted_origin_domains,
+    build_origin_matching,
+    origin_id_matches,
     recompute_origin_id,
     validate_origin_id,
 )
@@ -40,9 +44,11 @@ from suzka.identity.value_system import (
     evidence_ledger_digest,
     recompute_revision_record_digest,
     recompute_seed_contract_digest,
+    seed_contract_digest_matches,
     validate_revision_record_digest,
     validate_seed_contract_digest,
     value_state_digest,
+    value_state_digest_matches,
 )
 
 __all__ = [
@@ -79,11 +85,17 @@ __all__ = [
     "canonical_seed_payload",
     "canonical_value_state_payload",
     "evidence_ledger_digest",
+    "OriginDomainMismatch",
+    "accepted_origin_domains",
+    "build_origin_matching",
+    "origin_id_matches",
     "recompute_origin_id",
     "recompute_revision_record_digest",
     "recompute_seed_contract_digest",
+    "seed_contract_digest_matches",
     "validate_origin_id",
     "validate_revision_record_digest",
     "validate_seed_contract_digest",
     "value_state_digest",
+    "value_state_digest_matches",
 ]

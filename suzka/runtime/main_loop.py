@@ -34,6 +34,7 @@ from suzka.cognition import (
     LossMeasurement,
     SurprisalCalculator,
     model_key,
+    model_key_aliases,
 )
 from suzka.attention.common import canonical_json
 from suzka.config import Settings
@@ -471,12 +472,21 @@ class SuzkaMainLoop:
                 }
             )
         )
+        restorable_keys = tuple(
+            sorted(
+                {
+                    *model_key_aliases(settings.model.provider, settings.model.primary_id),
+                    *model_key_aliases(settings.model.provider, settings.model.fallback_id),
+                }
+            )
+        )
         if loss_calibration is None:
             self.loss_calibration = LossCalibration(
                 approved_keys,
                 initial_baseline=settings.emotion.baseline_surprisal,
                 initial_scale=settings.appraisal.initial_loss_scale,
                 minimum_scale=settings.appraisal.minimum_loss_scale,
+                restorable_keys=restorable_keys,
             )
         else:
             if not isinstance(loss_calibration, LossCalibration):

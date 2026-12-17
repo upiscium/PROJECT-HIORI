@@ -14,6 +14,7 @@ from suzka.cognition.surprisal_calculator import (
     LossMeasurement,
     SurprisalCalculator,
     model_key,
+    model_key_aliases,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "LossMeasurement",
     "SurprisalCalculator",
     "model_key",
+    "model_key_aliases",
 ]

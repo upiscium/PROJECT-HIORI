@@ -72,7 +72,15 @@ R13_AGENT_STATE_CAP_BYTES: Final = 128 * 1024 * 1024
 R12_BELIEF_SCHEMA_MAX_BYTES: Final = 47_541_622
 
 R13_REFERENCE_DOMAIN: Final = b"PROJECT-SUZKA:R13:REFERENCE:V1\0"
+# Dual-read rename phase: single WRITE constant plus the accepted tuple.
+# NOTE: unlike the R10 calibration key, this key feeds persisted R13
+# ``candidate_digest`` values (IDs, sort order, receipt input digests); do
+# not flip the write constant without a persisted domain marker.
 R13_MODEL_KEY_DOMAIN: Final = b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0"
+R13_MODEL_KEY_DOMAINS: Final[tuple[bytes, ...]] = (
+    b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
+    b"PROJECT-HIORI:R10:CALIBRATION-MODEL:V1\0",
+)
 _DIGEST_PATTERN: Final = re.compile(r"[0-9a-f]{64}\Z")
 _MODEL_KEY_PATTERN: Final = re.compile(r"model\.[0-9a-f]{64}\Z")
 
@@ -110,7 +118,9 @@ def _model_identity_part(value: object, name: str) -> str:
     return value
 
 
-def model_identity_key(provider_name: str, model_id: str) -> str:
+def model_identity_key(
+    provider_name: str, model_id: str, domain: bytes | None = None
+) -> str:
     """Derive the same opaque model key used by the R10 evidence contract."""
 
     provider = _model_identity_part(provider_name, "provider_name")
@@ -120,7 +130,19 @@ def model_identity_key(provider_name: str, model_id: str) -> str:
         ensure_ascii=False,
         separators=(",", ":"),
     ).encode("utf-8")
-    return "model." + hashlib.sha256(R13_MODEL_KEY_DOMAIN + identity).hexdigest()
+    chosen = R13_MODEL_KEY_DOMAIN if domain is None else domain
+    return "model." + hashlib.sha256(chosen + identity).hexdigest()
+
+
+def model_identity_key_aliases(provider_name: str, model_id: str) -> tuple[str, ...]:
+    """Return the key under every accepted domain, write-domain key first."""
+
+    keys = [model_identity_key(provider_name, model_id)]
+    for domain in R13_MODEL_KEY_DOMAINS:
+        key = model_identity_key(provider_name, model_id, domain)
+        if key not in keys:
+            keys.append(key)
+    return tuple(keys)
 
 
 @dataclass(frozen=True, slots=True)
@@ -642,6 +664,7 @@ __all__ = [
     "R13_MAX_TEXT_CODEPOINTS",
     "R13_REFERENCE_DOMAIN",
     "R13_MODEL_KEY_DOMAIN",
+    "R13_MODEL_KEY_DOMAINS",
     "R13_SCHEMA_VERSION",
     "R13EvidenceReference",
     "R13Reference",
@@ -666,5 +689,6 @@ __all__ = [
     "validate_digest",
     "validate_model_key",
     "model_identity_key",
+    "model_identity_key_aliases",
     "validate_revision_suffix",
 ]

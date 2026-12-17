@@ -15,7 +15,14 @@ from suzka.limits import MAX_CALIBRATION_SAMPLE_COUNT
 from suzka.models import ModelProvider
 
 
+# Dual-read rename phase: ``MODEL_KEY_DOMAIN`` is the single WRITE constant;
+# ``MODEL_KEY_DOMAINS`` lists every domain under which a persisted calibration
+# key may have been derived (independent of the write constant).
 MODEL_KEY_DOMAIN: Final[bytes] = b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0"
+MODEL_KEY_DOMAINS: Final[tuple[bytes, ...]] = (
+    b"PROJECT-SUZKA:R10:CALIBRATION-MODEL:V1\0",
+    b"PROJECT-HIORI:R10:CALIBRATION-MODEL:V1\0",
+)
 _MODEL_KEY_PATTERN: Final[re.Pattern[str]] = re.compile(r"model\.[0-9a-f]{64}")
 _MAX_APPROVED_KEYS: Final[int] = 64
 
@@ -35,16 +42,31 @@ def _validate_identity_part(value: object, name: str) -> str:
     return value
 
 
-def model_key(provider_name: str, model_id: str) -> str:
-    """Derive an opaque stable key from configured provider/model identity."""
+def model_key(provider_name: str, model_id: str, domain: bytes | None = None) -> str:
+    """Derive an opaque stable key from configured provider/model identity.
+
+    Without ``domain`` this is the write-side key.
+    """
 
     provider = _validate_identity_part(provider_name, "provider_name")
     model = _validate_identity_part(model_id, "model_id")
     canonical_identity = json.dumps(
         [provider, model], ensure_ascii=False, separators=(",", ":")
     ).encode("utf-8")
-    digest = hashlib.sha256(MODEL_KEY_DOMAIN + canonical_identity).hexdigest()
+    chosen = MODEL_KEY_DOMAIN if domain is None else domain
+    digest = hashlib.sha256(chosen + canonical_identity).hexdigest()
     return f"model.{digest}"
+
+
+def model_key_aliases(provider_name: str, model_id: str) -> tuple[str, ...]:
+    """Return the key under every accepted domain, write-domain key first."""
+
+    keys = [model_key(provider_name, model_id)]
+    for domain in MODEL_KEY_DOMAINS:
+        key = model_key(provider_name, model_id, domain)
+        if key not in keys:
+            keys.append(key)
+    return tuple(keys)
 
 
 def _finite_number(value: object, name: str) -> float:
@@ -182,6 +204,7 @@ class LossCalibration:
         initial_baseline: float,
         initial_scale: float,
         minimum_scale: float,
+        restorable_keys: Iterable[str] = (),
     ) -> None:
         if isinstance(approved_keys, (str, bytes)):
             raise TypeError("approved_keys must be an iterable of model keys")
@@ -200,6 +223,16 @@ class LossCalibration:
         if scale <= 0.0 or minimum <= 0.0:
             raise ValueError("calibration scales must be positive")
         self._approved = frozenset(canonical_keys)
+        # Alias keys (same model under another accepted domain) which a
+        # persisted snapshot may carry; accepted by restore_exact only.
+        if isinstance(restorable_keys, (str, bytes)):
+            raise TypeError("restorable_keys must be an iterable of model keys")
+        extra = tuple(sorted(set(restorable_keys)))
+        if len(extra) > _MAX_APPROVED_KEYS or any(
+            not _is_model_key(key) for key in extra
+        ):
+            raise ValueError("restorable keys must be bounded opaque model keys")
+        self._restorable = self._approved | frozenset(extra)
         self._initial_baseline = baseline
         self._initial_scale = scale
         self._minimum_scale = minimum
@@ -229,7 +262,7 @@ class LossCalibration:
             _validate_calibration_values(
                 entry.model_key, entry.count, entry.mean, entry.m2
             )
-            if entry.model_key not in self._approved:
+            if entry.model_key not in self._restorable:
                 raise ValueError("calibration entry uses an unapproved key")
             if previous_key is not None and entry.model_key <= previous_key:
                 raise ValueError("calibration state must be strictly ordered")
