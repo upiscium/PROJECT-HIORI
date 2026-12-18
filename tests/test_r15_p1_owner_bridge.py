@@ -86,6 +86,9 @@ def settings_in(root: Path):
     settings = load_settings(CONFIG)
     return settings.model_copy(
         update={
+            # The subject id of a SubjectHistory store is project.name at creation.  Tests that run the pre-rename code against the
+            # same root (test_r16_ip14b1 / ip14b2) need the same subject, so these settings keep the old project name.
+            "project": settings.project.model_copy(update={"name": "PROJECT-SUZKA"}),
             "memory": settings.memory.model_copy(
                 update={
                     "persist_directory": root / "chroma",
