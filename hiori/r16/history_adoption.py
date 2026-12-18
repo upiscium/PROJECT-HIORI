@@ -159,8 +159,13 @@ def open_or_create_store(
     r18_enabled: bool = False,
     r19_enabled: bool = False,
     plan_hold_receipts: bool = False,
+    accepted_subject_ids: tuple[str, ...] = (),
 ) -> SubjectHistoryStore:
     """Open the store, creating it PROVISIONAL only before adoption.
+
+    ``accepted_subject_ids``: additional identities an EXISTING store may carry (the project rename: a store created
+    when the subject was called ``PROJECT-SUZKA`` stays that subject; its stored id is never rewritten).  A NEW store
+    always gets ``subject_id``.
 
     IP-14a: a v1, v2 or v3 store stops startup until the explicit migration ran
     (§11-1).  IP-16b (#411 D1 r3 §6) replaced IP-14a-1's refusal of a store
@@ -198,7 +203,7 @@ def open_or_create_store(
         raise HistoryAdoptionError("SubjectHistory store is not trusted") from error
     else:
         try:
-            if store.meta().subject_id != subject_id:
+            if store.meta().subject_id not in (subject_id, *accepted_subject_ids):
                 raise HistoryAdoptionError("SubjectHistory store belongs to another subject")
             if adopted is None:
                 require_adoptable(store, inspection)

@@ -38,7 +38,7 @@ from hiori.api.context_read_model import (
 )
 from hiori.chat_log import ChatLogUnavailable
 from hiori.config import Settings, get_settings
-from hiori.config.legacy_data_guard import check_legacy_data_directory
+from hiori.config.legacy_data_guard import LEGACY_SUBJECT_IDS, check_legacy_data_directory
 from hiori.config.schema import require_approval_binding
 from hiori.identity import ValueConflictDefinition
 from hiori.learning import AdapterRegistry, SleepCycleManager
@@ -2031,6 +2031,7 @@ def _open_subject_history(
             journal,
             path.parent.absolute() / path.name,
             subject_id=app_settings.project.name,
+            accepted_subject_ids=LEGACY_SUBJECT_IDS,
             max_page_count=settings.max_page_count,
             r18_enabled=app_settings.r18.enabled,
             r19_enabled=app_settings.r19.enabled,

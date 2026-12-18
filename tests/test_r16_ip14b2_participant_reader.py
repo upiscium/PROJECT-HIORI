@@ -722,15 +722,15 @@ import json, logging, sys
 sys.path[:0] = [{code!r}, {tests!r}]
 from pathlib import Path
 from fastapi.testclient import TestClient
-from suzka.r16.history_reader import SubjectHistoryReader
+from {pkg}.r16.history_reader import SubjectHistoryReader
 from test_r16_ip10_decision_issuer import _app, _issue, _settings
 from test_r16_u3a_plan_preview import _qualified_goal
 
 logs = []
 class _Capture(logging.Handler):
     def emit(self, record):
-        if record.name.startswith("suzka.r16") and record.levelno >= logging.WARNING:
-            logs.append([record.name, record.levelname, record.getMessage()])
+        if record.name.startswith("{pkg}.r16") and record.levelno >= logging.WARNING:
+            logs.append([record.name.split(".", 1)[1], record.levelname, record.getMessage()])  # the package prefix differs across the rename
 logging.getLogger().addHandler(_Capture())
 
 def result(value):
@@ -783,7 +783,8 @@ def _code(tmp_path: Path) -> Path:
 
 
 def _run(code: Path, root: Path, gid: str | None = None, *, issue: bool = True, tag: str = "read") -> dict[str, Any]:
-    script = _SCENARIO.format(code=str(code), tests=str(code / "tests"), root=str(root), gid=gid, issue=issue, tag=tag)
+    pkg = "hiori" if (code / "hiori").is_dir() else "suzka"  # the archived BASE commit predates the rename
+    script = _SCENARIO.format(pkg=pkg, code=str(code), tests=str(code / "tests"), root=str(root), gid=gid, issue=issue, tag=tag)
     completed = subprocess.run([sys.executable, "-I", "-c", script], cwd=code, check=False, capture_output=True, text=True)
     assert completed.returncode == 0, completed.stderr[-4000:]
     return json.loads(completed.stdout.strip().splitlines()[-1])

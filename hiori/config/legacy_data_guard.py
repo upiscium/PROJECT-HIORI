@@ -12,6 +12,9 @@ from pathlib import Path
 
 NEW_DIR = ".hiori"
 LEGACY_DIR = ".suzka"
+# The subject id of an existing SubjectHistory store is the config's project.name AT CREATION.  Stores created before the rename carry
+# this id; it is never rewritten (the subject is the same subject), so a store carrying it is accepted whatever project.name says now.
+LEGACY_SUBJECT_IDS = ("PROJECT-SUZKA",)
 
 
 class LegacyDataDirectoryError(RuntimeError):
