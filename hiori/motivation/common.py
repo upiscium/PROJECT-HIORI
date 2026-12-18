@@ -135,7 +135,11 @@ def model_identity_key(
 
 
 def model_identity_key_aliases(provider_name: str, model_id: str) -> tuple[str, ...]:
-    """Return the key under every accepted domain, write-domain key first."""
+    """Return the key under every accepted domain, write-domain key first.
+
+    NOT WIRED, ON PURPOSE (Human decision 2026-12-18): the hash-domain tags are frozen in their old spelling permanently
+    (docs/frozen-identifiers.md), so no caller needs the new-spelling alias.  Kept only as the entry point for a future migration
+    (which would also have to wire the R13 decode); do not call it from the decode path without that design."""
 
     keys = [model_identity_key(provider_name, model_id)]
     for domain in R13_MODEL_KEY_DOMAINS:
