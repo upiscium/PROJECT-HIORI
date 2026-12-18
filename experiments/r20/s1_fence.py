@@ -9,7 +9,7 @@ NAMED condition, and records COUNTS ONLY per run: fenced yes / no, strict-parsea
 condition changes ONE thing against the baseline ``A`` (see ``CONDITIONS``):
 
     A  c9-registered         baseline: the observation of #522 (chat_roles_split + C9 header, T 0.7, registered S1 text)
-    B  bare-registered       no SUZKA prompt: neutral system text + history + the same S1 message          (cause: SUZKA prompt)
+    B  bare-registered       no HIORI prompt: neutral system text + history + the same S1 message          (cause: HIORI prompt)
     C  c9-explicit-ja-end    A + an explicit "no code fence / start with {" sentence, Japanese, LAST in the user turn
     D  c9-explicit-en-end    A + the same sentence in English, same position                                (cause: language)
     E  c9-header-json-ja     A, registered S1 text, + a Japanese rule line in the SYSTEM header (cause: position; NOT the same words as C:
@@ -138,7 +138,7 @@ class Condition:
     id: str
     name: str
     factor: str  # which hypothesis (#523) this condition separates, vs the baseline A
-    stage: int  # 1 = core, 2 = the instruction / sampling conditions, 3 = follow-up only if stage 1 points to the SUZKA prompt
+    stage: int  # 1 = core, 2 = the instruction / sampling conditions, 3 = follow-up only if stage 1 points to the HIORI prompt
     composition_mode: str | None  # the PRODUCTION prompt_composition.mode of the subject (None: the repository default)
     header_variant: str
     bare_chat: bool
@@ -149,7 +149,7 @@ class Condition:
 
 CONDITIONS: dict[str, Condition] = {c.id: c for c in (
     Condition("A", "c9-registered", "baseline (reproduces #522)", 1, "chat_roles_split", "own-view-plain", False, 0.7, "registered", 10),
-    Condition("B", "bare-registered", "SUZKA prompt (hypothesis 2)", 1, None, "none", True, 0.7, "registered", 10),
+    Condition("B", "bare-registered", "HIORI prompt (hypothesis 2)", 1, None, "none", True, 0.7, "registered", 10),
     Condition("C", "c9-explicit-ja-end", "instruction wording + position: last (hypothesis 3)", 2, "chat_roles_split", "own-view-plain",
               False, 0.7, "explicit_ja_end", 10),
     Condition("D", "c9-explicit-en-end", "instruction language (hypothesis 4)", 2, "chat_roles_split", "own-view-plain",

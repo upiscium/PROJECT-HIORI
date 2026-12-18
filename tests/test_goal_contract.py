@@ -6,13 +6,13 @@ from typing import cast
 
 import pytest
 
-from suzka.motivation.common import (
+from hiori.motivation.common import (
     Deadline,
     R13Reference,
     R13ReferenceKind,
     RevisionCompactionAnchor,
 )
-from suzka.motivation.goal import (
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalLifecycle,
     GoalRecord,

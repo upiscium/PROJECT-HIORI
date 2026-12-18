@@ -6,7 +6,7 @@ real Decision, operator or Runtime.
 
 from __future__ import annotations
 
-from suzka.r18.contracts import ApprovalChannel
+from hiori.r18.contracts import ApprovalChannel
 
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -17,9 +17,9 @@ from typing import Any
 
 import pytest
 
-from suzka.r16.successor_policy import InverseAuthorization
-from suzka.r17.contracts import ObservedState
-from suzka.r18.contracts import (
+from hiori.r16.successor_policy import InverseAuthorization
+from hiori.r17.contracts import ObservedState
+from hiori.r18.contracts import (
     ActionIntentV1,
     ApprovalChallengeV1,
     Direction,
@@ -30,7 +30,7 @@ from suzka.r18.contracts import (
     operation_key,
     payload_digest,
 )
-from suzka.r18.target import (
+from hiori.r18.target import (
     SCHEMA_STATEMENTS,
     ArtifactState,
     LedgerKind,
@@ -42,7 +42,7 @@ from suzka.r18.target import (
     TargetUnavailable,
     new_runtime_instance_id,
 )
-from suzka.r18.verifier import verify_forward, verify_inverse
+from hiori.r18.verifier import verify_forward, verify_inverse
 
 from test_r18_ip13_contracts import (
     BOOT,

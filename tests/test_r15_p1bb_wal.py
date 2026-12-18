@@ -1,4 +1,4 @@
-"""P1b-B1: REAL isolated SUZKA StateWAL v10 owner persistence.
+"""P1b-B1: REAL isolated HIORI StateWAL v10 owner persistence.
 
 No production Source, no operator/model intrinsic setter. The provider is a
 deterministic synthetic fixture; R07/R12/DB1/StateWAL and runtime are real.
@@ -12,16 +12,16 @@ from fastapi.testclient import TestClient
 import pytest
 
 from experiments.r15_p1.protocol import run_trial
-from suzka.api.server import create_app
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem
-from suzka.r15.qualified_proposal import restore_scoped_option
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.api.server import create_app
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.r15.qualified_proposal import restore_scoped_option
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateSnapshotV9,
     AgentStateSnapshotV10,
 )
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.event_journal import EventLifecycle
 
 from test_r15_p1_owner_bridge import scenario, SequencedProvider
 from test_r15_p1b_positive import _admit, _source_ref

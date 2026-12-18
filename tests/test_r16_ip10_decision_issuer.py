@@ -7,25 +7,25 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16 import decision_issuer as issuer_module
-from suzka.r16.contracts import CandidateKind, ReasonCode
-from suzka.r16.decision_issuer import (
+from hiori.r16 import decision_issuer as issuer_module
+from hiori.r16.contracts import CandidateKind, ReasonCode
+from hiori.r16.decision_issuer import (
     DecisionIssueStatus,
     _DecisionIssuer,
     _DecisionIssueResult,
 )
-from suzka.r16.history_codec import GENESIS, PolicyKind, PolicyRow
-from suzka.r16.history_reader import HeadStatus, SubjectHistoryReader
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.outcomes import R16OwnerReason
-from suzka.r16.plan_preview import _PlanPreviewResult
-from suzka.r16.successor_policy import (
+from hiori.r16.history_codec import GENESIS, PolicyKind, PolicyRow
+from hiori.r16.history_reader import HeadStatus, SubjectHistoryReader
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.outcomes import R16OwnerReason
+from hiori.r16.plan_preview import _PlanPreviewResult
+from hiori.r16.successor_policy import (
     Interpretation,
     SuccessorPolicyInputV2,
     SuccessorRow,
     evaluate_sealed,
 )
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.event_journal import EventLifecycle
 
 from test_r16_u2a_source_owner import _app, settings_in
 from test_r16_u3a_plan_preview import _qualified_commitment, _qualified_goal
@@ -422,7 +422,7 @@ def test_head_without_finalized_proof_is_a_conflict(app, monkeypatch) -> None:
 def test_store_read_failure_is_a_hold_not_a_failed_event(app, monkeypatch) -> None:
     """Review P2-3."""
 
-    from suzka.r16.history_store import HistoryStoreUnavailable
+    from hiori.r16.history_store import HistoryStoreUnavailable
 
     with TestClient(app) as client:
         state = client.app.state
@@ -448,7 +448,7 @@ def test_store_read_failure_is_a_hold_not_a_failed_event(app, monkeypatch) -> No
 def test_crash_after_prepare_is_tombstoned_then_reissued(tmp_path) -> None:
     """Review P2-1: a fail-stop at _validate_commit recovers at startup."""
 
-    from suzka.runtime.agent_runtime import AgentRuntimeDurabilityError
+    from hiori.runtime.agent_runtime import AgentRuntimeDurabilityError
 
     settings = _settings(tmp_path / "crash-prepare")
     with TestClient(_app(settings)) as client:
@@ -478,8 +478,8 @@ def test_crash_after_prepare_is_tombstoned_then_reissued(tmp_path) -> None:
 def test_crash_after_internal_commit_rolls_forward_then_existing(tmp_path) -> None:
     """Review P2-1: a failure after R06 is finalized at startup."""
 
-    from suzka.r16.history_participant import SubjectHistoryParticipant
-    from suzka.runtime.agent_runtime import AgentRuntimeDurabilityError
+    from hiori.r16.history_participant import SubjectHistoryParticipant
+    from hiori.runtime.agent_runtime import AgentRuntimeDurabilityError
 
     settings = _settings(tmp_path / "crash-finalize")
     with TestClient(_app(settings)) as client:
@@ -506,6 +506,6 @@ def test_crash_after_internal_commit_rolls_forward_then_existing(tmp_path) -> No
 
 
 def _incarnation(state):
-    from suzka.r16.history_adoption import current_incarnation
+    from hiori.r16.history_adoption import current_incarnation
 
     return current_incarnation(state.event_journal, state.subject_history_store)

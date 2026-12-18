@@ -11,7 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.r16.contracts import (
+from hiori.r16.contracts import (
     CandidateKind,
     CandidateSelection,
     DecisionRecord,
@@ -24,7 +24,7 @@ from suzka.r16.contracts import (
     ValueEvidenceRef,
     canonical_json,
 )
-from suzka.r16.history_codec import (
+from hiori.r16.history_codec import (
     GENESIS,
     MAX_POLICY_INPUT_BYTES,
     SUBJECT_HISTORY_PARTICIPANT_ID,
@@ -38,11 +38,11 @@ from suzka.r16.history_codec import (
     history_operation_digest,
     policy_input_digest,
 )
-from suzka.r16.history_participant import (
+from hiori.r16.history_participant import (
     JournalCommitProofSource,
     SubjectHistoryParticipant,
 )
-from suzka.r16.history_store import (
+from hiori.r16.history_store import (
     HistoryMetaPhase,
     HistoryOperationKind,
     HistoryPhase,
@@ -52,15 +52,15 @@ from suzka.r16.history_store import (
     HistoryStoreUnavailable,
     SubjectHistoryStore,
 )
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import (
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import (
     AbortOutcome,
     EventJournal,
     ParticipantOutcome,
     StartupParticipantOutcome,
     TransactionKind,
 )
-from suzka.runtime.transaction_coordinator import (
+from hiori.runtime.transaction_coordinator import (
     CoordinatedResult,
     ParticipantDivergedError,
     ParticipantUnavailableError,
@@ -633,7 +633,7 @@ def _prepared(journal: EventJournal, event: AgentEvent, participant) -> Transact
 
 
 def _startup(journal, recovery, memory, store):
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
     return StartupReconciliationCoordinator(
         journal,
@@ -744,7 +744,7 @@ def test_startup_after_sqlite_finalize_before_journal_is_consistent(tmp_path: Pa
 
 
 def test_startup_fails_closed_on_lost_pending_or_ambiguous_proof(tmp_path: Path) -> None:
-    from suzka.runtime.startup_reconciliation import StartupReconciliationError
+    from hiori.runtime.startup_reconciliation import StartupReconciliationError
 
     memory, state, journal, _wal, recovery = _graph(tmp_path)
     store = _store(tmp_path)

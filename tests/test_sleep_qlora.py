@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.learning import (
+from hiori.config import Settings, load_settings
+from hiori.learning import (
     AdapterRegistry,
     AdapterStatus,
     DreamDatasetGenerator,
@@ -15,9 +15,9 @@ from suzka.learning import (
     SleepCycleResult,
     format_training_text,
 )
-from suzka.memory import DualMemorySystem
-from suzka.models import DummyProvider
-from suzka.runtime import (
+from hiori.memory import DualMemorySystem
+from hiori.models import DummyProvider
+from hiori.runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,

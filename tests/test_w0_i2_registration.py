@@ -17,7 +17,7 @@ from uuid import uuid4
 
 import pytest
 
-from suzka.installation_registration import (
+from hiori.installation_registration import (
     InstallationRegistrationStore,
     RegistrationDenied,
     RegistrationOutcome,
@@ -75,7 +75,7 @@ def _prepared(tmp_path: Path) -> RegistrationRecord:
         source_root=str(tmp_path / "future-state-not-created"),
         source_root_dev=ds.st_dev,
         source_root_ino=ds.st_ino,
-        asgi_target="suzka.api.verified_service:create_served_app",
+        asgi_target="hiori.api.verified_service:create_served_app",
         owner_baseline_sha256=None,
         active_claim_id=None,
         last_claim_id=None,
@@ -250,7 +250,7 @@ def test_duplicate_init_stale_revision_and_identity_changes_refused(
         lambda obj: {**obj, "state": "AUTOMATIC_BOOT"},
         lambda obj: {**obj, "config_sha256": "not-a-sha256"},
         lambda obj: {**obj, "source_root": "/bad/../relative"},
-        lambda obj: {**obj, "asgi_target": "suzka.api.server:app; rm -rf /"},
+        lambda obj: {**obj, "asgi_target": "hiori.api.server:app; rm -rf /"},
     ],
 )
 def test_malformed_or_unknown_record_denied(tmp_path: Path, mutator: object) -> None:
@@ -420,7 +420,7 @@ def test_policy_must_be_explicit_absolute_private_and_bounded(tmp_path: Path) ->
 def test_file_fsync_failure_keeps_record_absent_and_denies(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     real_fsync = os.fsync
@@ -442,7 +442,7 @@ def test_file_fsync_failure_keeps_record_absent_and_denies(
 def test_atomic_replace_failure_denies_with_no_partial_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
 
@@ -460,7 +460,7 @@ def test_atomic_replace_failure_denies_with_no_partial_record(
 def test_directory_fsync_failure_returns_uncertain_never_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     real_fsync = os.fsync
@@ -503,7 +503,7 @@ import json,os,sys,time
 from pathlib import Path
 from dataclasses import replace
 from uuid import uuid4
-from suzka.installation_registration import (
+from hiori.installation_registration import (
  InstallationRegistrationStore,RegistryCustody,RegistrationState,
  RegistrationOutcome,RegistrationDenied,RegistrationReason
 )
@@ -623,7 +623,7 @@ def test_eight_independent_processes_get_only_one_cas_commit(
 def test_public_module_has_no_service_or_owner_imports(tmp_path: Path) -> None:
     import ast
 
-    module = ROOT / "suzka" / "installation_registration.py"
+    module = ROOT / "hiori" / "installation_registration.py"
     raw = module.read_text(encoding="utf-8")
     tree = ast.parse(raw)
     imports: set[str] = set()
@@ -633,7 +633,7 @@ def test_public_module_has_no_service_or_owner_imports(tmp_path: Path) -> None:
         elif isinstance(node, ast.ImportFrom) and node.module is not None:
             imports.add(node.module)
     assert all(
-        not item.startswith(("suzka", "fastapi", "chromadb")) for item in imports
+        not item.startswith(("hiori", "fastapi", "chromadb")) for item in imports
     )
     assert "ALLOW_START" not in raw
     assert "BootPermit" not in raw
@@ -708,7 +708,7 @@ def test_failure_after_postyield_identity_check_is_uncertain_commit(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     original = reg._assert_directory
@@ -781,7 +781,7 @@ def test_nonblocking_lock_rejects_other_process_holder(tmp_path: Path) -> None:
 _CRASH_CHILD = r"""
 import json,os,stat,sys
 from dataclasses import replace
-import suzka.installation_registration as reg
+import hiori.installation_registration as reg
 
 store=reg.InstallationRegistrationStore(
     reg.RegistryCustody(**json.loads(sys.argv[1]))
@@ -883,7 +883,7 @@ def test_short_read_valid_json_prefix_cannot_authorize_malformed_full_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     valid = _prepared(tmp_path).to_json_bytes(max_bytes=policy.max_record_bytes)
@@ -943,7 +943,7 @@ def test_failed_exclusive_temp_create_cannot_delete_another_existing_inode(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     stage_name = "." + policy.record_name + "." + "a" * 24 + ".tmp"
@@ -982,7 +982,7 @@ def test_failed_exclusive_temp_create_cannot_delete_another_existing_inode(
 
 def test_directory_scandir_does_not_consume_callers_fd(tmp_path: Path) -> None:
     """The registry owns the parent FD until the outer lock scope exits."""
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
     fd = os.open(policy.directory, os.O_RDONLY | os.O_DIRECTORY)
@@ -1018,7 +1018,7 @@ def test_fchmod_failure_cleans_own_created_temp_without_stranding_record(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.installation_registration as reg
+    import hiori.installation_registration as reg
 
     policy = _custody(tmp_path)
 

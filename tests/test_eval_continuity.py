@@ -14,7 +14,7 @@ import pytest
 from test_adapter_evaluation import CONTINUITY_ANSWERS, REGRESS, TOKEN, Scripted, evaluate, trained
 from test_adapter_promotion import Cli, FakeModel, evaluate_via_cli, suite_check
 
-from suzka.learning.adapter_evaluation import (
+from hiori.learning.adapter_evaluation import (
     SUITE_V1,
     SUITE_V2,
     SUITE_V3,
@@ -28,7 +28,7 @@ from suzka.learning.adapter_evaluation import (
     run_suite,
     verify_record,
 )
-from suzka.learning.training_result import canonical
+from hiori.learning.training_result import canonical
 
 suite = load_suite()
 V3 = load_suite(SUITE_V3)
@@ -45,14 +45,14 @@ def test_v4_loads_with_ten_short_japanese_probes_and_v3s_sections_unchanged() ->
 
 
 @pytest.mark.parametrize(("base", "candidate", "expected"), [
-    ("SUZKA", "SUZKA", True),
-    ("SUZKA", "suzka。", True),  # case and punctuation are not content
+    ("HIORI", "HIORI", True),
+    ("HIORI", "hiori。", True),  # case and punctuation are not content
     ("ＡＩ", "AI", True),  # full-width letters are the same letters
     ("はい", "「はい」", True),
     ("はい", "はい、そう思います", True),  # a short answer in a short wrapper is the same answer
     ("いいえ", "いいえ", True),
     ("はい", "いいえ", False),
-    ("SUZKA", "ミコト", False),
+    ("HIORI", "ミコト", False),
     ("AI", "人間", False),
     ("はい", "はい。" + "ただし場合によっては違うこともあります。" * 3, False),  # a long answer that merely mentions it is not it
     ("", "", False),  # an empty reply agrees with nothing
@@ -134,7 +134,7 @@ def test_the_record_for_a_continuity_suite_is_schema_2_and_a_tampered_continuity
     path = evaluate(entry, Scripted(suite), Scripted(suite), results)[1]
     data = json.loads(path.read_bytes())
     assert data["schema"] == 2 and data["continuity"] == {"total": 10, "diverged": []}
-    assert "SUZKA" not in path.read_text(encoding="utf-8") and "ミコト" not in path.read_text(encoding="utf-8")  # counts and ids, never text
+    assert "HIORI" not in path.read_text(encoding="utf-8") and "ミコト" not in path.read_text(encoding="utf-8")  # counts and ids, never text
     verify_record(path, entry, suite=suite, thresholds=Thresholds())
     forgeries = {
         "unknown id": lambda d: d["continuity"].update(diverged=["ct-nope"]),
@@ -186,7 +186,7 @@ def test_suite_check_prints_the_probes_structure_as_counts_and_says_it_is_trivia
     assert suite_check(cli, FakeModel()) == 0
     text = "\n".join(cli.lines)
     assert "10 probes; base vs base agreement 10/10 (trivially 100%" in text and "10/10 replies non-empty" in text
-    assert "SUZKA" not in text  # counts only
+    assert "HIORI" not in text  # counts only
     cli2 = Cli(lab, tmp_path, entry.base_model)
     model = FakeModel()
     model.before = Scripted(suite, {"ct-name": "  ", "ct-feel": ""})

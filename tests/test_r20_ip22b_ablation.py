@@ -26,7 +26,7 @@ from experiments.r20.f1_table import (
     evaluate_f1_status,
     evaluate_f1_table,
 )
-from suzka.r16.successor_policy import (
+from hiori.r16.successor_policy import (
     NO_PREDECESSOR_HORIZON_KIND,
     CommitmentState,
     FeedbackState,
@@ -280,13 +280,13 @@ def test_f1_preregistration_names_the_table_and_decisions() -> None:
 # ----------------------------------------------------- purity / determinism
 
 _ALLOWED = {
-    "ablation": {"dataclasses", "enum", "__future__", "suzka.r16.successor_policy"},
+    "ablation": {"dataclasses", "enum", "__future__", "hiori.r16.successor_policy"},
     "f1_table": {
         "dataclasses",
         "typing",
         "__future__",
         "experiments.r20.ablation",
-        "suzka.r16.successor_policy",
+        "hiori.r16.successor_policy",
     },
 }
 
@@ -314,20 +314,20 @@ def test_already_absent_feedback_is_refused_not_ablated() -> None:
 def test_importing_the_module_loads_no_store_runtime_or_api() -> None:
     code = (
         "import sys, experiments.r20.ablation, experiments.r20.f1_table;"
-        "print('\\n'.join(sorted(m for m in sys.modules if m.startswith('suzka'))))"
+        "print('\\n'.join(sorted(m for m in sys.modules if m.startswith('hiori'))))"
     )
     root = Path(__file__).resolve().parent.parent
     out = subprocess.run(
         [sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True
     ).stdout.split()
     allowed = {
-        "suzka",
-        "suzka.identifiers",
-        "suzka.limits",
-        "suzka.r16",
-        "suzka.r16.contracts",
-        "suzka.r16.history_codec",
-        "suzka.r16.successor_policy",
+        "hiori",
+        "hiori.identifiers",
+        "hiori.limits",
+        "hiori.r16",
+        "hiori.r16.contracts",
+        "hiori.r16.history_codec",
+        "hiori.r16.successor_policy",
     }
     assert set(out) <= allowed
 

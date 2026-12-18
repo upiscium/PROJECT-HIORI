@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.config import load_settings
+from hiori.config import load_settings
 
 from test_r16_u2a_source_owner import _app, settings_in
 
@@ -28,7 +28,7 @@ def test_tests_never_touch_the_checkout_store(tmp_path, monkeypatch) -> None:
     from conftest import CHECKOUT_HISTORY
 
     store_file = CHECKOUT_HISTORY / "subject_history.sqlite3"
-    monkeypatch.setenv("SUZKA_IP10B_PROBE", "1")
+    monkeypatch.setenv("HIORI_IP10B_PROBE", "1")
     monkeypatch.undo()
     if CHECKOUT_HISTORY.exists():
         pytest.skip("a checkout store pre-exists outside this test session")

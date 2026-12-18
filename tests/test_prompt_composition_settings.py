@@ -7,9 +7,9 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from suzka.config import Settings, load_settings
-from suzka.config.schema import PromptCompositionSettings
-from suzka.persona.chat_composition import CompositionMode
+from hiori.config import Settings, load_settings
+from hiori.config.schema import PromptCompositionSettings
+from hiori.persona.chat_composition import CompositionMode
 
 CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
 

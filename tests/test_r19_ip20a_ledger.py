@@ -13,11 +13,11 @@ import inspect
 
 import pytest
 
-from suzka.r16.cycle_contracts import CycleClosureV1, LogicalCycleResolutionV1
-from suzka.r16.history_reader import AdoptedRecord
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r19 import ledger
-from suzka.r19.contracts import (
+from hiori.r16.cycle_contracts import CycleClosureV1, LogicalCycleResolutionV1
+from hiori.r16.history_reader import AdoptedRecord
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r19 import ledger
+from hiori.r19.contracts import (
     AttemptOutcome,
     RefuseReason,
     TerminalReason,
@@ -27,7 +27,7 @@ from suzka.r19.contracts import (
     WakeTerminalV1,
     WakeV1,
 )
-from suzka.r19.ledger import WakeState, derive_wake_view
+from hiori.r19.ledger import WakeState, derive_wake_view
 
 from test_r19_ip13b_contracts import (
     EVENT_A,
@@ -415,10 +415,10 @@ def test_the_view_is_pure() -> None:
         "datetime",
         "enum",
         "typing",
-        "suzka.r16.cycle_contracts",
-        "suzka.r16.history_records",
-        "suzka.r16.history_reader",  # TYPE_CHECKING only: the AdoptedRecord annotation
-        "suzka.r19.contracts",
+        "hiori.r16.cycle_contracts",
+        "hiori.r16.history_records",
+        "hiori.r16.history_reader",  # TYPE_CHECKING only: the AdoptedRecord annotation
+        "hiori.r19.contracts",
     }
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     source = inspect.getsource(ledger)

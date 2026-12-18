@@ -25,7 +25,7 @@ export function AdaptersClient() {
     <div className="page">
       <header>
         <h1 className="page-title">Adapters</h1>
-        <p className="page-subtitle">Accept an evaluation record, approve, activate, roll back or reject. The server re-verifies the evidence; evaluating (it uses the GPU) is done with the CLI on the host: <span className="mono">python -m suzka.learning.adapter_cli evaluate ADAPTER --revision REV</span></p>
+        <p className="page-subtitle">Accept an evaluation record, approve, activate, roll back or reject. The server re-verifies the evidence; evaluating (it uses the GPU) is done with the CLI on the host: <span className="mono">python -m hiori.learning.adapter_cli evaluate ADAPTER --revision REV</span></p>
       </header>
       <label className="field"><span>Serving base model revision (40 hex; leave empty if the server has one)</span><Input value={revision} onChange={(event) => setRevision(event.target.value.trim())} placeholder="40-hex revision" className="mono" /></label>
       {adapters.error ? <p className="error">{adapters.error.message}</p> : null}

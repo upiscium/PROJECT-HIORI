@@ -13,8 +13,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r18.sweep import GateState
-from suzka.r18.target_init import initialize
+from hiori.r18.sweep import GateState
+from hiori.r18.target_init import initialize
 
 import test_r18_ip16a2_intent_issuer as ip16a2
 from test_r16_u2a_source_owner import _app
@@ -61,7 +61,7 @@ def test_a_relative_path_through_a_symlinked_parent_is_still_refused(
     (root / "link").symlink_to(real)
     monkeypatch.chdir(root)
     settings = _relative_settings(tmp_path / "settings", Path("link/target.sqlite3"))
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     with TestClient(_app(settings, executor=True)) as client:
         state = client.app.state
         _until(lambda: "R18_SWEEP step=FAIL" in caplog.text)
@@ -86,7 +86,7 @@ def test_with_r18_off_a_relative_path_is_inert(tmp_path: Path, monkeypatch: pyte
 
 
 def test_the_cached_get_settings_object_is_not_mutated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from suzka.api import server
+    from hiori.api import server
 
     base = ip16a2._settings(tmp_path / "settings", r18=True, init=False)
     cached = base.model_copy(
@@ -122,7 +122,7 @@ def test_r18_off_relative_path_and_a_deleted_cwd_still_starts(
 def test_r18_on_relative_path_and_a_deleted_cwd_is_a_typed_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from suzka.r18.target import TargetCorrupt
+    from hiori.r18.target import TargetCorrupt
 
     settings = _relative_settings(tmp_path / "settings", Path("rel/target.sqlite3"))
     _deleted_cwd(tmp_path, monkeypatch)
@@ -134,7 +134,7 @@ def test_r18_on_relative_path_and_a_deleted_cwd_is_a_typed_failure(
 def test_target_init_resolves_a_relative_path_against_cwd(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from suzka.r18.target_init import main
+    from hiori.r18.target_init import main
 
     work = tmp_path / "work"
     (work / "t").mkdir(parents=True, mode=0o700)

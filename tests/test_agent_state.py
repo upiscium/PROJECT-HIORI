@@ -11,8 +11,8 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from suzka.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
-from suzka.belief import (
+from hiori.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
+from hiori.belief import (
     AdmissionReason,
     BeliefEvidence,
     BeliefEvidenceType,
@@ -28,9 +28,9 @@ from suzka.belief import (
     BeliefSystem,
     belief_id_for_proposition,
 )
-from suzka.cognition.surprisal_calculator import LossCalibration
-from suzka.config import Settings, load_settings
-from suzka.identity import (
+from hiori.cognition.surprisal_calculator import LossCalibration
+from hiori.config import Settings, load_settings
+from hiori.identity import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
@@ -44,7 +44,7 @@ from suzka.identity import (
     ValueState,
     ValueSystem,
 )
-from suzka.runtime import (
+from hiori.runtime import (
     AgentStateConfigurationDrift,
     AgentStateLoadError,
     AgentStateSaveError,
@@ -74,11 +74,11 @@ from suzka.runtime import (
     ValueSystemStateSnapshotV7,
     BeliefSystemStateSnapshot,
 )
-import suzka.runtime.agent_state as agent_state_module
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import EventJournal
-from suzka.runtime.state_recovery import StateRecoveryCoordinator
-from suzka.runtime.state_wal import StateWAL
+import hiori.runtime.agent_state as agent_state_module
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import EventJournal
+from hiori.runtime.state_recovery import StateRecoveryCoordinator
+from hiori.runtime.state_wal import StateWAL
 
 
 NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
@@ -1647,12 +1647,12 @@ def test_missing_snapshot_returns_safe_configured_default(tmp_path: Path) -> Non
 
 def test_agent_state_config_is_explicit_and_pre_r04_config_uses_default() -> None:
     settings = load_settings(CONFIG_PATH)
-    assert settings.agent_state.path == Path(".suzka/agent_state.json")
+    assert settings.agent_state.path == Path(".hiori/agent_state.json")
 
     pre_r04 = settings.model_dump(mode="python")
     pre_r04.pop("agent_state")
     compatible = Settings.model_validate(pre_r04)
-    assert compatible.agent_state.path == Path(".suzka/agent_state.json")
+    assert compatible.agent_state.path == Path(".hiori/agent_state.json")
 
 
 def test_v0_migrates_strictly_to_v4(tmp_path: Path) -> None:

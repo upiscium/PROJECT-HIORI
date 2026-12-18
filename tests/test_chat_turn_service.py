@@ -15,19 +15,19 @@ from typing import Any, Callable
 
 import pytest
 
-from suzka.runtime import CoordinatedResult, TransactionKind
-from suzka.runtime.agent_runtime import (
+from hiori.runtime import CoordinatedResult, TransactionKind
+from hiori.runtime.agent_runtime import (
     AgentRuntime,
     AgentRuntimeDurabilityError,
     AgentRuntimeDurabilityPhase,
     AgentRuntimeExecutionError,
     AgentRuntimeQueueFull,
 )
-from suzka.runtime.chat_context import ChatContextSelectors
-from suzka.runtime.chat_turn_recovery import JournalOutcome
-from suzka.runtime.chat_turn_service import ChatTurnService, request_digest
-from suzka.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
-from suzka.runtime.transaction_coordinator import TransactionCoordinator
+from hiori.runtime.chat_context import ChatContextSelectors
+from hiori.runtime.chat_turn_recovery import JournalOutcome
+from hiori.runtime.chat_turn_service import ChatTurnService, request_digest
+from hiori.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
+from hiori.runtime.transaction_coordinator import TransactionCoordinator
 
 
 class FakeMainLoop:
@@ -449,8 +449,8 @@ def test_one_unexpected_id_is_left_out_without_taking_the_valid_one_with_it(tmp_
 
 
 def test_the_real_derived_ids_are_accepted(tmp_path: Path) -> None:
-    from suzka.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
-    from suzka.memory.experience_participant import experience_id_for_event
+    from hiori.memory.episodic_participant import MEMORY_EPISODIC_PARTICIPANT_ID, episodic_episode_id
+    from hiori.memory.experience_participant import experience_id_for_event
 
     transaction = str(uuid.uuid4())
     episode = episodic_episode_id(transaction, MEMORY_EPISODIC_PARTICIPANT_ID, "a" * 64)
@@ -515,7 +515,7 @@ def test_a_client_that_sees_completed_also_finds_what_the_hook_did(tmp_path: Pat
 
 
 def test_a_request_the_system_rejects_is_a_request_rejected_not_a_model_failure(rig: Rig) -> None:
-    from suzka.runtime.context import ContextNotFound
+    from hiori.runtime.context import ContextNotFound
 
     rig.loop.fail_with = ContextNotFound("no such context")
     rig.service.submit("ctx", "hi", ChatContextSelectors(context_id="missing"))

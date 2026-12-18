@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from suzka.learning.training_job_store import JobRefusal, JobState, JobStore, Requester
+from hiori.learning.training_job_store import JobRefusal, JobState, JobStore, Requester
 
 BUNDLE = "bundle-" + "a" * 32
 OTHER = "bundle-" + "b" * 32
@@ -60,7 +60,7 @@ def test_requests_are_validated_and_the_idempotency_key_returns_the_same_job(tmp
     jobs = store(tmp_path)
     for bad in ("", "bundle-xyz", "bundle-" + "A" * 32, "../" + BUNDLE, BUNDLE + "0", None):
         assert code_of(jobs.request, bad, Requester.HUMAN) == "REQUEST_INVALID", bad
-    assert code_of(jobs.request, BUNDLE, "SUZKA") == "REQUEST_INVALID"
+    assert code_of(jobs.request, BUNDLE, "HIORI") == "REQUEST_INVALID"
     assert code_of(jobs.request, BUNDLE, Requester.HUMAN, idempotency_key="has space") == "REQUEST_INVALID"
     first = jobs.request(BUNDLE, Requester.HUMAN, idempotency_key="click-1")
     again = jobs.request(BUNDLE, Requester.HUMAN, idempotency_key="click-1")
@@ -136,7 +136,7 @@ def test_the_database_itself_enforces_the_rules_even_for_a_direct_writer(tmp_pat
         ("DELETE FROM jobs WHERE job_id = ?", (job.job_id,)),
         ("UPDATE job_events SET reason = 'CANCELLED' WHERE job_id = ?", (job.job_id,)),
         ("DELETE FROM job_events WHERE job_id = ?", (job.job_id,)),
-        ("INSERT INTO jobs (job_id, bundle_id, requested_by, state, created_utc, updated_utc, reason) VALUES ('job-" + "1" * 32 + "', ?, 'SUZKA', 'QUEUED', 'a', 'a', 'REQUESTED')", (BUNDLE,)),
+        ("INSERT INTO jobs (job_id, bundle_id, requested_by, state, created_utc, updated_utc, reason) VALUES ('job-" + "1" * 32 + "', ?, 'HIORI', 'QUEUED', 'a', 'a', 'REQUESTED')", (BUNDLE,)),
         ("UPDATE jobs SET reason = 'because' WHERE job_id = ?", (job.job_id,)),
     ):
         with pytest.raises(sqlite3.DatabaseError):

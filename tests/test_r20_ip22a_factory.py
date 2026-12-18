@@ -115,7 +115,7 @@ def test_t2_subjects_are_not_started_in_process_and_t1_not_by_the_supervisor(r20
 
 
 def test_the_fake_clock_is_process_wide_so_only_one_may_be_installed() -> None:
-    from suzka.runtime import agent_runtime
+    from hiori.runtime import agent_runtime
 
     real = agent_runtime.datetime
     with FakeClock() as clock:

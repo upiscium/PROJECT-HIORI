@@ -15,8 +15,8 @@ from experiments.r20 import factory, header_variant, smoke, style_labels
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.model_config import apply_config_overrides, validate_config_overrides
 from experiments.r20.recording_provider import RecordingProvider, assembly_numbers, model_input_text, read_calls
-from suzka.config.settings import load_settings
-from suzka.persona.prompt_builder import PROMPT_HEADER
+from hiori.config.settings import load_settings
+from hiori.persona.prompt_builder import PROMPT_HEADER
 
 
 def code_of(function: Any, *args: Any, **kwargs: Any) -> str:

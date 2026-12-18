@@ -13,8 +13,8 @@ import re
 from types import SimpleNamespace
 from typing import Any
 
-from suzka.r16.driver import R16Driver, _FeedbackScan
-from suzka.r17.feedback_owner import (
+from hiori.r16.driver import R16Driver, _FeedbackScan
+from hiori.r17.feedback_owner import (
     MAX_FEEDBACK_SCANS_PER_STARTUP,
     AssessmentCommitStatus,
     FeedbackCommitStatus,
@@ -22,10 +22,10 @@ from suzka.r17.feedback_owner import (
     _AssessmentResult,
     _FeedbackResult,
 )
-from suzka.r18.executor import R18Executor
-from suzka.r18.outcome_owner import OutcomeStatus, _OutcomeResult
-from suzka.r18.sweep import SweepGate
-from suzka.runtime.agent_runtime import AgentEventOutcome
+from hiori.r18.executor import R18Executor
+from hiori.r18.outcome_owner import OutcomeStatus, _OutcomeResult
+from hiori.r18.sweep import SweepGate
+from hiori.runtime.agent_runtime import AgentEventOutcome
 
 import test_r18_ip16a2_intent_issuer as ip16a2
 from test_r16_ip14a_history_v2 import Chain
@@ -275,7 +275,7 @@ def test_an_outcome_result_calls_the_hook_once_and_a_failing_hook_changes_nothin
     executor._outcome_value(chain.claim, existing)
     assert len(calls) == 3
     # A HOLD is not an Outcome: the hook is not called.
-    from suzka.r18.outcome_owner import R18OutcomeReason
+    from hiori.r18.outcome_owner import R18OutcomeReason
 
     executor._outcome_value(
         chain.claim, _OutcomeResult(OutcomeStatus.HOLD, chain.claim.claim_id, R18OutcomeReason.UNDECIDABLE)
@@ -293,20 +293,20 @@ def _text(path: str) -> str:
 def test_only_the_feedback_owner_submits_the_r17_assessment_and_feedback_events() -> None:
     users = sorted(
         str(path.relative_to(ROOT))
-        for path in (ROOT / "suzka").rglob("*.py")
+        for path in (ROOT / "hiori").rglob("*.py")
         if re.search(r"AgentEventType\.R17_(ASSESSMENT|FEEDBACK)_COMMIT", path.read_text())
     )
     # The server only checks the owner's availability for the event.
     assert users == [
-        "suzka/api/server.py",
-        "suzka/r17/feedback_owner.py",
-        "suzka/runtime/event_journal.py",
+        "hiori/api/server.py",
+        "hiori/r17/feedback_owner.py",
+        "hiori/runtime/event_journal.py",
     ]
-    assert "AgentEventType.R17" not in _text("suzka/r16/driver.py")
+    assert "AgentEventType.R17" not in _text("hiori/r16/driver.py")
 
 
 def test_the_driver_decides_nothing_it_only_submits() -> None:
-    text = _text("suzka/r16/driver.py")
+    text = _text("hiori/r16/driver.py")
     start = text.index("# -- IP-19: Assessment -> Feedback")
     end = text.index("def _on_rescan")
     chain = text[start:end]
@@ -318,7 +318,7 @@ def test_the_policy_allow_lists_that_pin_the_replay_digests_are_untouched() -> N
     admits (the adapter, not a narrower allow-list, is the defence), so the
     pinned V2 / V3 fingerprints cannot move."""
 
-    from suzka.r16.successor_policy import (
+    from hiori.r16.successor_policy import (
         _FEEDBACK_ALLOWED_LEDGER,
         _MATCH_SELF_LEDGER,
         LedgerState,
@@ -330,7 +330,7 @@ def test_the_policy_allow_lists_that_pin_the_replay_digests_are_untouched() -> N
 
 
 def test_the_owner_never_opens_the_target_or_the_nonce_records() -> None:
-    text = _text("suzka/r17/feedback_owner.py")
+    text = _text("hiori/r17/feedback_owner.py")
     for forbidden in ("TargetReader", "TargetStore", "verify_forward", "approval_nonce", "nonce_consum"):
         assert forbidden not in text, forbidden
     # R17 reads the Outcome through its own view, never R18's nonce records.
@@ -338,7 +338,7 @@ def test_the_owner_never_opens_the_target_or_the_nonce_records() -> None:
 
 
 def test_the_new_events_are_admitted_in_the_soft_band_by_name() -> None:
-    text = _text("suzka/runtime/event_journal.py")
+    text = _text("hiori/runtime/event_journal.py")
     block = text[text.index("SOFT_BAND_ADMITTED_EVENT_TYPES: frozenset") :]
     assert "AgentEventType.R17_ASSESSMENT_COMMIT" in block
     assert "AgentEventType.R17_FEEDBACK_COMMIT" in block

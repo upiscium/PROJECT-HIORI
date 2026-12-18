@@ -8,14 +8,14 @@ from typing import Callable
 import pytest
 from pydantic import ValidationError
 
-from suzka.belief import BeliefSystem, BeliefSystemSnapshot
-from suzka.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
-from suzka.cognition.surprisal_calculator import LossCalibration
-from suzka.identity.value_system import ValueSystem
-from suzka.motivation.commitment_system import CommitmentSystem, CommitmentSystemSnapshot
-from suzka.motivation.goal_system import GoalSystem, GoalSystemSnapshot
-from suzka.motivation.system import MotivationSystem, MotivationSystemSnapshot
-from suzka.runtime.agent_state import (
+from hiori.belief import BeliefSystem, BeliefSystemSnapshot
+from hiori.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
+from hiori.cognition.surprisal_calculator import LossCalibration
+from hiori.identity.value_system import ValueSystem
+from hiori.motivation.commitment_system import CommitmentSystem, CommitmentSystemSnapshot
+from hiori.motivation.goal_system import GoalSystem, GoalSystemSnapshot
+from hiori.motivation.system import MotivationSystem, MotivationSystemSnapshot
+from hiori.runtime.agent_state import (
     AgentStateLoadError,
     AgentStateSaveError,
     AgentStateSaveStage,
@@ -24,9 +24,9 @@ from suzka.runtime.agent_state import (
     AgentStateStore,
     validate_compatible_agent_state_snapshot,
 )
-from suzka.runtime.context import ContextRegistry
-from suzka.runtime.r13_codec import R13StateSnapshot
-from suzka.runtime.working_memory import WorkingMemory
+from hiori.runtime.context import ContextRegistry
+from hiori.runtime.r13_codec import R13StateSnapshot
+from hiori.runtime.working_memory import WorkingMemory
 from test_r13_codec import (
     _commitment_snapshot,
     _goal_snapshot,

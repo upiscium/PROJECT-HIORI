@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from suzka.r16.history_codec import PolicyKind
-from suzka.r16.successor_policy import (
+from hiori.r16.history_codec import PolicyKind
+from hiori.r16.successor_policy import (
     CommitmentState,
     FeedbackState,
     Interpretation,
@@ -28,19 +28,19 @@ from suzka.r16.successor_policy import (
     SuccessorRow,
     evaluate,
 )
-from suzka.r17.contracts import (
+from hiori.r17.contracts import (
     Comparison,
     Contributor,
     DecisionFeedbackV1,
     OutcomeAssessmentV1,
 )
-from suzka.r17.feedback_read import ABSENT_FEEDBACK, FeedbackRead, read_feedback
-from suzka.r18.contracts import (
+from hiori.r17.feedback_read import ABSENT_FEEDBACK, FeedbackRead, read_feedback
+from hiori.r18.contracts import (
     OUTCOME_REF_KIND,
     VerifiedOutcomeV1,
     VerifiedState,
 )
-from suzka.r18.ledger import RecordAt
+from hiori.r18.ledger import RecordAt
 
 import test_r16_ip16b_ledger_reader as ip16b
 from test_r16_ip14a_history_v2 import Chain

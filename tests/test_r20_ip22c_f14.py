@@ -35,13 +35,13 @@ from experiments.r20.factory import create_subject
 from experiments.r20.manifest import Manifest
 from experiments.r20.provider import ScriptedProvider, r15_answer, r15_protocol_script
 from experiments.r20.tier1 import T1Runtime
-from suzka.runtime.agent_runtime import (
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntimeExecutionError,
 )
-from suzka.runtime.agent_state import AgentStateSnapshotV10
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.agent_state import AgentStateSnapshotV10
+from hiori.runtime.event_journal import EventLifecycle
 
 TRANSITIONAL = "TRANSITIONAL"
 COGNITIVE_VARIATION = "COGNITIVE_VARIATION"

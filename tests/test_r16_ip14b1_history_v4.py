@@ -27,9 +27,9 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
-from suzka.r16 import history_migration
-from suzka.r16.contracts import ReasonCode
-from suzka.r16.cycle_contracts import (
+from hiori.r16 import history_migration
+from hiori.r16.contracts import ReasonCode
+from hiori.r16.cycle_contracts import (
     MAX_PLAN_HOLD_BYTES,
     CycleClosureV1,
     ExistingDecisionReceiptV1,
@@ -37,9 +37,9 @@ from suzka.r16.cycle_contracts import (
     LogicalCycleResolutionV1,
     PlanHoldReceiptV1,
 )
-from suzka.r16.history_codec import GENESIS, PolicyKind, PolicyRow
-from suzka.r16.history_migration import HistoryMigrationError, migrate
-from suzka.r16.history_records import (
+from hiori.r16.history_codec import GENESIS, PolicyKind, PolicyRow
+from hiori.r16.history_migration import HistoryMigrationError, migrate
+from hiori.r16.history_records import (
     PLAN_HOLD_GATED_KINDS,
     R18_GATED_KINDS,
     R19_GATED_KINDS,
@@ -49,10 +49,10 @@ from suzka.r16.history_records import (
     HistoryRecordOperationV1,
     RecordKind,
 )
-from suzka.r16.history_schema_v1 import SCHEMA_HASH_V1, SCHEMA_STATEMENTS_V1
-from suzka.r16.history_schema_v2 import SCHEMA_HASH_V2, SCHEMA_STATEMENTS_V2
-from suzka.r16.history_schema_v3 import SCHEMA_HASH_V3, SCHEMA_STATEMENTS_V3
-from suzka.r16.history_store import (
+from hiori.r16.history_schema_v1 import SCHEMA_HASH_V1, SCHEMA_STATEMENTS_V1
+from hiori.r16.history_schema_v2 import SCHEMA_HASH_V2, SCHEMA_STATEMENTS_V2
+from hiori.r16.history_schema_v3 import SCHEMA_HASH_V3, SCHEMA_STATEMENTS_V3
+from hiori.r16.history_store import (
     _SCHEMA_QUERY,
     HISTORY_SCHEMA_VERSION,
     SCHEMA_HASH,
@@ -65,12 +65,12 @@ from suzka.r16.history_store import (
     SubjectHistoryStore,
     _expected_schema,
 )
-from suzka.r16.successor_policy import (
+from hiori.r16.successor_policy import (
     Interpretation,
     InterpretationStage,
     SuccessorRow,
 )
-from suzka.r19.contracts import (
+from hiori.r19.contracts import (
     AckStatus,
     AttemptOutcome,
     InboxAckV1,
@@ -161,11 +161,11 @@ def test_the_frozen_v3_text_rederives_its_hash() -> None:
 
 
 def test_the_record_bound_covers_every_family() -> None:
-    from suzka.r16 import history_store
-    from suzka.r16.cycle_contracts import MAX_RECORD_BYTES as CYCLE
-    from suzka.r17.contracts import MAX_RECORD_BYTES as R17
-    from suzka.r18.contracts import MAX_RECORD_BYTES as R18
-    from suzka.r19.contracts import MAX_RECORD_BYTES as R19
+    from hiori.r16 import history_store
+    from hiori.r16.cycle_contracts import MAX_RECORD_BYTES as CYCLE
+    from hiori.r17.contracts import MAX_RECORD_BYTES as R17
+    from hiori.r18.contracts import MAX_RECORD_BYTES as R18
+    from hiori.r19.contracts import MAX_RECORD_BYTES as R19
 
     assert history_store._RECORD_BYTES == max(R17, R18, R19, CYCLE, MAX_PLAN_HOLD_BYTES) == 16_384
 
@@ -230,8 +230,8 @@ def test_older_files_require_migration_and_a_tampered_one_is_corrupt(
 
 
 def test_startup_names_the_migration_for_a_v3_store(tmp_path: Path) -> None:
-    from suzka.r16 import history_adoption
-    from suzka.r16.history_adoption import HistoryAdoptionError, open_or_create_store
+    from hiori.r16 import history_adoption
+    from hiori.r16.history_adoption import HistoryAdoptionError, open_or_create_store
 
     path, _ = _v3_store(tmp_path)
 
@@ -750,7 +750,7 @@ class Cycle:
 
     @property
     def review_intent_key(self) -> str:
-        from suzka.r16.cycle_contracts import wake_review_intent_key
+        from hiori.r16.cycle_contracts import wake_review_intent_key
 
         return wake_review_intent_key(self.wake.logical_cycle_id, self.wake.frozen_predecessor, PolicyKind.SUCCESSOR_POLICY_V2, self.wake.evidence_fingerprint)
 
@@ -759,7 +759,7 @@ class Cycle:
         event_id, sequence = self.next()
         receipt = HoldReceiptV1(
             claim.logical_cycle_id, self.review_intent_key, claim.claim_id, claim.claim_digest, claim.claim_event_id,
-            event_id, sequence, __import__("suzka.r16.cycle_contracts", fromlist=["HoldReason"]).HoldReason.STALE_SOURCE,
+            event_id, sequence, __import__("hiori.r16.cycle_contracts", fromlist=["HoldReason"]).HoldReason.STALE_SOURCE,
             None, "9" * 64, H, "2026-11-16T05:00:00Z",
         )
         closure = CycleClosureV1(LogicalCycleResolutionV1.of_hold(self.incarnation, receipt), receipt)
@@ -868,7 +868,7 @@ def test_a_cycle_decision_fills_its_lineage_and_competes_for_the_slots(tmp_path:
     decision = closure.cycle_decision
     assert decision is not None
     # A PLAN_PREVIEW Decision PREPARED on the same predecessor slot first.
-    from suzka.r16.history_codec import history_operation_digest
+    from hiori.r16.history_codec import history_operation_digest
 
     event = _event("plan-preview", 90)
     preview = _committed(event, incarnation=INC, intent="7" * 64, kind=PolicyKind.SUCCESSOR_POLICY_V3)
@@ -1110,7 +1110,7 @@ def test_a_new_kind_is_refused_at_capacity(tmp_path: Path) -> None:
 
 
 def test_the_settings_default_off() -> None:
-    from suzka.config.schema import R19Settings, SubjectHistorySettings
+    from hiori.config.schema import R19Settings, SubjectHistorySettings
 
     assert SubjectHistorySettings().plan_hold_receipts is False and R19Settings().enabled is False
 
@@ -1214,7 +1214,7 @@ def test_a_killed_v3_migration_leaves_v3_and_a_rerun_migrates(tmp_path: Path, st
     script = (
         "import os\n"
         "from pathlib import Path\n"
-        "from suzka.r16 import history_migration as m\n"
+        "from hiori.r16 import history_migration as m\n"
         f"m._STAGE_HOOK = lambda name: os._exit(9) if name == {stage!r} else None\n"
         f"m.migrate(Path({str(path)!r}))\n"
     )
@@ -1256,29 +1256,29 @@ def test_the_page_margin_is_always_enforced(tmp_path: Path, monkeypatch: pytest.
     raw = yaml.safe_load((Path(__file__).parents[1] / "config.yaml").read_text())
     raw["subject_history"]["max_page_count"] = 2 * pages + 63
     config.write_text(yaml.safe_dump(raw))
-    monkeypatch.setenv("SUZKA_CONFIG_PATH", str(config))
+    monkeypatch.setenv("HIORI_CONFIG_PATH", str(config))
     assert history_migration.main([str(path)]) == 1
     assert "max_page_count" in capsys.readouterr().err and path.read_bytes() == before
     raw["subject_history"]["max_page_count"] = 2 * pages + 64
     config.write_text(yaml.safe_dump(raw))
     assert history_migration.main([str(path)]) == 0
-    assert f"max_page_count {2 * pages + 64} from SUZKA_CONFIG_PATH={config}" in capsys.readouterr().out
+    assert f"max_page_count {2 * pages + 64} from HIORI_CONFIG_PATH={config}" in capsys.readouterr().out
 
 
 def test_the_config_source_of_the_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """Review P3: SUZKA_CONFIG_PATH set but missing refuses; unset with no
+    """Review P3: HIORI_CONFIG_PATH set but missing refuses; unset with no
     config file uses the default; a non-ASCII digit is not a cap."""
 
-    from suzka.config import settings as config_settings
+    from hiori.config import settings as config_settings
 
     path, _ = _v3_store(tmp_path)
     before = path.read_bytes()
-    monkeypatch.setenv("SUZKA_CONFIG_PATH", str(tmp_path / "missing.yaml"))
+    monkeypatch.setenv("HIORI_CONFIG_PATH", str(tmp_path / "missing.yaml"))
     assert history_migration.main([str(path)]) == 1
     assert "config is unreadable" in capsys.readouterr().err and path.read_bytes() == before
     assert history_migration.main(["--max-page-count", "\u00b2", str(path)]) == 2
     assert path.read_bytes() == before
-    monkeypatch.delenv("SUZKA_CONFIG_PATH")
+    monkeypatch.delenv("HIORI_CONFIG_PATH")
     monkeypatch.setattr(config_settings, "DEFAULT_CONFIG_PATH", tmp_path / "no-config.yaml")
     assert history_migration.main([str(path)]) == 0
     assert f"max_page_count {history_migration.DEFAULT_MAX_PAGE_COUNT} from the default" in capsys.readouterr().out
@@ -1356,8 +1356,8 @@ def test_a_v3_store_made_by_the_deployed_code_migrates_end_to_end(tmp_path: Path
 
     from fastapi.testclient import TestClient
 
-    from suzka.r16.decision_issuer import DecisionIssueStatus
-    from suzka.r16.history_reader import HeadStatus
+    from hiori.r16.decision_issuer import DecisionIssueStatus
+    from hiori.r16.history_reader import HeadStatus
 
     from test_r16_ip10_decision_issuer import _app, _issue, _reader_head
 

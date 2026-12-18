@@ -329,7 +329,7 @@ def run_case(
     output_path: Path,
     transport: Callable[[str], dict[str, str]],
 ) -> dict[str, Any]:
-    """Run one case in caller-supplied FRESH isolated Suzka instance."""
+    """Run one case in caller-supplied FRESH isolated Hiori instance."""
     case, manifest = read_sealed(manifest_path)
     prompts = case.prompts()
     steps = ("setup", "E", "probe") if case.control == "no_reveal" else (
@@ -398,7 +398,7 @@ def main() -> None:
         print(seal_case(case, args.manifest)["seal"])
     elif args.command == "run":
         if not args.isolated_instance:
-            ap.error("P0 requires a fresh isolated Suzka instance per case")
+            ap.error("P0 requires a fresh isolated Hiori instance per case")
         result = run_case(args.manifest, args.capture,
                           lambda msg: http_chat(args.base_url, msg))
         print(json.dumps({"case_id": result["case_id"], "turns": len(result["turns"]),

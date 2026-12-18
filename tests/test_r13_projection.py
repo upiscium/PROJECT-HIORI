@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from suzka.motivation.commitment import (
+from hiori.motivation.commitment import (
     CommitmentAdmissionReason,
     CommitmentLifecycle,
     CommitmentRecord,
@@ -22,18 +22,18 @@ from suzka.motivation.commitment import (
     commitment_id_for_proposal,
     commitment_proposal_digest,
 )
-from suzka.motivation.commitment_system import (
+from hiori.motivation.commitment_system import (
     CommitmentMutationEvidence,
     CommitmentSystem,
     CommitmentSystemSnapshot,
 )
-from suzka.motivation.common import (
+from hiori.motivation.common import (
     Deadline,
     R13Reference,
     R13ReferenceKind,
     canonical_json,
 )
-from suzka.motivation.goal import (
+from hiori.motivation.goal import (
     GoalAdmissionReason,
     GoalLifecycle,
     GoalRecord,
@@ -45,16 +45,16 @@ from suzka.motivation.goal import (
     goal_id_for_target,
     goal_proposal_digest,
 )
-from suzka.motivation.goal_system import (
+from hiori.motivation.goal_system import (
     GoalMutationEvidence,
     GoalSystem,
     GoalSystemSnapshot,
 )
-from suzka.motivation.motivation import (
+from hiori.motivation.motivation import (
     MotivationKind,
     MotivationLifecycle,
 )
-from suzka.motivation.projection import (
+from hiori.motivation.projection import (
     CommitmentPromptEntry,
     GoalPromptEntry,
     MotivationPromptEntry,
@@ -64,7 +64,7 @@ from suzka.motivation.projection import (
     R13_PROMPT_SCHEMA_VERSION,
     R13PromptView,
 )
-from suzka.motivation.system import (
+from hiori.motivation.system import (
     MotivationEvidence,
     MotivationMutationEvidence,
     MotivationSystem,
@@ -814,9 +814,9 @@ def test_projection_imports_without_runtime_or_model_stacks() -> None:
             sys.executable,
             "-c",
             (
-                "import sys; import suzka.motivation.projection; "
-                "assert 'suzka.runtime' not in sys.modules; "
-                "assert 'suzka.runtime.agent_state' not in sys.modules; "
+                "import sys; import hiori.motivation.projection; "
+                "assert 'hiori.runtime' not in sys.modules; "
+                "assert 'hiori.runtime.agent_state' not in sys.modules; "
                 "assert 'torch' not in sys.modules; "
                 "assert 'transformers' not in sys.modules"
             ),

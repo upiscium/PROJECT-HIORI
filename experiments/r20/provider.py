@@ -1,7 +1,7 @@
 """Provider stand-ins and the provider / approval-actor mode guard (D1 sec. 3-5).
 
 The scripted provider is injected as ``app.state.model_provider`` by the
-harness; nothing is added to ``suzka/models``.  ``--provider real`` is refused
+harness; nothing is added to ``hiori/models``.  ``--provider real`` is refused
 unless the Human's own launch is attested: that refusal is a MISUSE GUARD, not
 an approval (permission to run a real model is HP-4 and the Human's own start
 of the run).
@@ -15,7 +15,7 @@ import hashlib
 import json
 import threading
 
-from suzka.models.dummy_provider import DummyProvider
+from hiori.models.dummy_provider import DummyProvider
 
 from experiments.r20.guards import GuardRefusal
 

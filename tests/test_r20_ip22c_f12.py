@@ -39,10 +39,10 @@ from r20_chain import (
     wait_interest,
     X_TEXT,
 )
-from suzka.r16.history_records import HistoryOperationKind as K
-from suzka.r16.successor_policy import SuccessorRow
-from suzka.r18.contracts import ActionIntentV1, ExecutionClaimV1
-from suzka.r18.target import TargetStore
+from hiori.r16.history_records import HistoryOperationKind as K
+from hiori.r16.successor_policy import SuccessorRow
+from hiori.r18.contracts import ActionIntentV1, ExecutionClaimV1
+from hiori.r18.target import TargetStore
 
 _ACTIVE_BRANCH_KINDS = (
     K.R18_INTENT_ISSUE,

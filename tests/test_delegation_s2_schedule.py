@@ -12,10 +12,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from suzka.delegation import cli
-from suzka.delegation.contracts import ContractRefusal, Reason, State
-from suzka.delegation.ledger import DelegationLedger
-from suzka.delegation.recurrence import (
+from hiori.delegation import cli
+from hiori.delegation.contracts import ContractRefusal, Reason, State
+from hiori.delegation.ledger import DelegationLedger
+from hiori.delegation.recurrence import (
     MAX_CATCHUP_STEPS,
     Recurrence,
     RecurrenceSpec,
@@ -24,7 +24,7 @@ from suzka.delegation.recurrence import (
     next_occurrence,
     weekday_mask,
 )
-from suzka.delegation.trigger import DelegationTrigger
+from hiori.delegation.trigger import DelegationTrigger
 
 T0 = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
 

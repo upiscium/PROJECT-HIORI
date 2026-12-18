@@ -42,12 +42,12 @@ def test_refuses_a_root_outside_the_base(r20_base: Path, tmp_path: Path) -> None
     assert refusal_code(guards.check_root_location, r20_base / ".." / f"outside-{uuid.uuid4().hex}", r20_base) == "ROOT_OUTSIDE_BASE"
 
 
-@pytest.mark.parametrize("path", ["/opt/project-suzka/x", "/var/lib/suzka/run", "/etc/suzka/sub"])
+@pytest.mark.parametrize("path", ["/opt/project-hiori/x", "/var/lib/hiori/run", "/etc/hiori/sub"])
 def test_refuses_production_locations(path: str) -> None:
     assert refusal_code(guards.check_not_production, Path(path)) == "PRODUCTION_PATH"
 
 
-@pytest.mark.parametrize("path", ["/var/lib/suzka/lab", "/etc/r20-base", "/opt/project-suzka/lab"])
+@pytest.mark.parametrize("path", ["/var/lib/hiori/lab", "/etc/r20-base", "/opt/project-hiori/lab"])
 def test_refuses_a_base_inside_production_before_creating_anything(path: str) -> None:
     assert refusal_code(guards.resolve_base, Path(path)) == "PRODUCTION_PATH"
     assert not os.path.lexists(path)
@@ -55,7 +55,7 @@ def test_refuses_a_base_inside_production_before_creating_anything(path: str) ->
 
 
 def test_refuses_a_location_holding_an_existing_journal(tmp_path: Path) -> None:
-    existing = tmp_path / "someone" / ".suzka"
+    existing = tmp_path / "someone" / ".hiori"
     existing.mkdir(parents=True)
     (existing / "event_journal.jsonl").write_text("")
     assert refusal_code(guards.check_not_production, tmp_path / "someone" / "new") == "EXISTING_JOURNAL"
@@ -66,7 +66,7 @@ def test_refuses_a_location_holding_an_existing_journal(tmp_path: Path) -> None:
 
 
 def test_refuses_the_repository_state_directory() -> None:
-    assert refusal_code(guards.check_not_production, ROOT / ".suzka" / "lab") == "REPOSITORY_STATE_PATH"
+    assert refusal_code(guards.check_not_production, ROOT / ".hiori" / "lab") == "REPOSITORY_STATE_PATH"
 
 
 def test_refuses_forbidden_ports_and_non_loopback_hosts() -> None:
@@ -93,15 +93,15 @@ def test_a_settings_naming_a_forbidden_port_or_host_is_refused(r20_base: Path) -
 
 
 def test_refuses_an_inherited_config_path_or_pythonpath_outside_the_repository() -> None:
-    assert refusal_code(guards.check_inherited_environment, {"SUZKA_CONFIG_PATH": "/etc/suzka/config.yaml"}) == "INHERITED_CONFIG_PATH"
-    assert refusal_code(guards.check_inherited_environment, {"PYTHONPATH": "/opt/project-suzka"}) == "INHERITED_PYTHONPATH"
+    assert refusal_code(guards.check_inherited_environment, {"HIORI_CONFIG_PATH": "/etc/hiori/config.yaml"}) == "INHERITED_CONFIG_PATH"
+    assert refusal_code(guards.check_inherited_environment, {"PYTHONPATH": "/opt/project-hiori"}) == "INHERITED_PYTHONPATH"
     guards.check_inherited_environment({"PYTHONPATH": str(ROOT)})
     guards.check_inherited_environment({})
 
 
 def test_the_factory_refuses_an_inherited_config_path(r20_base: Path) -> None:
     assert (
-        refusal_code(create_subject, "NEG-plain", base=r20_base, environ={"SUZKA_CONFIG_PATH": "/x/config.yaml"})
+        refusal_code(create_subject, "NEG-plain", base=r20_base, environ={"HIORI_CONFIG_PATH": "/x/config.yaml"})
         == "INHERITED_CONFIG_PATH"
     )
     assert list(r20_base.iterdir()) == []  # refused before anything was created
@@ -143,7 +143,7 @@ def test_the_wrapper_refuses_a_root_without_the_marker_or_with_another_run(r20_b
 
 
 def test_the_wrapper_refuses_a_production_looking_root() -> None:
-    args = serve.parse(["/var/lib/suzka", "--run-id", "x"])
+    args = serve.parse(["/var/lib/hiori", "--run-id", "x"])
     assert refusal_code(serve.prepare, args) == "PRODUCTION_PATH"
 
 
@@ -211,7 +211,7 @@ def test_profiles_set_plan_hold_receipts_and_the_r18_r19_sections(
         assert (subject.target_path.parent / "obligation.key").exists()
         assert oct(subject.target_path.parent.stat().st_mode & 0o777) == "0o700"
     else:
-        assert not (subject.root / ".suzka" / "private" / "r18").exists()
+        assert not (subject.root / ".hiori" / "private" / "r18").exists()
     assert settings.emotion.timer_enabled is False and settings.emotion.appraisal_response_rate == 1.0
     assert PROFILES[name].self_goal is (name == "S1")  # HD-22-4 (a)
 
@@ -263,7 +263,7 @@ def _lab_prepare():  # type: ignore[no-untyped-def]
 @pytest.mark.parametrize(
     "mutation",
     [None, ("event_journal", "path", "../escape.jsonl"), ("agent_state", "path", "/tmp/abs.json"),
-     ("agent_state", "path", "~/state.json"), ("state_wal", "directory", ".suzka/../../out")],
+     ("agent_state", "path", "~/state.json"), ("state_wal", "directory", ".hiori/../../out")],
 )
 def test_the_path_check_agrees_with_lab_prepare_on_samples(
     r20_base: Path, mutation: tuple[str, str, str] | None, capsys: pytest.CaptureFixture[str]
@@ -278,7 +278,7 @@ def test_the_path_check_agrees_with_lab_prepare_on_samples(
     lab.mkdir()
     lab_ok = lab_prepare.main(str(prod), str(lab), "45678") == 0
     capsys.readouterr()
-    from suzka.config.settings import load_settings
+    from hiori.config.settings import load_settings
 
     mine = not guards.settings_path_problems(load_settings(lab / "config.yaml"), lab.resolve(), relative=True)
     assert lab_ok is mine is (mutation is None)
@@ -297,14 +297,14 @@ def _imports(path: Path) -> set[str]:
     return names
 
 
-def test_nothing_under_suzka_imports_the_harness() -> None:
-    for path in (ROOT / "suzka").rglob("*.py"):
+def test_nothing_under_hiori_imports_the_harness() -> None:
+    for path in (ROOT / "hiori").rglob("*.py"):
         text = path.read_text()
         assert not any(name.split(".")[0] == "experiments" for name in _imports(path)), path
         assert "experiments.r20" not in text, path
 
 
-def test_the_harness_never_calls_the_approval_owner_and_stays_outside_suzka_state() -> None:
+def test_the_harness_never_calls_the_approval_owner_and_stays_outside_hiori_state() -> None:
     forbidden = {"confirm", "claim", "issue", "_submit_challenge", "_submit_claim"}
     for path in (ROOT / "experiments" / "r20").glob("*.py"):
         tree = ast.parse(path.read_text())
@@ -320,14 +320,14 @@ def test_the_harness_never_calls_the_approval_owner_and_stays_outside_suzka_stat
             for node in ast.walk(tree)
         ), path
     # the stand-in imports no R18 contract: its recomputation is independent
-    assert not any(name.startswith("suzka.r18") for name in _imports(ROOT / "experiments" / "r20" / "approval.py"))
+    assert not any(name.startswith("hiori.r18") for name in _imports(ROOT / "experiments" / "r20" / "approval.py"))
 
 
 def test_the_operators_own_state_directory_is_refused_even_without_a_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert refusal_code(guards.check_production_prefix, tmp_path / ".suzka" / "lab") == "HOME_STATE_PATH"
-    assert refusal_code(guards.resolve_base, tmp_path / ".suzka" / "base") == "HOME_STATE_PATH"
-    assert not (tmp_path / ".suzka").exists()
+    assert refusal_code(guards.check_production_prefix, tmp_path / ".hiori" / "lab") == "HOME_STATE_PATH"
+    assert refusal_code(guards.resolve_base, tmp_path / ".hiori" / "base") == "HOME_STATE_PATH"
+    assert not (tmp_path / ".hiori").exists()
 
 
 def test_an_unparsable_approval_origin_port_is_a_guard_refusal(r20_base: Path) -> None:

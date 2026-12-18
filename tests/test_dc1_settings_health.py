@@ -11,12 +11,12 @@ from pydantic import ValidationError
 import pytest
 import yaml
 
-from suzka.api.server import create_app
-from suzka.config.schema import DegradedContinuationSettings, Settings
-from suzka.config.settings import load_settings
-from suzka.runtime.agent_runtime import AgentRuntimeStatus
-from suzka.runtime.degraded_continuation import DcState
-from suzka.runtime.event_journal import (
+from hiori.api.server import create_app
+from hiori.config.schema import DegradedContinuationSettings, Settings
+from hiori.config.settings import load_settings
+from hiori.runtime.agent_runtime import AgentRuntimeStatus
+from hiori.runtime.degraded_continuation import DcState
+from hiori.runtime.event_journal import (
     EventJournalAdmissionBand,
     EventJournalError,
 )
@@ -212,11 +212,11 @@ def test_health_dc_answers_with_no_app_state_at_all() -> None:
     assert response.status_code == 200
     assert response.json() == {"dc_state": "INACTIVE"}
     app.state.dc_status.publish(
-        DcState.REFUSED_RUNNING, reason="suzka.x.Boom", participants=["memory.semantic"]
+        DcState.REFUSED_RUNNING, reason="hiori.x.Boom", participants=["memory.semantic"]
     )
     body = client.get("/health/dc").json()
     assert body["dc_state"] == "REFUSED_RUNNING"
-    assert body["dc_reason"] == "suzka.x.Boom"
+    assert body["dc_reason"] == "hiori.x.Boom"
     assert body["dc_participants"] == "memory.semantic"
     assert set(body) <= {
         "dc_state",

@@ -14,15 +14,15 @@ from typing import Any, Callable
 
 import pytest
 
-from suzka.r16.driver import R16Driver
-from suzka.r18 import approval_owner as approval_module
-from suzka.r18 import executor as executor_module
-from suzka.r18.approval_owner import ApprovalChallengeOwnerV1
-from suzka.r18.executor import R18Executor
-from suzka.r19 import scheduler as scheduler_module
-from suzka.r19.scheduler import WakeScheduler
-from suzka.runtime import AgentRuntime, EmotionTimer
-from suzka.runtime.thread_liveness import ThreadLedger, ThreadsAlive
+from hiori.r16.driver import R16Driver
+from hiori.r18 import approval_owner as approval_module
+from hiori.r18 import executor as executor_module
+from hiori.r18.approval_owner import ApprovalChallengeOwnerV1
+from hiori.r18.executor import R18Executor
+from hiori.r19 import scheduler as scheduler_module
+from hiori.r19.scheduler import WakeScheduler
+from hiori.runtime import AgentRuntime, EmotionTimer
+from hiori.runtime.thread_liveness import ThreadLedger, ThreadsAlive
 
 
 def _wait(predicate: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -56,7 +56,7 @@ def test_agent_runtime_remembers_a_worker_that_shutdown_forgot() -> None:
     assert isinstance(runtime, ThreadsAlive)
     assert runtime.threads_alive() == ()
     runtime.start()
-    assert runtime.threads_alive() == ("suzka-agent-runtime",)
+    assert runtime.threads_alive() == ("hiori-agent-runtime",)
     runtime.shutdown()
     _wait(lambda: runtime.threads_alive() == ())
 
@@ -71,14 +71,14 @@ def test_agent_runtime_reports_a_worker_stuck_in_a_handler() -> None:
         entered.set()
         release.wait(30)
 
-    from suzka.runtime import AgentEventSource, AgentEventType
+    from hiori.runtime import AgentEventSource, AgentEventType
 
     runtime.submit(AgentEventType.CHAT, AgentEventSource.API_CHAT, handler)
     assert entered.wait(5)
     shutter = threading.Thread(target=runtime.shutdown, daemon=True)
     shutter.start()  # shutdown() joins without a timeout: this blocks
     time.sleep(0.05)
-    assert runtime.threads_alive() == ("suzka-agent-runtime",)
+    assert runtime.threads_alive() == ("hiori-agent-runtime",)
     release.set()
     shutter.join(5)
     _wait(lambda: runtime.threads_alive() == ())
@@ -94,9 +94,9 @@ def test_emotion_timer_threads_alive() -> None:
     assert isinstance(timer, ThreadsAlive)
     assert timer.threads_alive() == ()
     timer.start()
-    assert timer.threads_alive() == ("suzka-emotion-timer",)
+    assert timer.threads_alive() == ("hiori-emotion-timer",)
     timer.start()  # a repeated start creates no second thread
-    assert timer.threads_alive() == ("suzka-emotion-timer",)
+    assert timer.threads_alive() == ("hiori-emotion-timer",)
     timer.stop()
     assert timer.threads_alive() == ()
 
@@ -156,12 +156,12 @@ def test_executor_reports_both_threads_and_an_abandoned_one(
     assert isinstance(executor, ThreadsAlive)
     executor.start()
     assert set(executor.threads_alive()) == {
-        "suzka-r18-executor",
-        "suzka-r18-reconciler",
+        "hiori-r18-executor",
+        "hiori-r18-reconciler",
     }
     executor.stop()  # the reconciler exits on the stop event, the worker is stuck
     assert executor._worker is None  # type: ignore[attr-defined]
-    _wait(lambda: executor.threads_alive() == ("suzka-r18-executor",))
+    _wait(lambda: executor.threads_alive() == ("hiori-r18-executor",))
     release.set()
     _wait(lambda: executor.threads_alive() == ())
 

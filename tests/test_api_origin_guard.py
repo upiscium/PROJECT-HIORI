@@ -15,8 +15,8 @@ from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
-from suzka.api import origin_guard
-from suzka.api.origin_guard import (
+from hiori.api import origin_guard
+from hiori.api.origin_guard import (
     ApiOriginGuard,
     OriginGuardConfig,
     Refusal,
@@ -24,8 +24,8 @@ from suzka.api.origin_guard import (
     is_guarded_path,
     parse_authority,
 )
-from suzka.api.server import create_app
-from suzka.config.schema import ApiSettings
+from hiori.api.server import create_app
+from hiori.config.schema import ApiSettings
 
 from test_fastapi_backend import _settings
 
@@ -219,8 +219,8 @@ def test_configured_allowed_hosts_and_origins(tmp_path: Path) -> None:
     settings = _settings(tmp_path / "cfg")
     api = settings.api.model_copy(
         update={
-            "allowed_hosts": ["suzka.lan"],
-            "allowed_origins": ["https://ui.suzka.lan"],
+            "allowed_hosts": ["hiori.lan"],
+            "allowed_origins": ["https://ui.hiori.lan"],
         }
     )
     built = create_app(settings.model_copy(update={"api": api}))
@@ -230,15 +230,15 @@ def test_configured_allowed_hosts_and_origins(tmp_path: Path) -> None:
 
 
 def _configured(app) -> None:  # type: ignore[no-untyped-def]
-    assert _send(app, "GET", "/api/state/emotion", "suzka.lan:8080").status_code == 200
-    ok = _send(app, "POST", "/api/sleep/run", "suzka.lan", {"Origin": "https://ui.suzka.lan"})
+    assert _send(app, "GET", "/api/state/emotion", "hiori.lan:8080").status_code == 200
+    ok = _send(app, "POST", "/api/sleep/run", "hiori.lan", {"Origin": "https://ui.hiori.lan"})
     assert ok.status_code == 200
     _refused(
-        _send(app, "POST", "/api/sleep/run", "suzka.lan", {"Origin": "https://other.lan"}),
+        _send(app, "POST", "/api/sleep/run", "hiori.lan", {"Origin": "https://other.lan"}),
         Refusal.ORIGIN,
     )
     # a listed origin does not make its host an acceptable Host
-    _refused(_send(app, "GET", "/api/state/emotion", "ui.suzka.lan"), Refusal.HOST)
+    _refused(_send(app, "GET", "/api/state/emotion", "ui.hiori.lan"), Refusal.HOST)
 
 
 def test_config_validation_and_defaults() -> None:
@@ -253,7 +253,7 @@ def test_config_validation_and_defaults() -> None:
             ApiSettings(**base, allowed_origins=[bad_origin])
 
 
-CONFIG = OriginGuardConfig(frozenset({"localhost", "testserver", "suzka.lan"}), frozenset({"http://localhost:3000"}))
+CONFIG = OriginGuardConfig(frozenset({"localhost", "testserver", "hiori.lan"}), frozenset({"http://localhost:3000"}))
 
 
 def _check(method: str, **headers: str) -> Refusal | None:
@@ -296,7 +296,7 @@ def test_host_parsing_refuses_tricks(host: str) -> None:
 
 @pytest.mark.parametrize(
     "host",
-    ["localhost", "LocalHost:8080", "127.0.0.1", "10.12.0.2:8080", "[::1]:8000", "[0:0:0:0:0:0:0:1]", "testserver", "suzka.lan:9", "SUZKA.LAN"],
+    ["localhost", "LocalHost:8080", "127.0.0.1", "10.12.0.2:8080", "[::1]:8000", "[0:0:0:0:0:0:0:1]", "testserver", "hiori.lan:9", "HIORI.LAN"],
 )
 def test_host_parsing_accepts_authorities(host: str) -> None:
     assert _check("GET", host=host) is None
@@ -412,7 +412,7 @@ def test_every_api_route_is_covered_by_this_guard_or_its_own_guard(app) -> None:
 
 
 def test_every_route_module_is_mounted_under_the_api_prefix() -> None:
-    for path in (ROOT / "suzka" / "api" / "routes").glob("*.py"):
+    for path in (ROOT / "hiori" / "api" / "routes").glob("*.py"):
         if path.name == "__init__.py":
             continue
         text = path.read_text()
@@ -452,7 +452,7 @@ def test_a_malformed_exempt_prefix_is_refused_at_construction(prefix: str) -> No
 def test_scheme_and_port_edge_cases() -> None:
     assert _check("GET", host="10.0.0.1:65536") == Refusal.HOST
     assert _check("GET", host="[::1]:0") == Refusal.HOST
-    assert _check("POST", host="suzka.lan:443", origin="https://suzka.lan") == Refusal.ORIGIN
+    assert _check("POST", host="hiori.lan:443", origin="https://hiori.lan") == Refusal.ORIGIN
     wild = OriginGuardConfig.from_settings(
         ApiSettings(host="127.0.0.1", port=8000, cors_origins=["*"])
     )
@@ -507,5 +507,5 @@ def test_refusal_log_line_names_host_and_origin_on_one_line(value: str, caplog: 
 
 def test_server_logs_the_refused_host(app, caplog: pytest.LogCaptureFixture) -> None:  # type: ignore[no-untyped-def]
     with caplog.at_level("WARNING", logger=origin_guard.LOGGER.name):
-        _send(app, "GET", "/api/health", "suzka.arc.example")
-    assert 'host="suzka.arc.example"' in caplog.text
+        _send(app, "GET", "/api/health", "hiori.arc.example")
+    assert 'host="hiori.arc.example"' in caplog.text

@@ -1,5 +1,5 @@
 """The minimal R19 Inbox reader (``scripts/r19_inbox.py``): list and ack against a fake local HTTP server.
-No model, no GPU, no SUZKA process."""
+No model, no GPU, no HIORI process."""
 
 from __future__ import annotations
 

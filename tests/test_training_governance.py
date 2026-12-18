@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import training_governance as gov
-from suzka.learning.training_governance import (
+from hiori.learning import training_governance as gov
+from hiori.learning.training_governance import (
     Adoption,
     CandidateRecord,
     GovernanceRefusal,

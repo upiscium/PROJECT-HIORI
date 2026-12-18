@@ -14,9 +14,9 @@ import sqlite3
 
 import pytest
 
-from suzka.r18 import target as target_module
-from suzka.r18.admission import AdmissionGate, gate_open
-from suzka.r18.contracts import (
+from hiori.r18 import target as target_module
+from hiori.r18.admission import AdmissionGate, gate_open
+from hiori.r18.contracts import (
     ApprovalChallengeV1,
     ApprovalChannel,
     Direction,
@@ -24,15 +24,15 @@ from suzka.r18.contracts import (
     ExecutorResult,
     VerifiedState,
 )
-from suzka.r18.sweep import GateState, SweepGate, rotate_if_needed
-from suzka.r18.target import (
+from hiori.r18.sweep import GateState, SweepGate, rotate_if_needed
+from hiori.r18.target import (
     TargetBindingError,
     TargetNotStarted,
     TargetReader,
     TargetStore,
     TargetUnavailable,
 )
-from suzka.r18.verifier import verify_forward
+from hiori.r18.verifier import verify_forward
 
 from test_r18_ip13_contracts import BOOT, EVENT_V, GROUP, NONCE, _allow, _artifact, _intent
 from test_r18_ip15_target_verifier import CLAIM_EVENT, RUNTIME, _store

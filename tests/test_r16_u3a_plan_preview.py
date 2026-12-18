@@ -5,18 +5,18 @@ from dataclasses import replace
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.motivation.goal import GoalLifecycle
-from suzka.r16.outcomes import R16OwnerStatus
-from suzka.r16.commitment_owner import _CommitmentSourceSelection
-from suzka.r16.contracts import (
+from hiori.motivation.goal import GoalLifecycle
+from hiori.r16.outcomes import R16OwnerStatus
+from hiori.r16.commitment_owner import _CommitmentSourceSelection
+from hiori.r16.contracts import (
     CandidateKind,
     DecisionRecord,
     ReasonCode,
     StepKind,
     UNCERTAINTY_SCALE,
 )
-from suzka.r16.goal_owner import _GoalSourceSelection
-from suzka.r16.plan_preview import (
+from hiori.r16.goal_owner import _GoalSourceSelection
+from hiori.r16.plan_preview import (
     _ASSESS,
     _COMPARE,
     _PLAN_A,
@@ -25,8 +25,8 @@ from suzka.r16.plan_preview import (
     _PlanPreviewOwner,
     _PlanSourceUnavailable,
 )
-from suzka.runtime.agent_runtime import AgentRuntimeDurabilityError
-from suzka.runtime.context import ContextStatus
+from hiori.runtime.agent_runtime import AgentRuntimeDurabilityError
+from hiori.runtime.context import ContextStatus
 
 from test_r16_u2a_source_owner import _app, settings_in
 from test_r16_u2b_goal_owner import chat, preexisting_interest, x_id
@@ -314,7 +314,7 @@ def test_proposed_but_unaccepted_responsibility_is_not_goal_only_plan(app):
 def test_expired_commitment_cannot_be_misreported_as_absent(app, monkeypatch):
     from datetime import timedelta
 
-    import suzka.r16.commitment_owner as commitment_module
+    import hiori.r16.commitment_owner as commitment_module
 
     with TestClient(app) as client:
         state = client.app.state
@@ -336,7 +336,7 @@ def test_expired_commitment_cannot_be_misreported_as_absent(app, monkeypatch):
 
 
 def test_adoption_event_provenance_is_required(app, monkeypatch):
-    from suzka.runtime.agent_runtime import AgentEventType
+    from hiori.runtime.agent_runtime import AgentEventType
 
     with TestClient(app) as client:
         state = client.app.state

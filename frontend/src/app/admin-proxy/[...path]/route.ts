@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAllowed, safeBackendPath } from "@/lib/admin-proxy-path";
 
-const BACKEND_URL = process.env.SUZKA_BACKEND_URL ?? "http://127.0.0.1:8000";
+const BACKEND_URL = process.env.HIORI_BACKEND_URL ?? process.env.SUZKA_BACKEND_URL ?? "http://127.0.0.1:8000";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 

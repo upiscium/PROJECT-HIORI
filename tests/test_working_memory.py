@@ -11,24 +11,24 @@ from threading import Thread
 import pytest
 import yaml
 
-from suzka.body import EmotionEngineAllostasis, EmotionState
-from suzka.cognition import LossCalibration
-from suzka.config import Settings, load_settings
-from suzka.identity import ValueSystem
-from suzka.limits import MAX_PERSISTED_REVISION
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.dual_memory_system import (
+from hiori.body import EmotionEngineAllostasis, EmotionState
+from hiori.cognition import LossCalibration
+from hiori.config import Settings, load_settings
+from hiori.identity import ValueSystem
+from hiori.limits import MAX_PERSISTED_REVISION
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.dual_memory_system import (
     EpisodicMemoryFormatError,
     EpisodicMemoryReadError,
     SemanticMemoryFormatError,
     SemanticMemoryReadError,
 )
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
-from suzka.models import DummyProvider
-from suzka.persona import PromptBuilder
-from suzka.runtime import (
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.models import DummyProvider
+from hiori.persona import PromptBuilder
+from hiori.runtime import (
     AgentStateStore,
-    SuzkaMainLoop,
+    HioriMainLoop,
     StateWAL,
     WorkingMemory,
     WorkingMemoryAdmissionReason,
@@ -40,9 +40,9 @@ from suzka.runtime import (
     WorkingMemorySourceKind,
     working_memory_item_id,
 )
-from suzka.runtime.context import ContextRegistry
-from suzka.runtime.event_journal import EventJournal
-import suzka.runtime.working_memory as working_memory_module
+from hiori.runtime.context import ContextRegistry
+from hiori.runtime.event_journal import EventJournal
+import hiori.runtime.working_memory as working_memory_module
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
@@ -191,7 +191,7 @@ def test_memory_resolver_imports_cleanly_before_runtime_package() -> None:
         [
             sys.executable,
             "-c",
-            "from suzka.memory.working_memory_resolver import "
+            "from hiori.memory.working_memory_resolver import "
             "MemoryWorkingMemoryResolver",
         ],
         check=False,
@@ -770,7 +770,7 @@ def test_invalid_typed_result_is_resolver_failure() -> None:
 def test_memory_resolver_dispatches_committed_reads_and_maps_outcomes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import suzka.memory.dual_memory_system as dual_memory_system
+    import hiori.memory.dual_memory_system as dual_memory_system
 
     class EpisodicReadError(Exception):
         pass
@@ -1201,7 +1201,7 @@ def test_resolved_body_never_enters_agent_state_or_wal(tmp_path: Path) -> None:
     semantic_id = source.save_legacy_semantic(sentinel)
     working = WorkingMemory(item_capacity=1, projection_max_bytes=100)
     admit(working, semantic_id, kind=WorkingMemorySourceKind.SEMANTIC)
-    loop = SuzkaMainLoop(settings, DummyProvider(), source, working_memory=working)
+    loop = HioriMainLoop(settings, DummyProvider(), source, working_memory=working)
     state_store = AgentStateStore(
         tmp_path / "agent-state.json", settings.emotion.baseline_surprisal
     )

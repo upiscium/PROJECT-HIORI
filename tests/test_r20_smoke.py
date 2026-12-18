@@ -89,9 +89,9 @@ def test_results_and_output_hold_no_model_text_and_the_private_file_is_0600(
 
 
 def test_a_production_base_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
-    assert smoke.main(["--base", "/var/lib/suzka/smoke", "--scripted"]) == 2
+    assert smoke.main(["--base", "/var/lib/hiori/smoke", "--scripted"]) == 2
     assert "PRODUCTION_PATH" in capsys.readouterr().err
-    assert not Path("/var/lib/suzka/smoke").exists()
+    assert not Path("/var/lib/hiori/smoke").exists()
 
 
 def test_a_real_run_without_the_human_launch_flag_is_refused(r20_base: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

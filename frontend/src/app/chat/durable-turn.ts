@@ -5,7 +5,7 @@ import { ApiError, api, type ChatRequest, type ChatResponse, type ChatTurnRespon
 // Opt-in at build time (with the server's chat_turns.enabled): off, the page keeps using the synchronous POST /api/chat.
 export const durableTurns = (): boolean => process.env.NEXT_PUBLIC_CHAT_TURNS === "1";
 
-export const PENDING_STORAGE_KEY = "suzka.chat.pending";
+export const PENDING_STORAGE_KEY = "hiori.chat.pending";
 export type PendingTurn = { request_id: string; message: string; session_id: string | null };
 
 // Mutable on purpose: tests shorten the waits.

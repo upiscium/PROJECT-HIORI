@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.body import EmotionState
-from suzka.belief import (
+from hiori.body import EmotionState
+from hiori.belief import (
     BeliefEvidence,
     BeliefEvidenceType,
     BeliefMutationEvidence,
@@ -22,7 +22,7 @@ from suzka.belief import (
     BeliefSystem,
     build_conflict_candidate,
 )
-from suzka.identity import (
+from hiori.identity import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
@@ -30,14 +30,14 @@ from suzka.identity import (
     ValueMutationReason,
     ValueSelfAdmission,
 )
-from suzka.persona import PromptBuilder
-from suzka.runtime import (
+from hiori.persona import PromptBuilder
+from hiori.runtime import (
     WorkingMemoryDecisionReason,
     WorkingMemorySelection,
     WorkingMemorySourceKind,
     WorkingMemoryView,
 )
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
 
 
 NOW = datetime(2026, 1, 3, tzinfo=UTC)
@@ -445,9 +445,9 @@ def test_conflict_candidates_do_not_mutate_belief() -> None:
 def test_no_cross_boundary_producer_or_direct_adoption_api() -> None:
     root = Path(__file__).resolve().parents[1]
     for relative in (
-        "suzka/experience",
-        "suzka/memory/experience_participant.py",
-        "suzka/memory/semantic_participant.py",
+        "hiori/experience",
+        "hiori/memory/experience_participant.py",
+        "hiori/memory/semantic_participant.py",
     ):
         path = root / relative
         paths = path.rglob("*.py") if path.is_dir() else (path,)
@@ -455,13 +455,13 @@ def test_no_cross_boundary_producer_or_direct_adoption_api() -> None:
             tree = ast.parse(source_path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom):
-                    assert not (node.module or "").startswith("suzka.belief")
+                    assert not (node.module or "").startswith("hiori.belief")
                 elif isinstance(node, ast.Import):
-                    assert all(alias.name != "suzka.belief" for alias in node.names)
+                    assert all(alias.name != "hiori.belief" for alias in node.names)
     assert "Experience" not in (
-        root / "suzka" / "runtime" / "emotion_timer.py"
+        root / "hiori" / "runtime" / "emotion_timer.py"
     ).read_text(encoding="utf-8")
-    assert not any((root / "suzka" / "api" / "routes").glob("*belief*.py"))
+    assert not any((root / "hiori" / "api" / "routes").glob("*belief*.py"))
 
 
 def _assert_test_reference(reference: str, repository_root: Path) -> None:

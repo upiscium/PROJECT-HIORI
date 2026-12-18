@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import suzka.r15.self_model_system as self_module
-from suzka.r15.bounds import derive_r15_schema_budget
-from suzka.r15.common import (
+import hiori.r15.self_model_system as self_module
+from hiori.r15.bounds import derive_r15_schema_budget
+from hiori.r15.common import (
     Accessibility,
     ClaimedOrigin,
     EventRef,
@@ -25,7 +25,7 @@ from suzka.r15.common import (
     SourceLifecycle,
     SourceWitness,
 )
-from suzka.r15.contracts import (
+from hiori.r15.contracts import (
     CapabilityHypothesis,
     ClaimMeaning,
     PropositionPolarity,
@@ -37,7 +37,7 @@ from suzka.r15.contracts import (
     VerifiedCompetence,
     current_semantic_producer,
 )
-from suzka.r15.self_model_system import (
+from hiori.r15.self_model_system import (
     MAX_SELF_BOUNDARY_RECEIPTS,
     SelfAvailability,
     SelfBoundaryResult,
@@ -255,7 +255,7 @@ def test_r15_u4_test_only_historical_ack_never_pairs_old_receipt_with_new_root()
 
 
 def test_r15_u4_test_only_hypothesis_conflict_accessibility_and_attempt_not_competence() -> None:
-    """Closed U1 shape simulation, never Suzka's admitted self-truth."""
+    """Closed U1 shape simulation, never Hiori's admitted self-truth."""
 
     first, opposed = alleged_experience(1), alleged_experience(2)
     claims: list[SelfClaim] = []
@@ -292,13 +292,13 @@ def test_r15_u4_test_only_hypothesis_conflict_accessibility_and_attempt_not_comp
 
 
 def test_r15_u4_scope_does_not_import_sources_later_owners_or_modify_accepted_bounds() -> None:
-    module = ROOT / "suzka" / "r15" / "self_model_system.py"
+    module = ROOT / "hiori" / "r15" / "self_model_system.py"
     tree = ast.parse(module.read_text(encoding="utf-8"))
     imports = [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     assert not any(item.startswith((
-        "suzka.runtime", "suzka.memory", "suzka.api", "suzka.models", "suzka.cognition",
-        "suzka.motivation", "suzka.attention", "suzka.metacognition", "suzka.identity",
-        "suzka.r15.relationship_system", "suzka.r15.narrative_self_system",
+        "hiori.runtime", "hiori.memory", "hiori.api", "hiori.models", "hiori.cognition",
+        "hiori.motivation", "hiori.attention", "hiori.metacognition", "hiori.identity",
+        "hiori.r15.relationship_system", "hiori.r15.narrative_self_system",
     )) for item in imports)
     assert not any(isinstance(node, ast.Name) and node.id in {
         "uuid4", "datetime", "AgentStateSnapshotV10", "Decision", "GoalSystem",
@@ -306,7 +306,7 @@ def test_r15_u4_scope_does_not_import_sources_later_owners_or_modify_accepted_bo
     assert not any(hasattr(SelfModelSystem(), name) for name in (
         "adopt_trait", "set_identity", "add_attempt", "verify_competence", "restore_snapshot"
     ))
-    assert "suzka.r15.self_model_system" not in (ROOT / "suzka" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
+    assert "hiori.r15.self_model_system" not in (ROOT / "hiori" / "runtime" / "main_loop.py").read_text(encoding="utf-8")
     budget = derive_r15_schema_budget()
     assert budget.v10_with_reserve_bytes == 133_726_597
     assert budget.remaining_beyond_reserve_bytes == 491_131

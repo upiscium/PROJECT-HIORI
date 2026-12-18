@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from suzka.cognition import (
+from hiori.cognition import (
     CalibrationEntry,
     LossCalibration,
     LossInvalidReason,
@@ -11,9 +11,9 @@ from suzka.cognition import (
     SurprisalCalculator,
     model_key,
 )
-from suzka.limits import MAX_CALIBRATION_SAMPLE_COUNT
-from suzka.models import DummyProvider
-import suzka.cognition.surprisal_calculator as surprisal_module
+from hiori.limits import MAX_CALIBRATION_SAMPLE_COUNT
+from hiori.models import DummyProvider
+import hiori.cognition.surprisal_calculator as surprisal_module
 
 
 class RecordingProvider(DummyProvider):

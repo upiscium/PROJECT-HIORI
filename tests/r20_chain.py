@@ -11,9 +11,9 @@ import time
 from typing import Any
 
 
-from suzka.r16.history_records import HistoryOperationKind
-from suzka.runtime.agent_runtime import AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r16.history_records import HistoryOperationKind
+from hiori.runtime.agent_runtime import AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 X_TEXT = "something wonderful happened today"
 
@@ -56,7 +56,7 @@ def wait_interest(state: Any, experience_id: str) -> None:
 
 
 def incarnation(state: Any) -> str:
-    from suzka.r16.history_adoption import current_incarnation
+    from hiori.r16.history_adoption import current_incarnation
 
     return str(current_incarnation(state.event_journal, state.subject_history_store))
 
@@ -81,7 +81,7 @@ def adopted(state: Any, record_type: type, *, strict: bool = False) -> list[Any]
     """Adopted records of one type.  While events are in flight the reader may
     report a transient block: polling callers get ``[]``, ``strict`` asserts."""
 
-    from suzka.r16.history_reader import SubjectHistoryReader
+    from hiori.r16.history_reader import SubjectHistoryReader
 
     found = SubjectHistoryReader(state.event_journal, state.subject_history_store).adopted_records()
     if found.blocked is not None:
@@ -102,7 +102,7 @@ def drive_to_allowed(
     row-4 forward Intent: activate, X, INTEREST, REVIEW, COMMIT.  The forecast
     and the Policy follow on their own.  Returns the ids."""
 
-    from suzka.r18.contracts import ActionIntentV1, PolicyVerdict, PolicyVerdictV1
+    from hiori.r18.contracts import ActionIntentV1, PolicyVerdict, PolicyVerdictV1
 
     selected = selectors or {}
     assert client.post("/api/r16/driver/activate").status_code == 200
@@ -139,7 +139,7 @@ def run_full_chain(
 
     from experiments.r20.approval import ApprovalOperator
     from experiments.r20.client import AsgiTransport, HttpClient
-    from suzka.r18.contracts import VerifiedOutcomeV1
+    from hiori.r18.contracts import VerifiedOutcomeV1
 
     client = client if client is not None else runtime.client
     state = runtime.state

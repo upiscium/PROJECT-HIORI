@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from test_fastapi_backend import ThinkingProvider, _client, _settings  # noqa: E402
 
-from suzka.runtime.chat_turn_store import ChatTurnStore  # noqa: E402
+from hiori.runtime.chat_turn_store import ChatTurnStore  # noqa: E402
 
 REQUEST_ID = "crash-1"
 MESSAGE = "remember the crash test"
@@ -70,7 +70,7 @@ def main() -> None:
             return super().generate(prompt)
 
     if mode == "run":
-        from suzka.memory.episodic_participant import MemoryEpisodicParticipant
+        from hiori.memory.episodic_participant import MemoryEpisodicParticipant
 
         finalize = MemoryEpisodicParticipant.finalize
 

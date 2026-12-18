@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from suzka.runtime.chat_turn_store import ChatTurnStore
+from hiori.runtime.chat_turn_store import ChatTurnStore
 from test_chat_turns_api import FINAL, BlockingProvider, enabled, episodes, post, wait_for
 from test_fastapi_backend import ThinkingProvider, _client
 

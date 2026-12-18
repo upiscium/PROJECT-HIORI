@@ -54,10 +54,10 @@ Cold start/v9 or no U3 returns HOLD.
 
 ## Startup binding and exact change owners
 
-- NEW suzka/r15/private_projection.py: bounded private read.
-- suzka/r15/state_port.py: startup-only private binding and serialized read.
-- suzka/runtime/main_loop.py: existing Chat prompt use and postgeneration check.
-- suzka/api/server.py: **minimal necessary one-time wiring** passing the
+- NEW hiori/r15/private_projection.py: bounded private read.
+- hiori/r15/state_port.py: startup-only private binding and serialized read.
+- hiori/runtime/main_loop.py: existing Chat prompt use and postgeneration check.
+- hiori/api/server.py: **minimal necessary one-time wiring** passing the
   pre-existing app.state.agent_state_store and AgentRuntime immediately after
   the existing qualified Narrative source gate binds. This additional startup
   file was not listed in #336's initial three-file candidates. It adds
@@ -91,7 +91,7 @@ this change adds no persisted field.
 ## R15 -> R16 interpretation read (IP-8a)
 
 `R15StatePort.read_interpretation` (adapter:
-`suzka/runtime/r15_interpretation_reader.py`) returns only closed values:
+`hiori/runtime/r15_interpretation_reader.py`) returns only closed values:
 `EPISODE(stage, status class)`, `NOT_ELIGIBLE` or `UNAVAILABLE`. It runs only
 inside the R16 plan-preview review event (`PLAN_PREVIEW_REVIEW` /
 `RUNTIME_PLAN_PREVIEW_REVIEW`) and must be called before that event opens its

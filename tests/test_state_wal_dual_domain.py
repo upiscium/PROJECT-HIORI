@@ -1,6 +1,6 @@
-"""Dual-read hash-domain tests for the StateWAL (SUZKA -> HIORI rename prep).
+"""Dual-read hash-domain tests for the StateWAL (HIORI -> HIORI rename prep).
 
-Writing keeps the legacy ``suzka`` prefix; verification accepts ``suzka`` and
+Writing keeps the legacy ``hiori`` prefix; verification accepts ``hiori`` and
 ``hiori`` and nothing else.  A single constant (``_WRITE_PREFIX``) flips writes.
 """
 
@@ -10,8 +10,8 @@ from uuid import uuid4
 
 import pytest
 
-import suzka.runtime.state_wal as sw
-from suzka.runtime.state_wal import StateWAL, StateWALIntegrityError
+import hiori.runtime.state_wal as sw
+from hiori.runtime.state_wal import StateWAL, StateWALIntegrityError
 
 from tests.test_state_wal import append, bootstrap
 

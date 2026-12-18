@@ -123,7 +123,7 @@ def test_a_real_subject_uses_a_high_loopback_port_never_a_forbidden_one(r20_base
 
 
 def test_production_locations_are_refused_as_a_base(tmp_path: Path) -> None:
-    for place in ("/etc/r20", "/opt/project-suzka/r20", "/var/lib/suzka/r20"):
+    for place in ("/etc/r20", "/opt/project-hiori/r20", "/var/lib/hiori/r20"):
         assert refusal_code(create_subject, "NEG-plain", base=Path(place), tier=Tier.T2) in {"PRODUCTION_PATH"}
 
 

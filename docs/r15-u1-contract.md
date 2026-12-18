@@ -1,9 +1,9 @@
 # R15 U1 — pure intrinsic-state contracts and capacity gate (#284)
 
 This document is **U1 evidence, not U1 Human PASS, U2 permission, production
-admission, or v10 migration**. [A1–A27](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058471359)
+admission, or v10 migration**. [A1–A27](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058471359)
 are Human accepted. Three separate read-shaped contract roots live in
-`suzka/r15/contracts.py`; source and ingress *obligations* in `common.py`,
+`hiori/r15/contracts.py`; source and ingress *obligations* in `common.py`,
 event-only `InteractionStance` in `stance.py`, and the full-capacity projector
 in `bounds.py`. Constructors/parsers/digests **never confer subject authority**.
 
@@ -66,12 +66,12 @@ imply verified capability and is forbidden. The complete current vocabulary:
 
 | Domain/kind | Exact semantic predicate code(s) | Meaning and bounded target owner |
 | --- | --- | --- |
-| Narrative continuity | `same_autobiographical_continuity` | Suzka interprets two distinct referenced episodes as continuous, not identical people or verified external events; R15 episode ID(s) backed by R12. |
-| Narrative role | `assistant_role_in_episode`, `conversation_partner_role_in_episode` | Claimed *Suzka* role in a particular retained episode; episode ID, not a user/person identity. |
+| Narrative continuity | `same_autobiographical_continuity` | Hiori interprets two distinct referenced episodes as continuous, not identical people or verified external events; R15 episode ID(s) backed by R12. |
+| Narrative role | `assistant_role_in_episode`, `conversation_partner_role_in_episode` | Claimed *Hiori* role in a particular retained episode; episode ID, not a user/person identity. |
 | Narrative reinterpretation | `reinterpret_episode_as_subjectively_uncertain` | Current subjective interpretation of a prior episode is uncertain; original R12 Experience remains unchanged. |
 | Narrative contradiction | `conflicting_first_person_interpretations` | Opposing first-person interpretations of the named episode(s) are retained, not resolved as fact. |
 | Self identity | `subject_identity_suzka` | First-person identity hypothesis scoped to a specifically referenced R12 Experience. |
-| Self role | `subject_role_assistant`, `subject_role_conversation_partner` | Suzka's proposed role scoped to an R12 Experience, not another person's role. |
+| Self role | `subject_role_assistant`, `subject_role_conversation_partner` | Hiori's proposed role scoped to an R12 Experience, not another person's role. |
 | Possible self trait | `subject_possibly_cautious`, `subject_possibly_patient` | Two distinct *possible*, revisable traits tied to an R12 Experience; no stable-trait adoption from a single event. |
 | Limitation | `subject_lacks_verified_task_competence`, `subject_lacks_independent_external_action` | Typed limits, not proof of failure; denied polarity prohibited because it would assert a presently unverified ability. Experience ID only locates a candidate. |
 | Epistemic unknown | `subject_task_competence_is_unknown` | A distinct retained `task_class_key`; claim status must stay `UNKNOWN`, and verified competence stays `UNKNOWN`. |
@@ -82,7 +82,7 @@ retracted or superseded episode. Current self-role/trait/identity/limitation
 shapes require an exact supporting R12 Experience reference matching the
 meaning's bounded target; a missing/retracted source fails structural checks.
 Task-class referents must match a retained bounded capability row. **None**
-of these checks establishes actual source authenticity or Suzka's subjective
+of these checks establishes actual source authenticity or Hiori's subjective
 adoption. `current_semantic_producer` returns `UNAVAILABLE` for every code:
 the integrated R12 Experience has event lineage and R12 Belief may have
 canonical text, but neither owns a deterministic mapping from its state to

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from suzka.experience import (
+from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceAppraisalReasonCode,
     ExperienceEmotionContributions,
@@ -21,7 +21,7 @@ from suzka.experience import (
     ExperienceRevisionRecord,
     experience_record_digest,
 )
-from suzka.memory.experience_store import (
+from hiori.memory.experience_store import (
     ExperienceStore,
     ExperienceStoreConflict,
     ExperienceStoreCorrupt,

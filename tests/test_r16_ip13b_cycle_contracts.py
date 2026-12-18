@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from suzka.r16 import cycle_contracts
-from suzka.r16.cycle_contracts import (
+from hiori.r16 import cycle_contracts
+from hiori.r16.cycle_contracts import (
     MAX_RECORD_BYTES,
     ExistingDecisionReceiptV1,
     FrozenPredecessor,
@@ -21,8 +21,8 @@ from suzka.r16.cycle_contracts import (
     ResultKind,
     wake_review_intent_key,
 )
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.successor_policy import SuccessorRow
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.successor_policy import SuccessorRow
 
 H = "a" * 64
 CYCLE = "c" * 64
@@ -241,9 +241,9 @@ def test_cycle_contracts_stay_pure_and_do_not_import_r19() -> None:
         "datetime",
         "enum",
         "typing",
-        "suzka.r16.contracts",
-        "suzka.r16.history_codec",
-        "suzka.r16.successor_policy",
+        "hiori.r16.contracts",
+        "hiori.r16.history_codec",
+        "hiori.r16.successor_policy",
     }
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
 

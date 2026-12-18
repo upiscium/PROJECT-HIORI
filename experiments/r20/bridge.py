@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.r15.qualified_proposal import QualifiedTurnRef
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.r15.qualified_proposal import QualifiedTurnRef
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import EventLifecycle
 
 ADMISSION_PATH = "HARNESS_BRIDGE"
 # The R15 protocol shape: setup, E, S1 request before E2; E2 and the S2 request

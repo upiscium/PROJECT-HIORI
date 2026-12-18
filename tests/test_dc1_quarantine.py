@@ -15,9 +15,9 @@ from typing import Any
 
 import pytest
 
-import suzka
-from suzka.runtime import degraded_continuation as dc
-from suzka.runtime.degraded_continuation import (
+import hiori
+from hiori.runtime import degraded_continuation as dc
+from hiori.runtime.degraded_continuation import (
     DcState,
     DegradedContinuationStatus,
     Deadline,
@@ -39,14 +39,14 @@ from suzka.runtime.degraded_continuation import (
     restart_delay,
     verdict_for_band,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventJournalAdmissionBand,
     EventJournalIntegrityError,
     EventJournalLease,
     EventJournalLoadError,
 )
-from suzka.runtime.startup_reconciliation import StartupReconciliationError
-from suzka.runtime.transaction_coordinator import (
+from hiori.runtime.startup_reconciliation import StartupReconciliationError
+from hiori.runtime.transaction_coordinator import (
     ParticipantDivergedError,
     ParticipantUnavailableError,
     UnsupportedParticipantReconciliationError,
@@ -69,7 +69,7 @@ def _named(name: str, module: str, base: type[BaseException] = Exception) -> typ
 
 EvidenceAbsent = _named(
     "ParticipantEvidenceAbsentError",
-    "suzka.runtime.transaction_coordinator",
+    "hiori.runtime.transaction_coordinator",
     UnsupportedParticipantReconciliationError,
 )
 
@@ -122,10 +122,10 @@ def test_unknown_class_and_subclass_of_a_known_class_are_protected_lost() -> Non
     # exact class names only: a subclass added later is not quarantinable
     assert classify_participant_error(EXPERIENCE, Subclass()) is V.PROTECTED_LOST
     assert classify_cycle_exception(Unknown()).verdict is V.PROTECTED_LOST
-    # a suzka subclass of OSError is not "the OSError family"
-    SuzkaOSError = _named("StoreOSError", "suzka.memory.x", OSError)
-    assert classify_cycle_exception(SuzkaOSError()).verdict is V.PROTECTED_LOST
-    assert classify_participant_error(EXPERIENCE, SuzkaOSError()) is V.PROTECTED_LOST
+    # a hiori subclass of OSError is not "the OSError family"
+    HioriOSError = _named("StoreOSError", "hiori.memory.x", OSError)
+    assert classify_cycle_exception(HioriOSError()).verdict is V.PROTECTED_LOST
+    assert classify_participant_error(EXPERIENCE, HioriOSError()) is V.PROTECTED_LOST
 
 
 def test_cycle_exception_classes_at_start_and_restart() -> None:
@@ -172,8 +172,8 @@ def test_a_busy_lease_is_transient_and_a_corrupt_journal_is_not(tmp_path: Path) 
     assert corrupt.verdict is V.PROTECTED_LOST
 
 
-def _all_suzka_exception_classes() -> set[type[BaseException]]:
-    for module in pkgutil.walk_packages(suzka.__path__, "suzka."):
+def _all_hiori_exception_classes() -> set[type[BaseException]]:
+    for module in pkgutil.walk_packages(hiori.__path__, "hiori."):
         importlib.import_module(module.name)
     found: set[type[BaseException]] = set()
     pending = [BaseException]
@@ -187,9 +187,9 @@ def _all_suzka_exception_classes() -> set[type[BaseException]]:
 
 
 def test_every_exception_class_has_a_verdict_none_is_undefined() -> None:
-    classes = _all_suzka_exception_classes()
-    assert len(classes) > 50  # builtins + the suzka hierarchy were really walked
-    assert any(c.__module__.startswith("suzka.") for c in classes)
+    classes = _all_hiori_exception_classes()
+    assert len(classes) > 50  # builtins + the hiori hierarchy were really walked
+    assert any(c.__module__.startswith("hiori.") for c in classes)
     for cls in classes:
         try:
             error = cls.__new__(cls)  # no __init__: some classes need arguments
@@ -892,15 +892,15 @@ def test_status_is_quiet_while_inactive_or_plainly_serving() -> None:
 def test_status_reports_every_other_state_and_a_quarantined_domain() -> None:
     now = [datetime(2026, 11, 24, 1, tzinfo=timezone.utc)]
     status = DegradedContinuationStatus(clock=lambda: now[0])
-    status.publish(DcState.REFUSED_RUNNING, reason="suzka.x.SomeError")
+    status.publish(DcState.REFUSED_RUNNING, reason="hiori.x.SomeError")
     first = status.health_fields()
     assert first == {
         "dc_state": "REFUSED_RUNNING",
-        "dc_reason": "suzka.x.SomeError",
+        "dc_reason": "hiori.x.SomeError",
         "dc_since": "2026-11-24T01:00:00+00:00",
     }
     now[0] = datetime(2026, 11, 24, 2, tzinfo=timezone.utc)
-    status.publish(DcState.REFUSED_RUNNING, reason="suzka.x.SomeError")
+    status.publish(DcState.REFUSED_RUNNING, reason="hiori.x.SomeError")
     assert status.health_fields()["dc_since"] == first["dc_since"]  # same state: kept
     status.publish(
         DcState.SERVING,

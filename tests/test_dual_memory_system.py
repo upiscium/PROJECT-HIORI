@@ -5,22 +5,22 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.dual_memory_system import (
+from hiori.config import Settings, load_settings
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.dual_memory_system import (
     EpisodicMemoryFormatError,
     EpisodicMemoryReadError,
     SemanticMemoryFormatError,
     SemanticMemoryReadError,
     SemanticMemoryWriteError,
 )
-from suzka.memory.episodic_participant import (
+from hiori.memory.episodic_participant import (
     MEMORY_EPISODIC_PARTICIPANT_ID,
     EpisodicWrite,
     MemoryEpisodicParticipant,
 )
-from suzka.models import DummyProvider
-from suzka.runtime import (
+from hiori.models import DummyProvider
+from hiori.runtime import (
     AbortOutcome,
     ParticipantDivergedError,
     ParticipantOutcome,

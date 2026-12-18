@@ -268,8 +268,8 @@ def test_the_runner_command_is_the_documented_entry_point() -> None:
     assert f_matrix.__name__ == "experiments.r20.f_matrix"
 
 
-def test_nothing_under_suzka_imports_the_f_matrix() -> None:
-    for path in (ROOT / "suzka").rglob("*.py"):
+def test_nothing_under_hiori_imports_the_f_matrix() -> None:
+    for path in (ROOT / "hiori").rglob("*.py"):
         assert "experiments.r20" not in path.read_text(encoding="utf-8"), path
     assert isinstance(CASES[0], FCase)
     assert COVERED in {case.status for case in CASES}
@@ -349,8 +349,8 @@ def test_every_class_of_the_d1_not_covered_list_is_a_known_violation_with_its_te
 def test_semantic_quarantine_is_off_by_default_and_the_default_mode_is_refuse() -> None:
     """The claims the F15 row makes about settings, checked against the product."""
 
-    from suzka.config.schema import DegradedContinuationSettings
-    from suzka.runtime.domain_quarantine import DEFAULT_QUARANTINE_PARTICIPANTS
+    from hiori.config.schema import DegradedContinuationSettings
+    from hiori.runtime.domain_quarantine import DEFAULT_QUARANTINE_PARTICIPANTS
 
     assert "memory.experience" in DEFAULT_QUARANTINE_PARTICIPANTS
     assert "memory.semantic" not in DEFAULT_QUARANTINE_PARTICIPANTS  # Semantic quarantine is OFF by default

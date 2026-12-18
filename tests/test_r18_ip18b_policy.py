@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.successor_policy import (
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.successor_policy import (
     CLOSED_FORWARD_LEDGER,
     CommitmentState,
     FeedbackState,
@@ -32,8 +32,8 @@ from suzka.r16.successor_policy import (
     SuccessorRow,
     evaluate,
 )
-from suzka.r18.contracts import Direction, VerifiedState, allowed_transitions, operation_key
-from suzka.r18.facts import (
+from hiori.r18.contracts import Direction, VerifiedState, allowed_transitions, operation_key
+from hiori.r18.facts import (
     EMPTY_FACTS,
     TARGET_BLOCKED_REF_KIND,
     TARGET_FENCE_REF_KIND,
@@ -46,9 +46,9 @@ from suzka.r18.facts import (
     target_blocked_ref,
     with_target_blocked,
 )
-from suzka.r18.ledger import NO_LEDGER, LedgerRead
-from suzka.r18.target import LedgerKind, LedgerRow
-from suzka.r18.verifier import fenced_without_artifact
+from hiori.r18.ledger import NO_LEDGER, LedgerRead
+from hiori.r18.target import LedgerKind, LedgerRow
+from hiori.r18.verifier import fenced_without_artifact
 
 from test_r16_ip8b_successor_policy import _consistent, _ledger_states
 from test_r18_ip15_target_verifier import (

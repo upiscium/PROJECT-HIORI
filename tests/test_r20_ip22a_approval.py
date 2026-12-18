@@ -26,8 +26,8 @@ from experiments.r20.tier1 import T1Runtime
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r18_ip17b_approval as ip17b
-from suzka.r18 import contracts
-from suzka.r18.contracts import ApprovalChallengeV1, ExecutionClaimV1
+from hiori.r18 import contracts
+from hiori.r18.contracts import ApprovalChallengeV1, ExecutionClaimV1
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_domains_and_the_code_length_are_the_pages_and_the_servers() -> None:
-    text = (ROOT / "suzka" / "r18" / "approval_page" / "approve.js").read_text(encoding="utf-8")
+    text = (ROOT / "hiori" / "r18" / "approval_page" / "approve.js").read_text(encoding="utf-8")
     for name in ("CHALLENGE_DOMAIN", "CODE_DOMAIN", "INTENT_DOMAIN", "ARTIFACT_DOMAIN"):
         match = re.search(rf'var {name} = "([^"]*)";', text)
         assert match is not None
@@ -130,7 +130,7 @@ def test_the_stand_in_approves_through_the_real_route_and_every_guard_still_refu
             ("another port as Origin", {"Origin": "http://localhost:9"}),
             ("forwarding header", {"X-Forwarded-For": "10.12.5.5"}),
             ("forwarded host", {"Forwarded": "for=10.12.5.5"}),
-            ("missing X-SUZKA-R18", {"X-SUZKA-R18": None}),
+            ("missing X-HIORI-R18", {"X-HIORI-R18": None}),
             ("missing Origin on a POST", {"Origin": None}),
             ("cross-site fetch metadata", {"Sec-Fetch-Site": "cross-site"}),
             ("same-site fetch metadata", {"Sec-Fetch-Site": "same-site"}),
@@ -191,10 +191,10 @@ def test_the_stand_in_sends_what_a_browser_sends() -> None:
     operator = ApprovalOperator(HttpClient(AsgiTransport(None), 45000), 45000)
     post = operator.headers(post=True)
     assert post == {
-        "Host": "localhost:45000", "X-SUZKA-R18": "1",
+        "Host": "localhost:45000", "X-HIORI-R18": "1",
         "Origin": "http://localhost:45000", "Content-Type": "application/json",
     }
-    assert operator.headers(post=False) == {"Host": "localhost:45000", "X-SUZKA-R18": "1"}
+    assert operator.headers(post=False) == {"Host": "localhost:45000", "X-HIORI-R18": "1"}
     variant = ApprovalOperator(HttpClient(AsgiTransport(None), 45000), 45000, same_origin_fetch=True)
     assert variant.headers(post=True)["Sec-Fetch-Site"] == "same-origin"
     assert not any(name.lower().startswith(("x-forwarded", "forwarded")) for name in post)

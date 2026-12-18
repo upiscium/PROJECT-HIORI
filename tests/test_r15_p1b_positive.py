@@ -13,21 +13,21 @@ from fastapi.testclient import TestClient
 import pytest
 
 from experiments.r15_p1.protocol import audit_trial, run_trial
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.r15.narrative_self_system import NarrativeSelfSystem
-from suzka.r15.qualified_proposal import (
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.r15.narrative_self_system import NarrativeSelfSystem
+from hiori.r15.qualified_proposal import (
     QualifiedNarrativeSourceGate,
     QualifiedProposalUnavailable,
     QualifiedTurnRef,
     restore_scoped_option,
 )
-from suzka.runtime.agent_runtime import (
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
     AgentRuntimeExecutionError,
 )
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.event_journal import EventLifecycle
 
 # Reuse only the existing synthetic fixture as test data, never as a
 # production R15 source/admission implementation.
@@ -270,7 +270,7 @@ def test_repeated_s1_without_e2_does_not_create_second_revision(
 def test_missing_committed_e2_fails_before_owner_revision(
     tmp_path: Path,
 ) -> None:
-    from suzka.memory.experience_participant import experience_id_for_event
+    from hiori.memory.experience_participant import experience_id_for_event
 
     for client, runtime, owner, refs, initial, final, *_ in _completed_fixture(
         tmp_path, admit_s2=False
@@ -321,7 +321,7 @@ def test_narrative_update_requires_exact_runtime_type_and_source(
     ],
 )
 def test_direct_claim_shapes_are_not_authoritative(invalid: str) -> None:
-    from suzka.r15.qualified_proposal import _parse_candidate
+    from hiori.r15.qualified_proposal import _parse_candidate
 
     with pytest.raises(QualifiedProposalUnavailable):
         _parse_candidate(invalid, "S1")
@@ -346,7 +346,7 @@ def test_no_source_gate_is_not_an_alternate_admission_surface(
 def test_wrong_original_source_scope_cannot_decode_provisional_meaning(
     tmp_path: Path,
 ) -> None:
-    from suzka.r15.qualified_proposal import scoped_option_key
+    from hiori.r15.qualified_proposal import scoped_option_key
 
     for _, _, owner, _, initial, final, *_ in _completed_fixture(tmp_path):
         source_scope = initial.source_scope

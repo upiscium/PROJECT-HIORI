@@ -23,7 +23,7 @@ from experiments.r20.guards import GuardRefusal
 GIB = 1024**3
 MIN_FREE_BYTES = 14 * GIB
 PROBE_TIMEOUT_S = 120.0
-# a CUDA runtime on NixOS may need these; no secret, no SUZKA_* variable
+# a CUDA runtime on NixOS may need these; no secret, no HIORI_* variable
 GPU_ENV = ("PATH", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "CUDA_VISIBLE_DEVICES")
 
 PROBE_CODE = (

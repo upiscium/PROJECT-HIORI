@@ -12,14 +12,14 @@ the equivalence test.
 # mypy: ignore-errors
 from __future__ import annotations
 
-import suzka.r16.decision_issuer as _module
+import hiori.r16.decision_issuer as _module
 
 globals().update({name: value for name, value in vars(_module).items() if not name.startswith("__")})
 
 
 class _Legacy(_DecisionIssuer):
     def _issue(self, event: AgentEvent, goal_id: str) -> object:
-        from suzka.r16.plan_preview import _PlanSourceConflict, _PlanSourceUnavailable
+        from hiori.r16.plan_preview import _PlanSourceConflict, _PlanSourceUnavailable
 
         self._pending = None
         initial = self._preview._state_snapshot()

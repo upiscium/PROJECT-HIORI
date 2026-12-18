@@ -1,6 +1,6 @@
 # R15 P1a — isolated pre-E2 S1/S2 candidate chronology
 
-**TEST ONLY / NO SUZKA R15 AUTHORITY.** This experiment checks whether an
+**TEST ONLY / NO HIORI R15 AUTHORITY.** This experiment checks whether an
 isolated model-visible chat can produce a recorded provisional interpretation
 S1 *before* a later user clarification E2 is delivered, followed by a separately
 observed S2. It does not create or update a production NarrativeSelf, R07/R12
@@ -20,7 +20,7 @@ The production R15 schemas and no-change owner remain in Draft PR #285.
   claim SourceSetVerified or independently proven self-change, overwrite E/S1,
   or conflate later user clarification with objective human intent.
 - **Depends on:** frozen P0 Case/manifest shape, a newly provisioned disposable
-  isolated Suzka instance supplied by the operator, and the ordinary
+  isolated Hiori instance supplied by the operator, and the ordinary
   ChatResponse episode_id/response transport fields.
 - **Used by:** later experiment/evaluation stages only, NOT production runtime,
   journal, Chroma, WAL, MainLoop or an authoritative subject producer.
@@ -96,7 +96,7 @@ check, NOT full power-loss certification or hostile custody authentication.
 
 Raw synthetic model responses and prompts are stored in owner-only files.
 NEVER run with private real-world user conversations or registered production
-Source. The operator must independently provide a **fresh isolated SUZKA
+Source. The operator must independently provide a **fresh isolated HIORI
 instance per case**, including distinct DB1/Journal/WAL/AgentState; the CLI
 flag only records the operator's assertion and does not verify isolation.
 
@@ -107,7 +107,7 @@ directory (not shared with user data):
 
     python3 -m experiments.r15_p0.pilot seal p0-00 /tmp/p1-run.manifest.json
 
-After independently starting a NEW disposable local SUZKA test instance:
+After independently starting a NEW disposable local HIORI test instance:
 
     python3 -m experiments.r15_p1.protocol run \
       /tmp/p1-run.manifest.json /tmp/p1-run.capture.json \
@@ -135,5 +135,5 @@ but DOES NOT make a R15 functional PASS: current NarrativeSelfSystem has no
 positive source/semantic/admission producer, only no-change boundary receipts.
 A later independently approved minimal R07/R12 committed Experience, event-time
 R09 Context and first-person subject admission producer, plus U5/U6 persistence,
-are necessary before a genuine Suzka S1→S2 state transition may be claimed.
+are necessary before a genuine Hiori S1→S2 state transition may be claimed.
 Advanced cross-owner SourceEpoch verification belongs to Post-R26 Issue #320.

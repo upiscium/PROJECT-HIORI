@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from suzka.runtime.conversation_trace import render_trace
+from hiori.runtime.conversation_trace import render_trace
 
 from test_conversation_trace_chat import (
     RoleProvider,
@@ -58,7 +58,7 @@ def test_history_includes_working_memory_episodes_and_keeps_legacy_trace(tmp_pat
 def test_history_leaves_out_unreadable_episodes(tmp_path: Path) -> None:
     from datetime import datetime, timedelta, timezone
 
-    from suzka.runtime.conversation_trace import TraceTurnKind
+    from hiori.runtime.conversation_trace import TraceTurnKind
 
     with _client(tmp_path, settings=_settings_with(tmp_path, enabled=True)) as client:
         first = _chat(client, "first")
@@ -138,7 +138,7 @@ def test_legacy_rendered_trace_is_pinned_to_literal_text() -> None:
 
     from datetime import datetime, timedelta, timezone
 
-    from suzka.runtime.conversation_trace import (
+    from hiori.runtime.conversation_trace import (
         RecalledTurn,
         TraceItem,
         TraceParameters,

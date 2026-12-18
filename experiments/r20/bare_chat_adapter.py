@@ -1,15 +1,15 @@
 """Lab-only BARE CHAT adapter of a model provider (smoke control; observation only).
 
 Question under test: when the 12B model misreads a follow-up ('rephrase my last answer'), is it the
-model (or its 4-bit quantisation), or SUZKA's large structured prompt (values, goals, commitments,
+model (or its 4-bit quantisation), or HIORI's large structured prompt (values, goals, commitments,
 emotion, working-memory evidence ...) that steers it?  The decisive control is a plain chat:
 
     [system: BARE_SYSTEM_TEXT, (user, assistant) * N oldest -> newest, current user message]
 
 ``BareChatAdapter`` rewrites the model INPUT of ``generate_chat`` only.  The current user message is
 the text after the builder's ``User message:`` marker; the history is the adapter's OWN list of
-(current user message, model output) pairs of its earlier calls, in order.  Nothing of SUZKA's prompt
-(header, runtime data, trace block, evidence) is sent.  The SUZKA runtime around it runs normally
+(current user message, model output) pairs of its earlier calls, in order.  Nothing of HIORI's prompt
+(header, runtime data, trace block, evidence) is sent.  The HIORI runtime around it runs normally
 (memory writes, ...); only what the model sees is bare.  Same inner provider, same generation settings
 (they live in the inner provider), no retry, no normalisation.
 
@@ -21,7 +21,7 @@ one process per subject, so it starts empty for every subject.
 
 LAB-ONLY use of the PRIVATE names of ``TransformersProvider`` (``_uses_chat_template``,
 ``_chat_inputs``, ``_generate_from``), exactly as ``chat_role_adapter`` does.  Nothing under
-``suzka/`` is touched.  Composition: recorder -> adapter -> model; the recorder keeps the original
+``hiori/`` is touched.  Composition: recorder -> adapter -> model; the recorder keeps the original
 two-message form and, through ``take_record_extra``, the report under the key ``bare_chat``.  Raw
 text (``messages_sent``) goes only to the private 0600 file.
 """
@@ -36,8 +36,8 @@ from typing import Any
 from experiments.r20.chat_role_adapter import (
     NO_CHAT_TEMPLATE, NO_PRIVATE_PATH, NOT_A_CHAT_CALL, _has_private_path, build_messages,
 )
-from suzka.attention.policy import ATTENTION_PROMPT_SECTION_HEADERS
-from suzka.persona.prompt_builder import CURRENT_MESSAGE_HEADING, RUNTIME_DATA_HEADING
+from hiori.attention.policy import ATTENTION_PROMPT_SECTION_HEADERS
+from hiori.persona.prompt_builder import CURRENT_MESSAGE_HEADING, RUNTIME_DATA_HEADING
 
 BARE_SYSTEM_TEXT = "あなたは親切なAIアシスタントです。日本語で簡潔に答えてください。"
 RECORD_KEY = "bare_chat"
@@ -222,7 +222,7 @@ _WM_ROW_KEYS = {"source_kind", "text"}
 
 
 def _wm_row_line(row: dict[str, Any]) -> str:
-    """One row exactly as the real renderer writes it (``suzka.attention.common.canonical_json``): ASCII JSON,
+    """One row exactly as the real renderer writes it (``hiori.attention.common.canonical_json``): ASCII JSON,
     sorted keys, compact separators."""
 
     return json.dumps(row, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":"))

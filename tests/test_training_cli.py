@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.learning import training_cli as cli
-from suzka.memory.memory_schema import EpisodicMemoryRecord
+from hiori.config import Settings, load_settings
+from hiori.learning import training_cli as cli
+from hiori.memory.memory_schema import EpisodicMemoryRecord
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 REVISION = "a" * 40
@@ -189,7 +189,7 @@ def test_a_world_readable_training_root_is_refused(tmp_path: Path, capsys: pytes
 
 
 def test_cancel_reports_a_held_runner_lock_and_a_finished_job(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    from suzka.learning.training_job_runner import JobRunner
+    from hiori.learning.training_job_runner import JobRunner
 
     c = Cli(tmp_path)
     bundle = c.bundle()

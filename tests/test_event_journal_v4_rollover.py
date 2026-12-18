@@ -14,7 +14,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from pydantic import ValidationError
 
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     CURRENT_EVENT_JOURNAL_SCHEMA_VERSION,
     EventJournal,
     EventJournalAppendError,

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from suzka.delegation.contracts import (
+from hiori.delegation.contracts import (
     TERMINAL, TRANSITIONS, Action, ContractRefusal, DelegationEnvelope, Due, Event, Kind, Requester, State, TARGET,
     judge_due, recover_after_restart, step,
 )
@@ -25,7 +25,7 @@ def envelope(**over: object) -> DelegationEnvelope:
 
 @pytest.mark.parametrize("over", [
     {"delegation_id": "dlg-xyz"}, {"delegation_id": 5}, {"idempotency_key": ""}, {"idempotency_key": "a b"},
-    {"kind": "ONE_SHOT"}, {"requester": "SUZKA"}, {"action": "RUN"}, {"fire_at": datetime(2026, 1, 1)},
+    {"kind": "ONE_SHOT"}, {"requester": "HIORI"}, {"action": "RUN"}, {"fire_at": datetime(2026, 1, 1)},
     {"expires_at": T0 - timedelta(seconds=1)}, {"label": "x" * 121}, {"label": "a\nb"}, {"schema_version": 2},
 ])
 def test_envelope_rejects_open_or_malformed_values(over: dict[str, object]) -> None:

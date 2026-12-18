@@ -1,6 +1,6 @@
 import pytest
 
-from suzka.identity.origin import (
+from hiori.identity.origin import (
     IdentityOrigin,
     ORIGIN_MAX_EVENT_SEQUENCE,
     OriginActor,
@@ -9,7 +9,7 @@ from suzka.identity.origin import (
     recompute_origin_id,
     validate_origin_id,
 )
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
 
 
 def test_closed_enum_values() -> None:

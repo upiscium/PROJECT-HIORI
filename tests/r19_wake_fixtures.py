@@ -16,19 +16,19 @@ from typing import Any
 
 import pytest
 
-from suzka.r16.cycle_contracts import FrozenPredecessor
-from suzka.r16.history_participant import JournalCommitProofSource, SubjectHistoryRecordParticipant
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind, HistoryRecordOperationV1, RecordKind
-from suzka.r16.history_codec import PolicyKind
-from suzka.r16.successor_policy import PolicyRef, as_version
-from suzka.r18.contracts import GoalOrigin
-from suzka.r19.contracts import WakeCause, WakeKind, WakeV1
-from suzka.r19.ledger import WakeEntry, derive_wake_view
-from suzka.runtime import agent_runtime
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.event_journal import TransactionKind
-from suzka.runtime.transaction_coordinator import CoordinatedResult
+from hiori.r16.cycle_contracts import FrozenPredecessor
+from hiori.r16.history_participant import JournalCommitProofSource, SubjectHistoryRecordParticipant
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind, HistoryRecordOperationV1, RecordKind
+from hiori.r16.history_codec import PolicyKind
+from hiori.r16.successor_policy import PolicyRef, as_version
+from hiori.r18.contracts import GoalOrigin
+from hiori.r19.contracts import WakeCause, WakeKind, WakeV1
+from hiori.r19.ledger import WakeEntry, derive_wake_view
+from hiori.runtime import agent_runtime
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.event_journal import TransactionKind
+from hiori.runtime.transaction_coordinator import CoordinatedResult
 
 import test_r16_ip10_decision_issuer as ip10
 

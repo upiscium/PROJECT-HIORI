@@ -8,15 +8,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-from suzka.runtime.agent_state import (
+from hiori.runtime.agent_state import (
     AgentStateSnapshotV2,
     EmotionStateSnapshot,
     WorkingMemoryItemSnapshot,
     WorkingMemorySnapshot,
 )
-from suzka.working_memory_contracts import WorkingMemorySourceKind, working_memory_item_id
-from suzka.runtime.state_wal import RecoveryReason, StateWAL
-from suzka.runtime import timescale_report as report
+from hiori.working_memory_contracts import WorkingMemorySourceKind, working_memory_item_id
+from hiori.runtime.state_wal import RecoveryReason, StateWAL
+from hiori.runtime import timescale_report as report
 
 
 def snapshot(sequence: int, valence: float, arousal: float, activation: float | None) -> AgentStateSnapshotV2:
@@ -197,7 +197,7 @@ def _measure_errors(before: object, after: object, domain: str) -> report.Domain
 
 def _value_sections():
     from test_agent_state import NOW, value_seed
-    from suzka.identity.value_system import (
+    from hiori.identity.value_system import (
         IdentityOrigin,
         OriginActor,
         OriginInputKind,
@@ -207,7 +207,7 @@ def _value_sections():
         ValueSelfAdmission,
         ValueSystem,
     )
-    from suzka.runtime.agent_state import _value_state_snapshot_v7
+    from hiori.runtime.agent_state import _value_state_snapshot_v7
 
     seed = value_seed()
     system = ValueSystem.from_seed_declarations((seed,))
@@ -246,7 +246,7 @@ def test_value_extractor_on_real_value_snapshots() -> None:
 
 def test_belief_extractor_on_real_belief_snapshots() -> None:
     from test_agent_state import belief_system_with_compacted_history, belief_system_with_proposal
-    from suzka.runtime.agent_state import _belief_state_snapshot
+    from hiori.runtime.agent_state import _belief_state_snapshot
 
     before = _belief_state_snapshot(belief_system_with_proposal().snapshot())
     after = _belief_state_snapshot(belief_system_with_compacted_history().snapshot())
@@ -264,7 +264,7 @@ def test_belief_extractor_on_real_belief_snapshots() -> None:
 
 def test_r13_extractors_on_real_snapshots() -> None:
     from test_r13_codec import _commitment_snapshot, _goal_snapshot, _motivation_snapshot
-    from suzka.runtime.r13_codec import R13_CODEC_SCHEMA_VERSION, R13GraphSnapshot, R13StateSnapshot
+    from hiori.runtime.r13_codec import R13_CODEC_SCHEMA_VERSION, R13GraphSnapshot, R13StateSnapshot
 
     empty = R13StateSnapshot.empty()
     full = R13StateSnapshot(
@@ -290,9 +290,9 @@ def test_attention_extractor_on_real_continuity() -> None:
     from datetime import timedelta
 
     from r14_attention_fixtures import coherent_r13_systems
-    from suzka.attention.adapters import project_goal
-    from suzka.attention.contracts import AttentionEvent
-    from suzka.attention.system import AttentionSystem
+    from hiori.attention.adapters import project_goal
+    from hiori.attention.contracts import AttentionEvent
+    from hiori.attention.system import AttentionSystem
 
     _, goals, _ = coherent_r13_systems(1)
     base = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -314,7 +314,7 @@ def test_attention_extractor_on_real_continuity() -> None:
 
 
 def test_appraisal_extractor_on_real_calibration_entries() -> None:
-    from suzka.runtime.agent_state import AppraisalStateSnapshot, CalibrationEntrySnapshot
+    from hiori.runtime.agent_state import AppraisalStateSnapshot, CalibrationEntrySnapshot
 
     key = "model." + "0" * 64
 
@@ -332,7 +332,7 @@ def test_appraisal_extractor_on_real_calibration_entries() -> None:
 def test_conversation_trace_extractor_on_real_trace_state() -> None:
     from datetime import timedelta
 
-    from suzka.runtime.conversation_trace import (
+    from hiori.runtime.conversation_trace import (
         ContextTrace,
         ConversationTraceState,
         TraceItem,

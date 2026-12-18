@@ -8,13 +8,13 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateProjection,
     AttentionEvent,
 )
-from suzka.attention.system import AttentionSystem
-from suzka.runtime.agent_runtime import AgentEvent
-from suzka.runtime.agent_state import (
+from hiori.attention.system import AttentionSystem
+from hiori.runtime.agent_runtime import AgentEvent
+from hiori.runtime.agent_state import (
     AgentStateSaveError,
     AgentStateSaveStage,
     AgentStateSnapshotV5,
@@ -24,20 +24,20 @@ from suzka.runtime.agent_state import (
     CompatibleAgentStateSnapshot,
     AgentStateStore,
 )
-from suzka.runtime.attention_state_port import AttentionStatePort
-from suzka.runtime.event_journal import (
+from hiori.runtime.attention_state_port import AttentionStatePort
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalIntegrityError,
     EventJournalTransaction,
     EventLifecycle,
 )
-from suzka.runtime.state_recovery import (
+from hiori.runtime.state_recovery import (
     InternalCommitClassification,
     InternalCommitEvidence,
     StateRecoveryCoordinator,
     StateRecoveryError,
 )
-from suzka.runtime.state_wal import (
+from hiori.runtime.state_wal import (
     BaselineRecord,
     StateWAL,
     StateWALConflictError,
@@ -639,8 +639,8 @@ def test_canonical_v9_save_before_journal_completion_recovers_without_policy_rep
     monkeypatch: pytest.MonkeyPatch,
     external_transaction: bool,
 ) -> None:
-    import suzka.attention.system as attention_system_module
-    import suzka.metacognition.assessment as metacognition_assessment
+    import hiori.attention.system as attention_system_module
+    import hiori.metacognition.assessment as metacognition_assessment
 
     store = _store(tmp_path / "agent_state.json")
     prior, _source = _capture_v8(store, populated=True)

@@ -17,7 +17,7 @@ from uuid import uuid4
 
 import pytest
 
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalIntegrityError,
     EventLifecycle,
@@ -436,7 +436,7 @@ def test_chat_keeps_admitting_with_small_segments_and_compaction(
     tmp_path: Path,
 ) -> None:
     """IP-4a acceptance shape: 64 KiB segments used to stop after ~23 turns."""
-    from suzka.runtime.journal_compaction import JournalCompactionPolicy
+    from hiori.runtime.journal_compaction import JournalCompactionPolicy
 
     from tests.test_fastapi_backend import _client, _settings
 

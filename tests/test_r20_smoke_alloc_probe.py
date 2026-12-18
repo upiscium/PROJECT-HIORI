@@ -122,7 +122,7 @@ def test_the_serve_parser_takes_the_flag_and_defaults_to_absent() -> None:
 
 def test_the_child_environment_gets_the_variable_only_when_requested(r20_base: Path) -> None:
     subject = create_subject("NEG-plain", base=r20_base, tier=Tier.T2)
-    parent = {"PATH": "/bin", "PYTORCH_CUDA_ALLOC_CONF": "max_split_size_mb:1", "SUZKA_SECRET": "x"}
+    parent = {"PATH": "/bin", "PYTORCH_CUDA_ALLOC_CONF": "max_split_size_mb:1", "HIORI_SECRET": "x"}
     plain = child_environment(subject, parent)
     assert alloc_probe.ALLOC_CONF_ENV not in plain  # the parent's own value is never inherited
     assert child_environment(subject, parent, alloc_conf=None) == plain

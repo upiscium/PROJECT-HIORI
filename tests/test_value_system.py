@@ -4,13 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from suzka.identity.origin import (
+from hiori.identity.origin import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
     ValueAdmissionStatus,
 )
-from suzka.identity.value_system import (
+from hiori.identity.value_system import (
     VALUE_MAX_APPLIED_EVIDENCE_REFS,
     VALUE_MAX_AUTHORITATIVE_VALUES,
     VALUE_MAX_EVENT_SEQUENCE,
@@ -45,7 +45,7 @@ from suzka.identity.value_system import (
     validate_value_history_immutable_basis,
     value_state_digest,
 )
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
 
 
 def _origin(

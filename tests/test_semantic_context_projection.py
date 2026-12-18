@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.memory.dual_memory_system import DualMemorySystem
-from suzka.memory.memory_schema import MemoryRecordType, SemanticMemoryRecord
-from suzka.memory.semantic_lifecycle import (
+from hiori.config import Settings, load_settings
+from hiori.memory.dual_memory_system import DualMemorySystem
+from hiori.memory.memory_schema import MemoryRecordType, SemanticMemoryRecord
+from hiori.memory.semantic_lifecycle import (
     SEMANTIC_MAX_SOURCE_EDGES,
     SemanticProvenanceClass,
     SemanticRevision,
@@ -18,18 +18,18 @@ from suzka.memory.semantic_lifecycle import (
     SemanticSourceStatus,
     semantic_content_digest,
 )
-from suzka.memory.working_memory_resolver import (
+from hiori.memory.working_memory_resolver import (
     MemoryWorkingMemoryResolver,
     SemanticContextProjection,
     project_legacy_semantic_context,
     project_semantic_revision_context,
 )
-from suzka.runtime.context import (
+from hiori.runtime.context import (
     ContextRelation,
     ContextRegistry,
     ContextType,
 )
-from suzka.runtime.working_memory import (
+from hiori.runtime.working_memory import (
     WorkingMemory,
     WorkingMemoryResolution,
     WorkingMemoryResolutionStatus,

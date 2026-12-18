@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from suzka.r16.history_store import HistoryPhase, HistoryStoreError
-from suzka.r19 import review_owner
-from suzka.r19.contracts import TerminalReason
-from suzka.r19.ledger import (
+from hiori.r16.history_store import HistoryPhase, HistoryStoreError
+from hiori.r19 import review_owner
+from hiori.r19.contracts import TerminalReason
+from hiori.r19.ledger import (
     WakeHold,
     attempt_end_key,
     claim_eligibility,
@@ -26,7 +26,7 @@ from suzka.r19.ledger import (
     derive_wake_view,
     terminal_eligibility,
 )
-from suzka.r19.raw_state import raw_claims_of
+from hiori.r19.raw_state import raw_claims_of
 
 from test_r16_ip14a_history_v2 import _apply, _prepare
 from test_r16_ip14b1_history_v4 import INC, Cycle, _store

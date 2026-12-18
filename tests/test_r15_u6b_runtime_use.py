@@ -13,12 +13,12 @@ from fastapi.testclient import TestClient
 import pytest
 
 from experiments.r15_p1.protocol import run_trial
-from suzka.api.server import create_app
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.r15.private_projection import HOLD
-from suzka.runtime.agent_state import AgentStateSnapshotV10
+from hiori.api.server import create_app
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.r15.private_projection import HOLD
+from hiori.runtime.agent_state import AgentStateSnapshotV10
 
 from test_r15_p1_owner_bridge import SequencedProvider, scenario
 from test_r15_p1b_positive import _admit, _source_ref
@@ -206,7 +206,7 @@ def test_current_wal_mismatch_yields_hold_not_uncommitted_root(
     assert isinstance(saved, AgentStateSnapshotV10)
     port = client.app.state.r15_state_port
     original_read = port._read_private_narrative_in_chat
-    from suzka.r15.state_port import R15TechnicalSnapshot
+    from hiori.r15.state_port import R15TechnicalSnapshot
 
     def mismatched_only_during_private_read(*args):
         with monkeypatch.context() as patch:

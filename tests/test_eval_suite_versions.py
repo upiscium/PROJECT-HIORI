@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from suzka.learning.adapter_evaluation import DEFAULT_SUITE, SUITE_DIR, SUITE_V1, SUITE_V2, SUITE_V3, SUITE_V4, load_suite
+from hiori.learning.adapter_evaluation import DEFAULT_SUITE, SUITE_DIR, SUITE_V1, SUITE_V2, SUITE_V3, SUITE_V4, load_suite
 
 # v1 is pinned: if this digest changes, a suite that records were made with was edited in place.
 V1_DIGEST = "10b284de634608304dda735f78e9e6e76f70f98048cbff8cf8cd69112d8637af"

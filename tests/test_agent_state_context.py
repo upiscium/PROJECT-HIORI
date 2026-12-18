@@ -9,9 +9,9 @@ from uuid import uuid4
 
 import pytest
 
-from suzka.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
-from suzka.cognition import LossCalibration
-from suzka.runtime import (
+from hiori.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
+from hiori.cognition import LossCalibration
+from hiori.runtime import (
     AgentStateLoadError,
     AgentStateSaveError,
     AgentStateSaveStage,
@@ -34,7 +34,7 @@ from suzka.runtime import (
     WorkingMemoryItemSnapshot,
     WorkingMemorySnapshot,
 )
-from suzka.identity import ValueSystem
+from hiori.identity import ValueSystem
 
 
 NOW = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)

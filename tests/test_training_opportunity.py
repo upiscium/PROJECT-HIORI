@@ -1,4 +1,4 @@
-"""#526 stage 1: SUZKA's read-only view of 'is this a good moment to learn'."""
+"""#526 stage 1: HIORI's read-only view of 'is this a good moment to learn'."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import subprocess
 from test_fastapi_backend import _client, _settings
 from test_training_cli import Cli, episode
 
-from suzka.learning import training_opportunity as op
-from suzka.learning.training_job_store import JobStore
+from hiori.learning import training_opportunity as op
+from hiori.learning.training_job_store import JobStore
 
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
@@ -195,7 +195,7 @@ def test_the_cli_prints_the_opportunity(tmp_path: Path, monkeypatch) -> None:  #
 
 
 def test_the_api_route_reports_the_same_and_is_read_only(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    import suzka.api.routes.training as route
+    import hiori.api.routes.training as route
 
     monkeypatch.setattr(route, "gpu_memory", lambda *a, **k: (None, None))
     monkeypatch.chdir(tmp_path)  # the default training root is relative to the working directory
@@ -204,5 +204,5 @@ def test_the_api_route_reports_the_same_and_is_read_only(tmp_path: Path, monkeyp
         assert body["ready"] is False and "FEW_NEW_EPISODES" in body["blockers"]
         assert body["min_new_episodes"] == 20 and body["min_idle_minutes"] == 30 and body["training_job_active"] is False
         assert body["job_state_known"] is True and body["gpu_enough"] is None and body["last_training_utc"] is None
-        assert not (tmp_path / ".suzka" / "training").exists()  # looking creates no training root and no job store
+        assert not (tmp_path / ".hiori" / "training").exists()  # looking creates no training root and no job store
         assert client.post("/api/training/opportunity").status_code == 405

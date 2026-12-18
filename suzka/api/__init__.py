@@ -1,1 +1,1 @@
-"""API package for PROJECT-SUZKA."""
+"""Compatibility shim: see ``suzka``."""

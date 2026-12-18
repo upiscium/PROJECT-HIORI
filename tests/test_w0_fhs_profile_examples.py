@@ -17,20 +17,20 @@ import sys
 import pytest
 import yaml
 
-from suzka.config import Settings
-from suzka.learning.eval_sets import load_eval_sets
-from suzka.memory.experience_store import ExperienceStore
-from suzka.memory.semantic_store import SemanticStore
+from hiori.config import Settings
+from hiori.learning.eval_sets import load_eval_sets
+from hiori.memory.experience_store import ExperienceStore
+from hiori.memory.semantic_store import SemanticStore
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_EXAMPLE = ROOT / "deploy/config/config.fhs.yaml.example"
 ENV_EXAMPLE = ROOT / "deploy/env/backend.env.fhs.example"
-UNIT_EXAMPLE = ROOT / "deploy/systemd/suzka-api-fhs.service.example"
+UNIT_EXAMPLE = ROOT / "deploy/systemd/hiori-api-fhs.service.example"
 DOC = ROOT / "docs/w0-fhs-source-storage.md"
 
-STATE_ROOT = Path("/var/lib/project-suzka")
-READ_ONLY_EVAL = Path("/usr/share/project-suzka/eval_sets/default.json")
+STATE_ROOT = Path("/var/lib/project-hiori")
+READ_ONLY_EVAL = Path("/usr/share/project-hiori/eval_sets/default.json")
 PATH_FIELDS = (
     ("memory", "persist_directory"),
     ("sleep", "dream_dataset_path"),
@@ -114,10 +114,10 @@ def test_env_example_is_explicit_and_contains_no_credentials() -> None:
         for line in content.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert active == ["SUZKA_CONFIG_PATH=/etc/project-suzka/config.yaml"]
+    assert active == ["HIORI_CONFIG_PATH=/etc/project-hiori/config.yaml"]
     assert "I1/I2" in content
     assert not any(
-        line.startswith(("SUZKA_ADMIN_TOKEN=", "HF_TOKEN=")) for line in active
+        line.startswith(("HIORI_ADMIN_TOKEN=", "HF_TOKEN=")) for line in active
     )
 
 
@@ -137,14 +137,14 @@ def test_unit_is_absolute_nonactive_and_does_not_mutate_state_directory() -> Non
     assert "statedirectory" not in service
     assert "workingdirectory" not in service
     assert service["execstart"] == (
-        "/opt/project-suzka/venv/bin/python3 -m suzka.api.server"
+        "/opt/project-hiori/venv/bin/python3 -m hiori.api.server"
     )
     assert "uv run" not in service["execstart"]
-    assert service["environmentfile"] == "/etc/project-suzka/backend.env"
-    assert service["user"] == "suzka"
-    assert service["group"] == "suzka"
+    assert service["environmentfile"] == "/etc/project-hiori/backend.env"
+    assert service["user"] == "hiori"
+    assert service["group"] == "hiori"
     assert service["umask"] == "0077"
-    assert service["runtimedirectory"] == "project-suzka"
+    assert service["runtimedirectory"] == "project-hiori"
     assert service["runtimedirectorymode"] == "0700"
     assert "DO NOT INSTALL/ACTIVATE" in UNIT_EXAMPLE.read_text(encoding="utf-8")
 
@@ -204,8 +204,8 @@ def test_synthetic_journal_reopens_same_inode_from_two_unrelated_cwds(
     # deployment gate must independently prove non-editable wheel packaging.
     child = """
 import json
-from suzka.config.settings import load_settings
-from suzka.runtime.event_journal import EventJournal
+from hiori.config.settings import load_settings
+from hiori.runtime.event_journal import EventJournal
 
 settings = load_settings()
 assert settings.event_journal.path.is_absolute()
@@ -226,7 +226,7 @@ finally:
         work_dir = tmp_path / dirname
         work_dir.mkdir()
         env = os.environ.copy()
-        env["SUZKA_CONFIG_PATH"] = str(config_path)
+        env["HIORI_CONFIG_PATH"] = str(config_path)
         env["PYTHONPATH"] = str(ROOT)
         # Child imports must not create __pycache__ outside tmp_path.
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -241,7 +241,7 @@ finally:
         )
         assert run.returncode == 0, run.stderr
         results.append(json.loads(run.stdout))
-        assert not (work_dir / ".suzka").exists()
+        assert not (work_dir / ".hiori").exists()
 
     expected_path = tmp_path / "isolated-state/journal/event_journal.jsonl"
     assert len(results) == 2 and results[0] == results[1]
@@ -261,15 +261,15 @@ def test_systemd_example_can_be_verified_with_test_interpreter(
 
     unit = UNIT_EXAMPLE.read_text(encoding="utf-8")
     unit = unit.replace(
-        "/opt/project-suzka/venv/bin/python3 -m suzka.api.server",
-        f"{Path(sys.executable).absolute()} -m suzka.api.server",
+        "/opt/project-hiori/venv/bin/python3 -m hiori.api.server",
+        f"{Path(sys.executable).absolute()} -m hiori.api.server",
     )
     # Use a test-only identity, not the unavailable production service user.
     unit = unit.replace(
-        "User=suzka\nGroup=suzka",
+        "User=hiori\nGroup=hiori",
         f"User={os.getuid()}\nGroup={os.getgid()}",
     )
-    unit_path = tmp_path / "suzka-api-fhs.service"
+    unit_path = tmp_path / "hiori-api-fhs.service"
     unit_path.write_text(unit, encoding="utf-8")
     verified = subprocess.run(
         [verifier, "verify", str(unit_path)],

@@ -355,9 +355,9 @@ def test_the_t2_child_is_its_own_process_group_bound_and_restartable(r20_base: P
         assert os.getpgid(child.pid) == child.pid != os.getpgid(0)
         assert os.path.realpath(f"/proc/{child.pid}/cwd") == os.path.realpath(subject.root)
         environment = Path(f"/proc/{child.pid}/environ").read_bytes().split(b"\0")
-        assert {item.split(b"=")[0] for item in environment if item.startswith(b"SUZKA_")} == {b"SUZKA_CONFIG_PATH"}
-        assert child_environment(subject, {"SUZKA_SECRET": "x", "PATH": "/bin"}).keys() >= {"PATH", "PYTHONPATH"}
-        assert "SUZKA_SECRET" not in child_environment(subject, {"SUZKA_SECRET": "x", "PATH": "/bin"})
+        assert {item.split(b"=")[0] for item in environment if item.startswith(b"HIORI_")} == {b"HIORI_CONFIG_PATH"}
+        assert child_environment(subject, {"HIORI_SECRET": "x", "PATH": "/bin"}).keys() >= {"PATH", "PYTHONPATH"}
+        assert "HIORI_SECRET" not in child_environment(subject, {"HIORI_SECRET": "x", "PATH": "/bin"})
         # the factory verifies adoption on the running child through read-only polls
         record = factory.verify_first_start(subject, provider={"mode": "scripted"})
         assert record.journal_lineage_id == status["journal_lineage_id"]

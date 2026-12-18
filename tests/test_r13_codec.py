@@ -10,28 +10,28 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-import suzka.runtime.r13_codec as r13_codec_module
-from suzka.motivation.commitment import (
+import hiori.runtime.r13_codec as r13_codec_module
+from hiori.motivation.commitment import (
     CommitmentLifecycle,
     CommitmentRevisionOperation,
 )
-from suzka.motivation.commitment_system import CommitmentSystem
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.motivation.goal import (
+from hiori.motivation.commitment_system import CommitmentSystem
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.motivation.goal import (
     GoalLifecycle,
     GoalRevisionOperation,
     GoalRevisionReason,
 )
-from suzka.motivation.goal_system import GoalSystem
-from suzka.motivation.motivation import MotivationKind
-from suzka.motivation.system import MotivationSystem, _event_input_digest
-from suzka.runtime.agent_state import (
+from hiori.motivation.goal_system import GoalSystem
+from hiori.motivation.motivation import MotivationKind
+from hiori.motivation.system import MotivationSystem, _event_input_digest
+from hiori.runtime.agent_state import (
     AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
     AGENT_STATE_MAX_SERIALIZED_BYTES,
     AGENT_STATE_V7_BASE_MAX_SERIALIZED_BYTES,
     project_agent_state_schema_max_bytes,
 )
-from suzka.runtime.r13_codec import (
+from hiori.runtime.r13_codec import (
     R13GraphSnapshot,
     R13StateSnapshot,
     r13_codec_schema_maxima,
@@ -503,11 +503,11 @@ def test_codec_has_no_model_memory_or_policy_runtime_dependencies() -> None:
             imported_names.update(alias.name for alias in node.names)
 
     forbidden_prefixes = (
-        "suzka.models",
-        "suzka.memory",
-        "suzka.policy",
-        "suzka.scheduler",
-        "suzka.runtime.agent_state",
+        "hiori.models",
+        "hiori.memory",
+        "hiori.policy",
+        "hiori.scheduler",
+        "hiori.runtime.agent_state",
         "torch",
         "transformers",
     )

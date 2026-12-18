@@ -5,7 +5,7 @@ A NORMAL child process: it builds ``create_app`` on the factory's config
 channel and runs uvicorn on the loopback port.  It refuses to start a root that
 lacks the throwaway marker (or whose marker names another run), a production
 path, a forbidden port or a non-loopback host.  It runs only on a root the
-factory created; it is not part of the product and nothing under ``suzka/``
+factory created; it is not part of the product and nothing under ``hiori/``
 imports it.
 """
 
@@ -66,7 +66,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--record-calls", action="store_true")
     # Lab diagnostics, OPT-IN (the smoke sets it): send the recent conversation as real chat roles.
     parser.add_argument("--chat-roles", action="store_true")
-    # Lab diagnostics, OPT-IN (the smoke sets it): the model sees a bare chat (no SUZKA prompt); not with --chat-roles.
+    # Lab diagnostics, OPT-IN (the smoke sets it): the model sees a bare chat (no HIORI prompt); not with --chat-roles.
     parser.add_argument("--bare-chat", action="store_true")
     # Lab diagnostics, OPT-IN (needs --bare-chat): restore these sections of the real prompt into the bare chat.
     parser.add_argument("--bare-restore")
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root, provider, mode = prepare(args)
         os.chdir(root)  # T2: every path in the config is relative to the root
-        from suzka.config.settings import load_settings
+        from hiori.config.settings import load_settings
 
         settings = load_settings(root / "config.yaml")
         guards.check_settings_paths(settings, root, relative=True)
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from suzka.api.server import create_app
+    from hiori.api.server import create_app
 
     sampler: GpuSampler | None = None
     if mode is ProviderMode.REAL:
@@ -172,28 +172,28 @@ def main(argv: list[str] | None = None) -> int:
     if bare_chat:
         # Lab diagnostics only (`bare_chat_adapter`): inside the recorder, like the chat-role adapter.
         from experiments.r20.bare_chat_adapter import BareChatAdapter, wrap_loader as wrap_bare_loader
-        from suzka.api import server as app_server
+        from hiori.api import server as app_server
 
         if mode is ProviderMode.REAL:
             app_server.load_model_provider = wrap_bare_loader(app_server.load_model_provider, restore, placement, **caps)
     if chat_roles:
         # Lab diagnostics only (`chat_role_adapter`): inside the recorder, so the recorded call is the one sent.
         from experiments.r20.chat_role_adapter import ChatRoleAdapter, wrap_loader as wrap_adapter_loader
-        from suzka.api import server as app_server
+        from hiori.api import server as app_server
 
         if mode is ProviderMode.REAL:
             app_server.load_model_provider = wrap_adapter_loader(app_server.load_model_provider)
     if header_variant != "none" and mode is ProviderMode.REAL:
         # Lab reply-style test only (`header_variant`): inside the recorder, so the recorder reports what was added.
         from experiments.r20.header_variant import wrap_loader as wrap_header_loader
-        from suzka.api import server as app_server
+        from hiori.api import server as app_server
 
         app_server.load_model_provider = wrap_header_loader(app_server.load_model_provider, header_variant)
     if record:
         # Lab diagnostics only (``recording_provider``): raw prompts / outputs go to <run dir>/private (0700, 0600 file).
         from experiments.r20 import artifacts
         from experiments.r20.recording_provider import RecordingProvider, wrap_loader
-        from suzka.api import server as app_server
+        from hiori.api import server as app_server
 
         private = artifacts.private_dir(root.parent)
         if mode is ProviderMode.REAL:
@@ -203,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.empty_cache is not None and mode is ProviderMode.REAL:
         # Lab allocator test only (`alloc_probe`): OUTERMOST, so the call's own peak / reserved numbers are read first.
         from experiments.r20 import alloc_probe, artifacts
-        from suzka.api import server as app_server
+        from hiori.api import server as app_server
 
         app_server.load_model_provider = alloc_probe.wrap_loader(
             app_server.load_model_provider, str(args.empty_cache), artifacts.private_dir(root.parent),

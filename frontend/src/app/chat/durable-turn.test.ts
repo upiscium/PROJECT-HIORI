@@ -76,7 +76,7 @@ describe("durable turns", () => {
     expect(newRequestId()).not.toBe(newRequestId());
     writePending({ request_id: "r1", message: "m", session_id: null });
     expect(readPending()).toEqual({ request_id: "r1", message: "m", session_id: null });
-    window.localStorage.setItem("suzka.chat.pending", "not json");
+    window.localStorage.setItem("hiori.chat.pending", "not json");
     expect(readPending()).toBeNull();
     writePending(null);
     expect(readPending()).toBeNull();

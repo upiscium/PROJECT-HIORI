@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from experiments.r20.ablation import DefectClass
-from suzka.r16.successor_policy import (
+from hiori.r16.successor_policy import (
     PolicyOutputKind,
     SuccessorPolicyInputV2,
     SuccessorRow,

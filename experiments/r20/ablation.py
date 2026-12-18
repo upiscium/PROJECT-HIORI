@@ -6,8 +6,8 @@ owner's admission: its results are values for an evidence manifest only, never
 an event, Experience or Decision.  The caller extracts the sealed
 ``policy_input_bytes`` of a committed Decision and passes them in.
 
-It imports only ``suzka.r16.successor_policy`` (which itself rests on
-``suzka.limits`` / ``suzka.r16.contracts`` / ``suzka.r16.history_codec``).
+It imports only ``hiori.r16.successor_policy`` (which itself rests on
+``hiori.limits`` / ``hiori.r16.contracts`` / ``hiori.r16.history_codec``).
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, replace
 from enum import Enum
 
-from suzka.r16.successor_policy import (
+from hiori.r16.successor_policy import (
     FeedbackState,
     Interpretation,
     InterpretationStage,

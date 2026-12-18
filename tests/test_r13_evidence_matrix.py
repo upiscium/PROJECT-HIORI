@@ -7,21 +7,21 @@ import inspect
 import re
 from pathlib import Path
 
-from suzka.body import EmotionState
-from suzka.config import load_settings
-from suzka.identity import ValuePromptView
-from suzka.memory import DualMemorySystem
-from suzka.motivation.commitment_system import CommitmentSystem
-from suzka.motivation.goal_system import GoalSystem
-from suzka.motivation.projection import (
+from hiori.body import EmotionState
+from hiori.config import load_settings
+from hiori.identity import ValuePromptView
+from hiori.memory import DualMemorySystem
+from hiori.motivation.commitment_system import CommitmentSystem
+from hiori.motivation.goal_system import GoalSystem
+from hiori.motivation.projection import (
     R13_PROMPT_MAX_RECORDS_PER_DOMAIN,
     R13_PROMPT_MAX_RENDERED_BYTES,
     R13_PROMPT_MAX_SERIALIZED_BYTES,
 )
-from suzka.motivation.system import MotivationSystem
-from suzka.persona import ContextPromptView
-from suzka.runtime import SuzkaMainLoop, WorkingMemoryView
-from suzka.models import DummyProvider
+from hiori.motivation.system import MotivationSystem
+from hiori.persona import ContextPromptView
+from hiori.runtime import HioriMainLoop, WorkingMemoryView
+from hiori.models import DummyProvider
 from test_r13_codec import _commitment_snapshot, _goal_snapshot, _motivation_snapshot
 
 
@@ -557,7 +557,7 @@ def _document_crosscutting_rows(
 def test_main_loop_r13_ports_are_private_and_prompt_projection_is_pure(
     tmp_path: Path,
 ) -> None:
-    constructor_parameters = inspect.signature(SuzkaMainLoop).parameters
+    constructor_parameters = inspect.signature(HioriMainLoop).parameters
     assert {
         "motivation_system",
         "goal_system",
@@ -583,7 +583,7 @@ def test_main_loop_r13_ports_are_private_and_prompt_projection_is_pure(
     injected_goal.restore_goal_state(_goal_snapshot())
     injected_commitment = CommitmentSystem()
     injected_commitment.restore_commitment_state(_commitment_snapshot())
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         DummyProvider(),
         DualMemorySystem(settings),
@@ -642,12 +642,12 @@ def test_main_loop_r13_ports_are_private_and_prompt_projection_is_pure(
 
 
 def test_main_loop_r13_surface_has_no_producer_or_later_authority_calls() -> None:
-    source_path = ROOT / "suzka" / "runtime" / "main_loop.py"
+    source_path = ROOT / "hiori" / "runtime" / "main_loop.py"
     tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
     main_loop = next(
         node
         for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "SuzkaMainLoop"
+        if isinstance(node, ast.ClassDef) and node.name == "HioriMainLoop"
     )
     r13_owners = {
         "self._motivation_system",

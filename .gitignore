@@ -19,7 +19,7 @@ wheels/
 .env
 
 # Runtime artifacts
-.suzka/
+.hiori/
 /.worktrees/
 
 # local config

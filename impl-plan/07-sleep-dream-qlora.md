@@ -6,9 +6,9 @@ Implement sleep-time consolidation, dream dataset generation, and QLoRA training
 
 ## Target Files
 
-- `suzka/learning/sleep_consolidation.py`
-- `suzka/learning/dream_dataset_generator.py`
-- `suzka/learning/qlora_trainer.py`
+- `hiori/learning/sleep_consolidation.py`
+- `hiori/learning/dream_dataset_generator.py`
+- `hiori/learning/qlora_trainer.py`
 
 ## Sleep Cycle Requirements
 

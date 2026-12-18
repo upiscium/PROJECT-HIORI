@@ -13,8 +13,8 @@ from threading import Event
 
 import pytest
 
-from suzka.api.context_read_model import ContextPublicationStatus
-from suzka.runtime import AgentEventType
+from hiori.api.context_read_model import ContextPublicationStatus
+from hiori.runtime import AgentEventType
 from test_fastapi_backend import ThinkingProvider, _client
 from test_g1p_context_publication import _BarrierProvider, _public, _send_chat
 
@@ -75,7 +75,7 @@ def _external_reader_probe(
             assert "x-context-terminal-sequence" not in response.headers
 
     # A stray legacy token header is ignored: same answer as without it.
-    stray_headers = {"X-SUZKA-Admin-Token": "cp7-invalid-credential"}
+    stray_headers = {"X-HIORI-Admin-Token": "cp7-invalid-credential"}
     assert client.get("/api/contexts", headers=stray_headers).status_code == (
         listed.status_code
     )
@@ -446,7 +446,7 @@ def test_cp7_registered_http_get_routes_match_source_audited_inventory(
             # IP-6b (#370 D1 2-2, D2 P1-4): reads only the R16 driver's
             # settled in-memory ticket results; no committed or live state.
             "/api/chat/commands/{ticket_id}",
-            # Display-only Chat transcript (suzka/chat_log.py): its own store,
+            # Display-only Chat transcript (hiori/chat_log.py): its own store,
             # never subject state, so no committed-read path is involved.
             # Exposure is the same as POST /api/chat: any client that can chat
             # can list, read and delete past conversations (Human decision

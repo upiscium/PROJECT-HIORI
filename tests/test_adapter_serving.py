@@ -8,10 +8,10 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from suzka.config import Settings
-from suzka.learning.adapter_promotion import AdapterPromotion
-from suzka.learning.adapter_registry import AdapterEntry
-from suzka.learning.adapter_serving import attach_active_adapter
+from hiori.config import Settings
+from hiori.learning.adapter_promotion import AdapterPromotion
+from hiori.learning.adapter_registry import AdapterEntry
+from hiori.learning.adapter_serving import attach_active_adapter
 from test_adapter_evaluation import Scripted, evaluate, suite, trained
 from test_qlora_worker import REVISION
 
@@ -94,7 +94,7 @@ def test_changed_weights_a_damaged_record_or_a_missing_approval_are_refused(tmp_
 
 
 def test_a_hand_edited_active_fixture_adapter_is_refused(tmp_path: Path) -> None:
-    from suzka.learning.adapter_registry import AdapterStatus
+    from hiori.learning.adapter_registry import AdapterStatus
     from test_adapter_lineage import imported
 
     lab, result = imported(tmp_path)  # a fixture adapter, edited into the active state by hand
@@ -106,7 +106,7 @@ def test_a_hand_edited_active_fixture_adapter_is_refused(tmp_path: Path) -> None
 
 
 def test_two_active_adapters_are_refused(tmp_path: Path) -> None:
-    from suzka.learning.adapter_registry import AdapterStatus
+    from hiori.learning.adapter_registry import AdapterStatus
 
     lab, entry, _ = active(tmp_path)
     lab.registry.register_candidate(adapter_id="adapter-second", adapter_path=tmp_path / "s", dataset_path=tmp_path / "d.jsonl", dataset_hash="h")
@@ -137,7 +137,7 @@ def test_the_source_changing_after_verification_cannot_reach_the_model(tmp_path:
 
 
 def test_an_unexpected_error_in_verification_is_a_refusal_never_a_startup_failure(tmp_path: Path) -> None:
-    from suzka.learning import adapter_serving
+    from hiori.learning import adapter_serving
 
     lab, entry, _ = active(tmp_path)
     provider = FakeProvider()
@@ -155,8 +155,8 @@ def test_an_unexpected_error_in_verification_is_a_refusal_never_a_startup_failur
 
 
 def test_a_file_that_changes_or_grows_during_the_copy_is_refused(tmp_path: Path) -> None:
-    from suzka.learning.adapter_lineage import read_lineage
-    from suzka.learning.adapter_serving import ServingRefusal, _copy_verified
+    from hiori.learning.adapter_lineage import read_lineage
+    from hiori.learning.adapter_serving import ServingRefusal, _copy_verified
 
     lab, entry, _ = active(tmp_path)
     lineage = read_lineage(Path(entry.path))
@@ -190,7 +190,7 @@ def test_a_failed_adapter_load_leaves_the_base_layers_in_place(tmp_path: Path) -
     import torch
     from peft import LoraConfig
 
-    from suzka.models.transformers_provider import TransformersProvider
+    from hiori.models.transformers_provider import TransformersProvider
 
     class Tiny(torch.nn.Module):
         def __init__(self) -> None:

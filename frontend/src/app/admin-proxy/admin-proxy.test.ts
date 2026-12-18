@@ -7,13 +7,13 @@ const fetchMock = vi.fn();
 
 async function load() {
   vi.resetModules();
-  vi.stubEnv("SUZKA_BACKEND_URL", "http://127.0.0.1:8000");
+  vi.stubEnv("HIORI_BACKEND_URL", "http://127.0.0.1:8000");
   return import("./[...path]/route");
 }
 
 // Simulates what Next hands the handler: raw URL + decoded params.
 function call(mod: Awaited<ReturnType<typeof load>>, method: "GET" | "POST", rawPath: string, params: string[], init: RequestInit = {}) {
-  const request = new NextRequest(`http://suzka.lan:8080/admin-proxy${rawPath}`, { method, ...init });
+  const request = new NextRequest(`http://hiori.lan:8080/admin-proxy${rawPath}`, { method, ...init });
   return (method === "GET" ? mod.GET : mod.POST)(request, { params: Promise.resolve({ path: params }) });
 }
 
@@ -31,7 +31,7 @@ describe("admin proxy request shape (allowed routes unchanged)", () => {
   it("GET state/emotion relays only Content-Type (no token)", async () => {
     const mod = await load();
     const res = await call(mod, "GET", "/state/emotion", ["state", "emotion"], {
-      headers: { Origin: "http://evil", "X-SUZKA-R18": "1", "X-Forwarded-For": "10.0.0.9", Host: "x", Cookie: "a=b" },
+      headers: { Origin: "http://evil", "X-HIORI-R18": "1", "X-Forwarded-For": "10.0.0.9", Host: "x", Cookie: "a=b" },
     });
     expect(res.status).toBe(200);
     const [url, init] = fetchMock.mock.calls[0];
@@ -44,11 +44,11 @@ describe("admin proxy request shape (allowed routes unchanged)", () => {
   it("works with no token configured and never relays a client-supplied token header", async () => {
     const mod = await load();
     const res = await call(mod, "GET", "/state/emotion", ["state", "emotion"], {
-      headers: { "X-SUZKA-Admin-Token": "client-supplied" },
+      headers: { "X-HIORI-Admin-Token": "client-supplied" },
     });
     expect(res.status).toBe(200);
     const [, init] = fetchMock.mock.calls[0];
-    expect(Object.keys(init.headers).map((k) => k.toLowerCase())).not.toContain("x-suzka-admin-token");
+    expect(Object.keys(init.headers).map((k) => k.toLowerCase())).not.toContain("x-hiori-admin-token");
   });
 
   it("POST adapters/x/approve forwards body, query and content type", async () => {

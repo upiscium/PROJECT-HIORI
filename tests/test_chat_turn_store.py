@@ -15,7 +15,7 @@ import uuid
 
 import pytest
 
-from suzka.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
+from hiori.runtime.chat_turn_store import ChatTurnRefusal, ChatTurnStore, TurnState
 
 
 def digest(text: str = "request") -> str:
@@ -298,7 +298,7 @@ def test_a_resend_after_a_failed_attempt_starts_the_next_attempt_and_other_endin
 
 
 def test_attempts_are_capped_and_cannot_be_forged_in_sql(tmp_path: Path) -> None:
-    from suzka.runtime.chat_turn_store import MAX_ATTEMPTS
+    from hiori.runtime.chat_turn_store import MAX_ATTEMPTS
 
     turns = store(tmp_path)
     for index in range(MAX_ATTEMPTS):
@@ -471,7 +471,7 @@ def test_a_naive_retention_cutoff_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_attempt_cap_is_in_the_schema_and_a_deleted_first_attempt_cannot_be_forged_back(tmp_path: Path) -> None:
-    from suzka.runtime.chat_turn_store import MAX_ATTEMPTS
+    from hiori.runtime.chat_turn_store import MAX_ATTEMPTS
 
     turns = store(tmp_path)
     connection = raw(turns)

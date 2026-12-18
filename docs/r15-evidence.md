@@ -4,8 +4,8 @@
 
 > **Current authoritative status:** The 49-row matrix below is the historical
 > `2026-10-29` evidence-index snapshot, not an up-to-date whole-stage verdict.
-> The subsequent [#283/147 integration evidence](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6545054727)
-> and [#283/148 explicit Human decision](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6545296263)
+> The subsequent [#283/147 integration evidence](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6545054727)
+> and [#283/148 explicit Human decision](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6545296263)
 > supersede its **pre-U5 statements about current test/CI/acceptance status**.
 > The #323-amended **R15 bounded MVI was Human-accepted**, not the original
 > positive-complete A1–A27/F1–F22 contract. D9, source qualification,
@@ -14,7 +14,7 @@
 > The accepted integrated source is
 > `rebuild/develop@0d87c481b5b5a8997336e5c8ec5a6126af4f6858`
 > (Git tree `c26bc4312d697f095fc88ca7dbcabc2b4495ea63`).
-> [PR #353](https://github.com/upiscium/PROJECT-SUZKA/pull/353)
+> [PR #353](https://github.com/upiscium/PROJECT-HIORI/pull/353)
 > added the **test-only** witness
 > `tests/test_r15_p1bb_failures.py::test_true_rollback_restores_retained_nonempty_r15_v10_without_replay`:
 > a real newer corrupted WAL generation rolls back to the retained **nonempty
@@ -23,7 +23,7 @@
 > evidence gap identified in #283/143; it does **not** certify every mixed
 > legacy generation or hypothetical crash boundary.
 >
-> [Post-merge CI #41204429172](https://github.com/upiscium/PROJECT-SUZKA/actions/runs/41204429172)
+> [Post-merge CI #41204429172](https://github.com/upiscium/PROJECT-HIORI/actions/runs/41204429172)
 > succeeded for **Backend and Frontend** on that exact merge commit.
 > Independent whole-stage delta reviewer reported
 > `MVI_READY_FOR_HUMAN_STAGE_GATE` before the separate Human acceptance.
@@ -48,24 +48,24 @@ acceptance clauses. The original broader requirements remain visible below.
 
 ## Contract and evidence provenance
 
-- Frozen original A1–A27/F1–F22/D9: [#283 contract comment 6058471359](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058471359),
-  [Human acceptance 6058579682](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058579682).
-- [#323 Human MVI U2 amendment](https://github.com/upiscium/PROJECT-SUZKA/issues/323)
+- Frozen original A1–A27/F1–F22/D9: [#283 contract comment 6058471359](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058471359),
+  [Human acceptance 6058579682](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058579682).
+- [#323 Human MVI U2 amendment](https://github.com/upiscium/PROJECT-HIORI/issues/323)
   permits bounded scoped interaction instead of positive lasting Relationship;
-  [#324 deferred register](https://github.com/upiscium/PROJECT-SUZKA/issues/324)
+  [#324 deferred register](https://github.com/upiscium/PROJECT-HIORI/issues/324)
   retains original positive Relationship, alias/split, advanced accessibility,
   G2 and other broader work. These Human deferrals are not MVI blockers, but
   the original broader positive requirements are **not proven**.
-- [#351 seq19](https://github.com/upiscium/PROJECT-SUZKA/issues/351): explicit Human
+- [#351 seq19](https://github.com/upiscium/PROJECT-HIORI/issues/351): explicit Human
   acceptance of bounded two-case U7 evidence, **SCIENTIFIC EVIDENCE ONLY**,
-  with semantic caveats. [#283 seq114](https://github.com/upiscium/PROJECT-SUZKA/issues/283)
+  with semantic caveats. [#283 seq114](https://github.com/upiscium/PROJECT-HIORI/issues/283)
   is the acceptance-gap audit preceding this index. Sequence labels identify
   coordinator-verified records, not invented comment permalinks. These records
   and the CI result below were coordinator-verified against GitHub records;
   this static index itself does not live-query references. The cited CI applies
   to base HEAD, not the current uncommitted files.
 - Full generation identity remains separately unproven under
-  [#343](https://github.com/upiscium/PROJECT-SUZKA/issues/343). No repeat model trial.
+  [#343](https://github.com/upiscium/PROJECT-HIORI/issues/343). No repeat model trial.
 
 ## Responsibility and interpretation
 
@@ -258,7 +258,7 @@ Human acceptance or deployment authorization here; no publication is requested.
 ### CI — exact base head only, not these uncommitted files
 
 Coordinator-verified GitHub Actions push run
-[40176534738](https://github.com/upiscium/PROJECT-SUZKA/actions/runs/40176534738)
+[40176534738](https://github.com/upiscium/PROJECT-HIORI/actions/runs/40176534738)
 reported Backend and Frontend success at
 `4b1dc8486a55a2fd2a8a459912f533e7c27b30f7`. That is exact-head CI evidence
 for the immutable base only, not for this uncommitted two-file change. The

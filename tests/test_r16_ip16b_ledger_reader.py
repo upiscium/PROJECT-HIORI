@@ -10,7 +10,7 @@ real ones.
 
 from __future__ import annotations
 
-from suzka.r18.contracts import ApprovalChannel
+from hiori.r18.contracts import ApprovalChannel
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -25,14 +25,14 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16 import decision_issuer as decision_module
-from suzka.r16.decision_issuer import DecisionIssueStatus, _DecisionIssueResult
-from suzka.r16.history_participant import (
+from hiori.r16 import decision_issuer as decision_module
+from hiori.r16.decision_issuer import DecisionIssueStatus, _DecisionIssueResult
+from hiori.r16.history_participant import (
     JournalCommitProofSource,
     SubjectHistoryRecordParticipant,
 )
-from suzka.r16.history_reader import HeadStatus, SubjectHistoryReader
-from suzka.r16.history_records import (
+from hiori.r16.history_reader import HeadStatus, SubjectHistoryReader
+from hiori.r16.history_records import (
     MAX_CHALLENGES_PER_INTENT,
     ApprovalExpirationV1,
     ExpirationReason,
@@ -40,8 +40,8 @@ from suzka.r16.history_records import (
     HistoryRecordOperationV1,
     RecordKind as R,
 )
-from suzka.r16.history_store import HistoryPhase, HistoryStoreRecordsDisabled
-from suzka.r16.successor_policy import (
+from hiori.r16.history_store import HistoryPhase, HistoryStoreRecordsDisabled
+from hiori.r16.successor_policy import (
     CLOSED_FORWARD_LEDGER,
     MAX_LEDGER_REFS,
     CommitmentState,
@@ -59,11 +59,11 @@ from suzka.r16.successor_policy import (
     SuccessorRow,
     evaluate,
 )
-from suzka.r17.contracts import ExpectedObservationV1, ObservedState
-from suzka.r17.expectation_issuer import ExpectationCommitStatus, R17ExpectationReason
-from suzka.r18 import ledger as ledger_module
-from suzka.r18 import obligation as obligation_module
-from suzka.r18.contracts import (
+from hiori.r17.contracts import ExpectedObservationV1, ObservedState
+from hiori.r17.expectation_issuer import ExpectationCommitStatus, R17ExpectationReason
+from hiori.r18 import ledger as ledger_module
+from hiori.r18 import obligation as obligation_module
+from hiori.r18.contracts import (
     OUTCOME_REF_KIND,
     ActionIntentV1,
     ApprovalChallengeV1,
@@ -77,8 +77,8 @@ from suzka.r18.contracts import (
     VerifiedState,
     operation_key,
 )
-from suzka.r18.intent_issuer import IntentIssueStatus, R18IntentReason
-from suzka.r18.ledger import (
+from hiori.r18.intent_issuer import IntentIssueStatus, R18IntentReason
+from hiori.r18.ledger import (
     CHALLENGE_REF_KIND,
     CLAIM_REF_KIND,
     EXPIRY_REF_KIND,
@@ -90,14 +90,14 @@ from suzka.r18.ledger import (
     RecordAt,
     derive_ledger,
 )
-from suzka.r18.obligation import SECRET_FILE, ObligationSourceUnavailable
-from suzka.runtime.agent_runtime import (
+from hiori.r18.obligation import SECRET_FILE, ObligationSourceUnavailable
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntimeDurabilityError,
 )
-from suzka.runtime.event_journal import TransactionKind
-from suzka.runtime.transaction_coordinator import CoordinatedResult
+from hiori.runtime.event_journal import TransactionKind
+from hiori.runtime.transaction_coordinator import CoordinatedResult
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r17_ip16a3_expectation_issuer as ip16a3
@@ -585,7 +585,7 @@ def test_a_second_identical_request_is_row_0_and_issues_nothing(app, monkeypatch
 def test_a_different_request_is_another_obligation(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """§8-1 (a): the ledger is the group's; other text is another group."""
 
-    from suzka.r16.goal_owner import _GoalSourceSelection
+    from hiori.r16.goal_owner import _GoalSourceSelection
     from test_r16_u2b_goal_owner import chat, x_id
 
     with TestClient(app) as client:
@@ -817,10 +817,10 @@ def test_startup_with_records_and_r18_disabled_starts_switched_off(tmp_path, cap
         issued = _intent(state, decision.lineage_scope)
         assert issued.status is IntentIssueStatus.ISSUED
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="suzka.r16.history_adoption"):
+    with caplog.at_level(logging.WARNING, logger="hiori.r16.history_adoption"):
         with TestClient(_app(_switched_off(settings))) as client:
             state = client.app.state
-            codes = [r.getMessage() for r in caplog.records if r.name == "suzka.r16.history_adoption"]
+            codes = [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"]
             assert codes == ["R18_RECORDS_PRESENT_BUT_DISABLED"]
             assert not state.intent_issuer.enabled and state.r16_driver._intent is None
             held = _intent(state, decision.lineage_scope)
@@ -841,7 +841,7 @@ def test_startup_with_records_and_r18_disabled_starts_switched_off(tmp_path, cap
             rows = state.subject_history_store.operations(_incarnation(state))
             assert [row.operation_kind for row in rows].count(K.R18_INTENT_ISSUE) == 1
             _no_failed_events(state)
-            codes = [r.getMessage() for r in caplog.records if r.name == "suzka.r16.history_adoption"]
+            codes = [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"]
             assert codes == ["R18_RECORDS_PRESENT_BUT_DISABLED"]
 
 
@@ -900,7 +900,7 @@ def test_a_pending_record_settles_while_switched_off(tmp_path, crash) -> None:  
 def _fixture_chain() -> Chain:
     from test_r16_ip9_subject_history import _committed, _event
 
-    from suzka.r16.history_codec import PolicyRow
+    from hiori.r16.history_codec import PolicyRow
 
     return Chain(_committed(_event("ledger", 3), row=PolicyRow.ROW_4))
 

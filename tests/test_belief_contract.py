@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from suzka.belief import (
+from hiori.belief import (
     AdmissionReason,
     BeliefEvidence,
     BeliefEvidenceType,

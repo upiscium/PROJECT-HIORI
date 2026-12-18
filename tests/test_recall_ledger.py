@@ -18,9 +18,9 @@ import pytest
 import yaml
 
 from chat_composition_scenarios import MessagesProvider, PlainProvider, normalize
-from suzka.runtime import recall_ledger as ledger_module
-from suzka.runtime import retention_shadow as shadow
-from suzka.runtime.recall_ledger import Domain, RecallItem, RecallLedger, SourceKind, open_for_read
+from hiori.runtime import recall_ledger as ledger_module
+from hiori.runtime import retention_shadow as shadow
+from hiori.runtime.recall_ledger import Domain, RecallItem, RecallLedger, SourceKind, open_for_read
 from test_chat_composition_wiring import TURNS, _chat, _client, _run, _settings
 from test_conversation_trace_chat import _settings_with
 

@@ -3,10 +3,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
 
 from test_fastapi_backend import PRIVATE_SENTINEL, _client
-from suzka.runtime import EventLifecycle
+from hiori.runtime import EventLifecycle
 
 
 def _seed(client: TestClient) -> tuple[str, str]:

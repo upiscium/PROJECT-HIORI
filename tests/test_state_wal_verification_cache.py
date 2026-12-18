@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 
-from suzka.runtime.state_wal import RecoveryReason, StateWAL, StateWALIntegrityError
+from hiori.runtime.state_wal import RecoveryReason, StateWAL, StateWALIntegrityError
 
 from tests.test_state_wal import make_snapshot
 

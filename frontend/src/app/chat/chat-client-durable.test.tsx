@@ -138,7 +138,7 @@ describe("Chat page with durable turns", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect((await screen.findAllByText(/Durable chat turns are not enabled on the server/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/deleted elsewhere/)).toBeNull();
-    expect(window.localStorage.getItem("suzka.chat.session")).toBe("s1"); // the chat the send opened is kept
+    expect(window.localStorage.getItem("hiori.chat.session")).toBe("s1"); // the chat the send opened is kept
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
 

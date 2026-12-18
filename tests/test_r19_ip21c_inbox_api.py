@@ -25,22 +25,22 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16.history_records import HistoryOperationKind, RecordKind
-from suzka.r16.history_store import HistoryStoreCapacityError
-from suzka.r19 import ack_owner, inbox, inbox_api
-from suzka.r19.ack_owner import AckOutcome, InboxAckOwnerV1
-from suzka.r19.claim_owner import WakeCommitRefused, _Hold
-from suzka.r19.contracts import (
+from hiori.r16.history_records import HistoryOperationKind, RecordKind
+from hiori.r16.history_store import HistoryStoreCapacityError
+from hiori.r19 import ack_owner, inbox, inbox_api
+from hiori.r19.ack_owner import AckOutcome, InboxAckOwnerV1
+from hiori.r19.claim_owner import WakeCommitRefused, _Hold
+from hiori.r19.contracts import (
     AckStatus,
     InboxAckV1,
     OutboxMessageV1,
     TerminalReason,
 )
-from suzka.r19.inbox import AckHold, AckResult
-from suzka.r19.ledger import WakeHold
-from suzka.runtime import AgentEventSource, AgentEventType
-from suzka.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r19.inbox import AckHold, AckResult
+from hiori.r19.ledger import WakeHold
+from hiori.runtime import AgentEventSource, AgentEventType
+from hiori.runtime.agent_runtime import AgentRuntimeAdmissionBlocked
+from hiori.runtime.event_journal import EventLifecycle
 from test_r16_u2a_source_owner import _app
 from test_r16_u3a_plan_preview import _qualified_goal
 
@@ -135,7 +135,7 @@ class _AckSubmits:
 
 class _Prepares:
     def __init__(self, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-        from suzka.r16.history_participant import SubjectHistoryRecordParticipant
+        from hiori.r16.history_participant import SubjectHistoryRecordParticipant
 
         self.count = 0
         real = SubjectHistoryRecordParticipant.prepare
@@ -299,7 +299,7 @@ def test_get_read_errors_are_503_with_no_body_data(world) -> None:  # type: igno
 
 
 def test_get_never_selects_or_creates_a_context(world) -> None:  # type: ignore[no-untyped-def]
-    from suzka.runtime import chat_context
+    from hiori.runtime import chat_context
 
     message = _message(world)
     registry = world.state.main_loop.context_registry
@@ -362,7 +362,7 @@ def test_reject_is_recorded_and_the_session_literal_is_kept(world) -> None:  # t
 def test_a_session_context_records_only_the_literal_selector(world) -> None:  # type: ignore[no-untyped-def]
     """A client_session_id equal to the Context's own session is recorded as given."""
 
-    from suzka.runtime.context import ContextType
+    from hiori.runtime.context import ContextType
 
     registry = world.state.main_loop.context_registry
     registry.create("inbox.session.ctx", ContextType.CONVERSATION, "chat", source_session_id="sess-1")
@@ -975,13 +975,13 @@ def test_only_the_inbox_modules_read_outbox_and_ack_records() -> None:
     assert {"r19/inbox.py", "r19/ack_owner.py"} <= offenders
     for forbidden in ("api/context_read_model.py", "api/routes/debug.py"):
         text = (root / forbidden).read_text()
-        assert "suzka.r19" not in text and "OutboxMessageV1" not in text
+        assert "hiori.r19" not in text and "OutboxMessageV1" not in text
     # Every Explanation / response builder and route imports none of the Outbox types.
     for path in sorted((root / "api").rglob("*.py")):
         if path.name == "server.py":
             continue
         text = path.read_text()
-        assert "suzka.r19.inbox" not in text and "InboxAckV1" not in text, path.name
+        assert "hiori.r19.inbox" not in text and "InboxAckV1" not in text, path.name
 
 
 def test_the_route_module_only_uses_the_inbox_projection() -> None:
@@ -993,9 +993,9 @@ def test_the_route_module_only_uses_the_inbox_projection() -> None:
     # can return nothing but what the owner and ``inbox`` hand it.
     for module in imported:
         assert not module.startswith(
-            ("suzka.r16.history", "suzka.r17", "suzka.r18", "suzka.r19.ledger",
-             "suzka.r19.materializer", "suzka.r19.claim_owner", "suzka.r19.review_owner",
-             "suzka.r19.scheduler", "suzka.runtime.event_journal")
+            ("hiori.r16.history", "hiori.r17", "hiori.r18", "hiori.r19.ledger",
+             "hiori.r19.materializer", "hiori.r19.claim_owner", "hiori.r19.review_owner",
+             "hiori.r19.scheduler", "hiori.runtime.event_journal")
         ), module
     source = _src(inbox_api)
 

@@ -18,8 +18,8 @@ from experiments.r20 import smoke, supervisor
 from experiments.r20.chat_role_adapter import ChatRoleAdapter, ParseRefused, build_messages, split_trace
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.recording_provider import RecordingProvider, read_calls
-from suzka.config.schema import ConversationTraceSettings
-from suzka.runtime import conversation_trace as ct
+from hiori.config.schema import ConversationTraceSettings
+from hiori.runtime import conversation_trace as ct
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 FINAL = "\n\nUser message:\n"

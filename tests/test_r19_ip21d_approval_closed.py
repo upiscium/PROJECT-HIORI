@@ -19,21 +19,21 @@ from fastapi.testclient import TestClient
 import pytest
 
 import r19_wake_fixtures as fx
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.history_reader import HeadBlockReason, SubjectHistoryReader
-from suzka.r16.history_records import HistoryOperationKind as K
-from suzka.r16.successor_policy import (
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.history_reader import HeadBlockReason, SubjectHistoryReader
+from hiori.r16.history_records import HistoryOperationKind as K
+from hiori.r16.successor_policy import (
     LedgerState,
     PolicyRef,
     SuccessorRow,
     evaluate,
 )
-from suzka.r18.contracts import PolicyVerdict
-from suzka.r18.ledger import INTENT_REF_KIND as R18_INTENT_REF_KIND
-from suzka.r19 import contracts as contracts_module
-from suzka.r19 import materializer as materializer_module
-from suzka.r19.contracts import (
+from hiori.r18.contracts import PolicyVerdict
+from hiori.r18.ledger import INTENT_REF_KIND as R18_INTENT_REF_KIND
+from hiori.r19 import contracts as contracts_module
+from hiori.r19 import materializer as materializer_module
+from hiori.r19.contracts import (
     COMMITMENT_REF_KIND,
     INTENT_REF_KIND,
     TerminalReason,
@@ -43,8 +43,8 @@ from suzka.r19.contracts import (
     may_supersede,
     wake_window,
 )
-from suzka.r19.materializer import MaterializeStatus, SkipReason
-from suzka.r19.review_owner import ReviewStatus
+from hiori.r19.materializer import MaterializeStatus, SkipReason
+from hiori.r19.review_owner import ReviewStatus
 from test_r16_ip10_decision_issuer import _issue
 import test_r16_ip16b_ledger_reader as ip16b
 import test_r16_ip8b_successor_policy as ip8b
@@ -210,9 +210,9 @@ def test_the_wake_reviews_to_row_2c_with_its_closure(world) -> None:  # type: ig
     Outbox reason for every row but 5 / 5b is PLAN_SELECTED, so the Wake is
     reported as "made a new decision" (D1 §7-3)."""
 
-    from suzka.r19.contracts import outbox_reason_for
-    from suzka.r19.ledger import WakeState
-    from suzka.r19.contracts import OutboxReason, ResultKind
+    from hiori.r19.contracts import outbox_reason_for
+    from hiori.r19.ledger import WakeState
+    from hiori.r19.contracts import OutboxReason, ResultKind
 
     state, clock = world.state, world.time
     wake = _closure_wake(world, _deny)
@@ -234,8 +234,8 @@ def test_a_v2_input_stays_row_2_and_keeps_its_closure_wake(tmp_path, monkeypatch
     2c; the Wake is still created (its fingerprint moved) and its review ends
     in a HOLD receipt naming that row, never a Decision."""
 
-    import suzka.r16.decision_issuer as issuer_module
-    from suzka.r19.ledger import WakeState
+    import hiori.r16.decision_issuer as issuer_module
+    from hiori.r19.ledger import WakeState
 
     monkeypatch.setattr(issuer_module, "POLICY_KIND", PolicyKind.SUCCESSOR_POLICY_V2)
     with TestClient(_app(_settings(tmp_path / "v2"))) as client:
@@ -583,7 +583,7 @@ def test_wake_window_rows_for_approval_closed() -> None:
 def test_closing_an_intent_changes_the_fingerprint_for_v2_and_v3(version, closed) -> None:  # type: ignore[no-untyped-def]
     """SAME_FINGERPRINT would silently drop the cause if it did not."""
 
-    from suzka.r19.contracts import wake_fingerprint
+    from hiori.r19.contracts import wake_fingerprint
 
     ledger_ref = PolicyRef(R18_INTENT_REF_KIND, "r18-intent-" + "1" * 8, 1, "a" * 64)
     verdict_ref = PolicyRef("r18-verdict", "v" * 8, 1, "b" * 64)

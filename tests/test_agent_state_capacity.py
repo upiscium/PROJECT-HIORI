@@ -3,12 +3,12 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-import suzka.runtime.agent_state as agent_state_module
+import hiori.runtime.agent_state as agent_state_module
 import pytest
 from pydantic import ValidationError
-from suzka.belief import BeliefSystem
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
-from suzka.runtime import (
+from hiori.belief import BeliefSystem
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE, MAX_PERSISTED_REVISION
+from hiori.runtime import (
     AgentStateSaveError,
     AgentStateSaveStage,
     AGENT_STATE_FUTURE_STATE_RESERVE_BYTES,
@@ -29,7 +29,7 @@ from suzka.runtime import (
     default_agent_state_snapshot,
     project_agent_state_schema_max_bytes,
 )
-from suzka.runtime.agent_state import (
+from hiori.runtime.agent_state import (
     AGENT_STATE_V8_BASE_MAX_SERIALIZED_BYTES,
     AGENT_STATE_V8_SCHEMA_FIELD_MAX_BYTES,
     AGENT_STATE_V8_SCHEMA_MAX_SERIALIZED_BYTES,

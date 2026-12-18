@@ -1,10 +1,10 @@
 # R15 U2 — process-local Relationship owner, not a trust producer (#286)
 
-This is a **U2-only** implementation against [Human-accepted A1–A27](https://github.com/upiscium/PROJECT-SUZKA/issues/283#issuecomment-6058471359)
-after [U1 Human PASS](https://github.com/upiscium/PROJECT-SUZKA/pull/285#issuecomment-6073619240)
+This is a **U2-only** implementation against [Human-accepted A1–A27](https://github.com/upiscium/PROJECT-HIORI/issues/283#issuecomment-6058471359)
+after [U1 Human PASS](https://github.com/upiscium/PROJECT-HIORI/pull/285#issuecomment-6073619240)
 at `794c517db5e09149b31392c11097d36a1e6dc76c`. No code in
-`suzka/r15/{common,contracts,bounds,stance}.py` changes. This unit introduces
-`suzka/r15/relationship_system.py` and focused adversarial tests. It does
+`hiori/r15/{common,contracts,bounds,stance}.py` changes. This unit introduces
+`hiori/r15/relationship_system.py` and focused adversarial tests. It does
 **not** wire production AgentRuntime, R12/Journal, API, prompt, AgentState v10
 or WAL, and no user-facing correction/merge/trust writer is available.
 
@@ -41,11 +41,11 @@ or WAL, and no user-facing correction/merge/trust writer is available.
 | R09 `InterlocutorBinding.identity_key/confidence` | R09 stores caller-supplied identity hypothesis/evidence refs, even with `confidence=1.0`. Equal `identity_key`s do not merge distinct participant references. | U2 ignores these fields as person truth and writes `claimed_identity_key=None`; no same-person/alias/split producer exists. Separate keys remain separate roots. |
 | R12 `ExperienceRecord` + R07 | R12 records lack actor identity and relation interpretation. `EventJournal.inspect()` is read-only but cannot prove the Experience artifact. `ExperienceStore.load_committed_current()` may perform recovery/permission mutations, and participant reconciliation needs binding data. No single strictly side-effect-free joined API proves source finality + context/actor + subject admission. | **No R12 loader or Journal import in U2.** A forged `SourceWitness` (even syntactically ACTIVE, subject-looking, correct 64-hex digest) grants no authority. Positive trust/familiarity/etc. admission is UNAVAILABLE pending separately reviewed joined source, actual external finality and subject semantic producer. Test-only R12 fixtures are not a production source. |
 | R10 Emotion/ordinary Appraisal | Global valence/arousal/optimal-loss; ordinary chat passes default `AppraisalSignals()` with no actor-specific source. | UNAVAILABLE for person blame, repair, reciprocity or durable trust; D6 tentative felt association remains event-only U1 stance, never Relationship history. |
-| Operator/model/Web, typed event, mock data | Authentication, serialized handler or apparent hashes do not supply Suzka subject admission. | No direct subjective adjustment API. U2's only mutation stores UNKNOWN, never confidence/estimate/trait/competence. |
+| Operator/model/Web, typed event, mock data | Authentication, serialized handler or apparent hashes do not supply Hiori subject admission. | No direct subjective adjustment API. U2's only mutation stores UNKNOWN, never confidence/estimate/trait/competence. |
 
 The missing positive mechanism must independently prove **(a)** selected
 source and target identity *at event time*, **(b)** R12 Experience really
-externally finalized and lifecycle/revision/digest eligible, **(c)** Suzka's
+externally finalized and lifecycle/revision/digest eligible, **(c)** Hiori's
 first-person interpretation plus complete independent support/contrary
 evidence, and **(d)** subject admission unforgeable by operator/model/caller.
 Until all four are reviewed, the output is **UNAVAILABLE**, not inferred from
@@ -143,9 +143,9 @@ prompt. Existing R09/R12 and R11/R13/R14 privacy/authority are unchanged.
 
 - `nix develop --command uv run pytest tests/test_r15_u2_relationship_system.py -q`
 - `nix develop --command uv run pytest tests/test_r15_u1_contracts.py tests/test_r15_u1_capacity.py tests/test_r15_u1_scope.py tests/test_context_model.py tests/test_experience_participant.py tests/test_r14_u1_scope.py -q`
-- `nix develop --command uv run ruff check suzka tests`
-- `nix develop --command uv run mypy suzka`
-- `nix develop --command env -u SUZKA_CONFIG_PATH just check-all`
+- `nix develop --command uv run ruff check hiori tests`
+- `nix develop --command uv run mypy hiori`
+- `nix develop --command env -u HIORI_CONFIG_PATH just check-all`
 - `git diff --check origin/rebuild/develop...HEAD` after commit.
 
 Executable U2 tests cover full unknown axes, distinct keys with equal asserted

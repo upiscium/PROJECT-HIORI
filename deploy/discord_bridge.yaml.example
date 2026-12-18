@@ -1,5 +1,5 @@
-# Discord interface for SUZKA (chat only).  Run:  uv run --with discord.py python -m suzka.discord_bridge --config discord_bridge.yaml
-# The bridge is a separate process and a plain client of the HTTP API; the SUZKA app itself never connects to Discord.
+# Discord interface for HIORI (chat only).  Run:  uv run --with discord.py python -m hiori.discord_bridge --config discord_bridge.yaml
+# The bridge is a separate process and a plain client of the HTTP API; the HIORI app itself never connects to Discord.
 api_base: http://127.0.0.1:8000        # loopback only (allow_remote_api: true to override)
 mode: sync                              # sync: POST /api/chat (works now)   turns: durable /api/chat/turns (needs chat_turns.enabled)
 token_file: discord.token               # the bot token, ALONE in this file, chmod 600 (never put it in this YAML)

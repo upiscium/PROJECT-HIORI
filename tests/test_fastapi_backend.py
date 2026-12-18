@@ -11,10 +11,10 @@ import pytest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
-from suzka.api.server import create_app
-from suzka.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
-from suzka.config import Settings, load_settings
-from suzka.identity import (
+from hiori.api.server import create_app
+from hiori.body import EmotionEngineAllostasis, EmotionState, EmotionTemporalState
+from hiori.config import Settings, load_settings
+from hiori.identity import (
     IdentityOrigin,
     OriginActor,
     OriginInputKind,
@@ -26,19 +26,19 @@ from suzka.identity import (
     ValueProposal,
     ValueReason,
 )
-from suzka.learning import AdapterRegistry
-from suzka.memory import (
+from hiori.learning import AdapterRegistry
+from hiori.memory import (
     DualMemorySystem,
     EpisodicMemoryFormatError,
     ExperienceStore,
     MemoryContext,
 )
-from suzka.memory.episodic_participant import MemoryEpisodicParticipant
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.memory.working_memory_resolver import MemoryWorkingMemoryResolver
-from suzka.models import DummyProvider
-from suzka.persona import PromptBuilder
-from suzka.runtime import (
+from hiori.memory.episodic_participant import MemoryEpisodicParticipant
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.memory.working_memory_resolver import MemoryWorkingMemoryResolver
+from hiori.models import DummyProvider
+from hiori.persona import PromptBuilder
+from hiori.runtime import (
     EventJournalAdmissionBand,
     AbortOutcome,
     AgentEvent,
@@ -64,7 +64,7 @@ from suzka.runtime import (
     ContextFrameSnapshot,
     ContextStateSnapshot,
     EmotionStateSnapshot,
-    SuzkaMainLoop,
+    HioriMainLoop,
     WorkingMemoryItemSnapshot,
     WorkingMemorySnapshot,
     WorkingMemoryResolution,
@@ -738,7 +738,7 @@ def test_injected_main_loop_store_is_used_as_startup_authority(tmp_path: Path) -
     settings = _settings(tmp_path)
     memory = DualMemorySystem(settings)
     store = ExperienceStore(tmp_path / "injected-experience")
-    loop = SuzkaMainLoop(settings, ThinkingProvider(), memory, experience_store=store)
+    loop = HioriMainLoop(settings, ThinkingProvider(), memory, experience_store=store)
 
     with _client(tmp_path, settings=settings, main_loop=loop) as client:
         assert client.app.state.experience_store is store
@@ -755,7 +755,7 @@ def test_injected_main_loop_and_store_must_match(tmp_path: Path) -> None:
     memory = DualMemorySystem(settings)
     loop_store = ExperienceStore(tmp_path / "loop-experience")
     app_store = ExperienceStore(tmp_path / "app-experience")
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings, ThinkingProvider(), memory, experience_store=loop_store
     )
     client = _client(
@@ -824,7 +824,7 @@ def test_chat_and_emotion_tick_share_fifo_durable_order(tmp_path: Path) -> None:
         assert tick.event.processing_sequence == 2
         assert tick.value is None
         assert max_active == 1
-        assert threads == ["suzka-agent-runtime", "suzka-agent-runtime"]
+        assert threads == ["hiori-agent-runtime", "hiori-agent-runtime"]
         assert len(chat_state) == 1
         assert tick.event.processing_sequence is not None
         assert (
@@ -1678,7 +1678,7 @@ def test_memory_episode_api_fails_closed_for_invalid_committed_record(
         assert "PRIVATE" not in response.text
 
 
-STRAY_ADMIN_HEADER = {"X-SUZKA-Admin-Token": "stray-ignored-token"}
+STRAY_ADMIN_HEADER = {"X-HIORI-Admin-Token": "stray-ignored-token"}
 
 
 def test_formerly_admin_routes_work_without_a_token_and_ignore_a_stray_header(
@@ -2584,8 +2584,8 @@ def test_true_rollback_reconciles_external_state_before_runtime_acceptance(
         assert manifest is not None
         assert not manifest.external_reconciliation_required
         if history:
-            from suzka.r16.history_adoption import adopted_history_baseline
-            from suzka.r16.history_store import HistoryMetaPhase
+            from hiori.r16.history_adoption import adopted_history_baseline
+            from hiori.r16.history_store import HistoryMetaPhase
 
             inspection = restarted.app.state.event_journal.inspect()
             assert adopted_history_baseline(inspection) is not None
@@ -3970,7 +3970,7 @@ def _client(
     runtime: AgentRuntime | AdmissionRuntime | None = None,
     provider: DummyProvider | None = None,
     timer: RecordingTimer | None = None,
-    main_loop: SuzkaMainLoop | None = None,
+    main_loop: HioriMainLoop | None = None,
     experience_store: ExperienceStore | None = None,
 ) -> TestClient:
     app_settings = settings or _settings(tmp_path)

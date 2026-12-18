@@ -9,9 +9,9 @@ from typing import cast
 
 import pytest
 
-import suzka.r16 as r16
-from suzka.r16 import contracts
-from suzka.r16.contracts import (
+import hiori.r16 as r16
+from hiori.r16 import contracts
+from hiori.r16.contracts import (
     MAX_CANDIDATES,
     MAX_EDGES,
     MAX_JSON_BYTES,
@@ -557,10 +557,10 @@ def test_exports_and_direct_imports_remain_pure_without_runtime_authority() -> N
         "hashlib",
         "json",
         "typing",
-        "suzka.identifiers",
-        "suzka.limits",
+        "hiori.identifiers",
+        "hiori.limits",
     }
-    assert "suzka.r15.common" not in imported
+    assert "hiori.r15.common" not in imported
     assert not any(isinstance(node, ast.Import) for node in ast.walk(tree))
     assert set(r16.__all__) == {
         "CandidateKind",

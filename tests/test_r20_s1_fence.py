@@ -15,7 +15,7 @@ from experiments.r20 import artifacts, header_variant, s1_fence
 from experiments.r20.guards import GuardRefusal
 from experiments.r20.recording_provider import CALLS_NAME
 from experiments.r20.s0 import S0Session
-from suzka.r15.request_templates import s1_request
+from hiori.r15.request_templates import s1_request
 
 SECRET = "SECRET model text"
 
@@ -104,7 +104,7 @@ def test_the_conditions_are_few_explicit_and_each_changes_one_thing() -> None:
     changed = {
         key: {f for f in fields if getattr(c, f) != getattr(base, f)} for key, c in conditions.items() if key != "A"}
     assert changed == {
-        "B": {"composition_mode", "header_variant", "bare_chat"},  # no SUZKA prompt at all: one factor, three switches
+        "B": {"composition_mode", "header_variant", "bare_chat"},  # no HIORI prompt at all: one factor, three switches
         "C": {"request_variant"}, "D": {"request_variant"}, "E": {"header_variant"}, "F": {"temperature"},
         "G": {"composition_mode"}, "H": {"header_variant"}, "I": {"request_variant"}, "J": {"request_variant"},
     }

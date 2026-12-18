@@ -17,20 +17,20 @@ from test_attention_prompt import (
 )
 
 from experiments.r20.bare_chat_adapter import apply_evidence_limit
-from suzka.attention.adapters import project_attention_candidates
-from suzka.attention.common import canonical_json
-from suzka.attention.contracts import AttentionEvent
-from suzka.attention.policy import ATTENTION_PROMPT_AUTHORITY_INTRO, ATTENTION_PROMPT_SECTION_HEADERS
-from suzka.attention.system import AttentionSystem
-from suzka.body import EmotionState
-from suzka.persona.evidence_limit import (
+from hiori.attention.adapters import project_attention_candidates
+from hiori.attention.common import canonical_json
+from hiori.attention.contracts import AttentionEvent
+from hiori.attention.policy import ATTENTION_PROMPT_AUTHORITY_INTRO, ATTENTION_PROMPT_SECTION_HEADERS
+from hiori.attention.system import AttentionSystem
+from hiori.body import EmotionState
+from hiori.persona.evidence_limit import (
     ELLIPSIS,
     SKIP_REASONS,
     limit_attention_text,
     limit_sections,
 )
-from suzka.persona.prompt_builder import PromptBuilder
-from suzka.working_memory_contracts import (
+from hiori.persona.prompt_builder import PromptBuilder
+from hiori.working_memory_contracts import (
     MAX_PROJECTION_BYTES,
     WorkingMemoryDecision,
     WorkingMemoryDecisionReason,

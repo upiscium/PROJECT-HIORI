@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalIntegrityError,
     EventJournalLoadError,
@@ -289,7 +289,7 @@ def _transaction_journal(path: Path) -> EventJournal:
         bootstrap_v3,
         prepared_transaction,
     )
-    from suzka.runtime.event_journal import ParticipantOutcome
+    from hiori.runtime.event_journal import ParticipantOutcome
 
     value = bootstrap_v3(path)
     item = prepared_transaction(value)

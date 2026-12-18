@@ -35,35 +35,35 @@ from fastapi.testclient import TestClient
 import pytest
 from starlette.datastructures import State
 
-import suzka.api.server as server
+import hiori.api.server as server
 from dc_kit import FakeTimebase
-from suzka.api.supervisor import ReadyReport, SubjectSupervisor
-from suzka.config import Settings, load_settings
-from suzka.config.schema import DegradedContinuationSettings
-from suzka.models import DummyProvider
-from suzka.runtime import (
+from hiori.api.supervisor import ReadyReport, SubjectSupervisor
+from hiori.config import Settings, load_settings
+from hiori.config.schema import DegradedContinuationSettings
+from hiori.models import DummyProvider
+from hiori.runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
     AgentRuntimeStatus,
 )
-from suzka.runtime.degraded_continuation import (
+from hiori.runtime.degraded_continuation import (
     HARD_WINDOW_NOTE,
     DcState,
     DegradedContinuationStatus,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     EventJournal,
     EventJournalAdmissionBand,
     EventJournalCompactionOutcome,
     EventJournalLoadError,
 )
-from suzka.runtime.hard_band_watcher import (
+from hiori.runtime.hard_band_watcher import (
     HARD_BAND_LOG_NAME,
     HARD_BAND_WATCHER_THREAD_NAME,
     HardBandWatcher,
 )
-from suzka.runtime.journal_compaction import (
+from hiori.runtime.journal_compaction import (
     JournalCompactionCoordinator,
     JournalCompactionPolicy,
 )
@@ -1417,7 +1417,7 @@ def test_a_change_of_outcome_and_every_performed_attempt_are_logged(
 def test_the_log_is_capped_keeps_the_newest_lines_and_touches_nothing_else(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import suzka.runtime.hard_band_watcher as module
+    import hiori.runtime.hard_band_watcher as module
 
     monkeypatch.setattr(module, "_LOG_MAX_BYTES", 2_000)
     rig = make_rig(tmp_path, {})

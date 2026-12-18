@@ -15,21 +15,21 @@ from fastapi.testclient import TestClient
 import pytest
 
 from experiments.r15_p1.protocol import run_trial
-from suzka.api.server import create_app
-from suzka.r15.continuity_state import ContinuityInvalid
-from suzka.r15.common import canonical_json
-from suzka.r15.narrative_self_system import NarrativeSelfSystem
-from suzka.r15.qualified_proposal import (
+from hiori.api.server import create_app
+from hiori.r15.continuity_state import ContinuityInvalid
+from hiori.r15.common import canonical_json
+from hiori.r15.narrative_self_system import NarrativeSelfSystem
+from hiori.r15.qualified_proposal import (
     QualifiedNarrativeSourceGate,
     QualifiedProposalUnavailable,
     QualifiedTurnRef,
     scoped_option_key,
 )
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.persona.prompt_builder import PromptBuilder
-from suzka.runtime.agent_runtime import (
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.persona.prompt_builder import PromptBuilder
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,
@@ -38,19 +38,19 @@ from suzka.runtime.agent_runtime import (
     AgentRuntimeExecutionError,
     AgentRuntimeStatus,
 )
-from suzka.runtime.agent_state import AgentStateSnapshotV10, AgentStateStore
-from suzka.runtime.event_journal import EventLifecycle, EventRecoveryCategory
-from suzka.runtime.startup_reconciliation import (
+from hiori.runtime.agent_state import AgentStateSnapshotV10, AgentStateStore
+from hiori.runtime.event_journal import EventLifecycle, EventRecoveryCategory
+from hiori.runtime.startup_reconciliation import (
     StartupReconciliationCoordinator,
     StartupReconciliationResult,
 )
-from suzka.runtime.state_recovery import (
+from hiori.runtime.state_recovery import (
     StateRecoveryCoordinator,
     StateRecoveryError,
     StateRecoveryResult,
 )
-from suzka.runtime.state_wal import StateWAL, StateWALIntegrityError
-from suzka.runtime.working_memory import WorkingMemory
+from hiori.runtime.state_wal import StateWAL, StateWALIntegrityError
+from hiori.runtime.working_memory import WorkingMemory
 
 from test_r15_p1_owner_bridge import scenario, SequencedProvider
 from test_r15_p1b_positive import _admit, _source_ref
@@ -196,7 +196,7 @@ def test_true_rollback_restores_retained_nonempty_r15_v10_without_replay(
         StartupReconciliationCoordinator,
         NarrativeSelfSystem,
     ):
-        assert Path(getfile(implementation)).resolve().is_relative_to(repo / "suzka")
+        assert Path(getfile(implementation)).resolve().is_relative_to(repo / "hiori")
 
     with source_ready_for_later_reinterpretation(tmp_path) as (
         client,
@@ -504,8 +504,8 @@ def test_unknown_referent_is_not_admitted_as_source_qualified_positive(
         root, history = owner._technical_state_for_agent_state()
         assert root.revision == 1
         original = root.episodes[0]
-        from suzka.r15.contracts import NarrativeSelfState
-        from suzka.r15.qualified_proposal import restore_scoped_option
+        from hiori.r15.contracts import NarrativeSelfState
+        from hiori.r15.qualified_proposal import restore_scoped_option
 
         unknown_interpretation = replace(
             original.interpretation,

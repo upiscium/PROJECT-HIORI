@@ -1,4 +1,4 @@
-"""P0 harness fixtures: these do not demonstrate Suzka NarrativeSelf updates."""
+"""P0 harness fixtures: these do not demonstrate Hiori NarrativeSelf updates."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def annotation(case_id: str, choice: str, prior: str, target: str,
 def fixture(case: Case, choice: Choice, *, probe_prior: Choice | None = None,
             probe_target: Choice | None = None,
             probe_relation: Relation | None = None):
-    temp = TemporaryDirectory(prefix="suzka-p0-fixture-")
+    temp = TemporaryDirectory(prefix="hiori-p0-fixture-")
     root = Path(temp.name)
     manifest_path = root / "manifest.json"
     out_path = root / "capture.json"

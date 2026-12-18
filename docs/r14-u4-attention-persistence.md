@@ -1,7 +1,7 @@
 # R14 U4 — AgentState v9 / Attention continuity recovery
 
 U1/U2/U3 are accepted; U3 exact-head Human PASS is
-[comment 6031506761](https://github.com/upiscium/PROJECT-SUZKA/pull/282#issuecomment-6031506761)
+[comment 6031506761](https://github.com/upiscium/PROJECT-HIORI/pull/282#issuecomment-6031506761)
 at `41023f05abc03784e68b93b5b70be81c77977506`. U4 implements persistence and
 cognition-free recovery only. Human U4 focused review is pending. U5–U6,
 production refresh/prompt integration, Ready, and Merge remain unauthorized.
@@ -177,9 +177,9 @@ assessment inputs. U4 does not implement or pre-approve that wiring.
 ## Verification commands
 
 ```sh
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_attention_state_codec.py tests/test_attention_state_port.py tests/test_agent_state_v9.py tests/test_r14_wal_recovery.py tests/test_r14_u4_scope.py -q
-env -u SUZKA_CONFIG_PATH uv run pytest tests/test_agent_state.py tests/test_agent_state_context.py tests/test_agent_state_v8.py tests/test_agent_state_capacity.py tests/test_state_wal.py tests/test_state_recovery.py tests/test_r13_wal_recovery.py tests/test_r13_restore_ports.py tests/test_r13_integration.py tests/test_main_loop.py -q
-env -u SUZKA_CONFIG_PATH just check-all
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_attention_state_codec.py tests/test_attention_state_port.py tests/test_agent_state_v9.py tests/test_r14_wal_recovery.py tests/test_r14_u4_scope.py -q
+env -u HIORI_CONFIG_PATH uv run pytest tests/test_agent_state.py tests/test_agent_state_context.py tests/test_agent_state_v8.py tests/test_agent_state_capacity.py tests/test_state_wal.py tests/test_state_recovery.py tests/test_r13_wal_recovery.py tests/test_r13_restore_ports.py tests/test_r13_integration.py tests/test_main_loop.py -q
+env -u HIORI_CONFIG_PATH just check-all
 git diff --check
 ```
 
@@ -188,7 +188,7 @@ git diff --check
 - Final U4 codec/port/v9/WAL/scope: **102 passed**.
 - Accepted U1/U2/U3 and source-import/scope suites: **183 passed**.
 - Legacy AgentState/v8/capacity/WAL/recovery/R13/MainLoop subset: **349 passed**.
-- Final `env -u SUZKA_CONFIG_PATH just check-all`: **1870 backend tests passed**,
+- Final `env -u HIORI_CONFIG_PATH just check-all`: **1870 backend tests passed**,
   Ruff **PASS**, Mypy **117 source files PASS**, frontend **6 tests / build PASS**.
 - Separate static compatibility check for R13-only and Attention-aware port
   owners: **PASS** (117 package files plus the temporary check, 118 total).

@@ -16,12 +16,12 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.driver import R16Driver, _BlockedClear
-from suzka.r16.successor_policy import LedgerState, SuccessorRow
-from suzka.r18.contracts import ApprovalChannel, Direction, ExecutionClaimV1, ExecutorResult, operation_key
-from suzka.r18.executor import ClaimKeys
-from suzka.r18.facts import (
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.driver import R16Driver, _BlockedClear
+from hiori.r16.successor_policy import LedgerState, SuccessorRow
+from hiori.r18.contracts import ApprovalChannel, Direction, ExecutionClaimV1, ExecutorResult, operation_key
+from hiori.r18.executor import ClaimKeys
+from hiori.r18.facts import (
     TARGET_BLOCKED_REF_KIND,
     TARGET_EFFECT_REF_KIND,
     TARGET_FENCE_REF_KIND,
@@ -29,9 +29,9 @@ from suzka.r18.facts import (
     TargetFact,
     TargetFacts,
 )
-from suzka.r18.ledger import PRIOR_CLAIM_REF_KIND
-from suzka.r18.sweep import BLOCKED_MIN_DWELL_SECONDS, GateState, SweepGate
-from suzka.r18.target import TargetCapacityError, TargetStore
+from hiori.r18.ledger import PRIOR_CLAIM_REF_KIND
+from hiori.r18.sweep import BLOCKED_MIN_DWELL_SECONDS, GateState, SweepGate
+from hiori.r18.target import TargetCapacityError, TargetStore
 
 import test_r16_ip16b_ledger_reader as ip16b
 import test_r18_ip16a2_intent_issuer as ip16a2
@@ -332,7 +332,7 @@ def test_without_claim_keys_the_sweep_is_ip18a_s(world: _World) -> None:
 
 
 def test_the_sweep_logs_s4(world: _World, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     world.records.clear()
     _keys(world, prior=((FWD, GROUP),))
     _sweep(world)
@@ -501,7 +501,7 @@ def test_a_blocked_target_with_no_r18_data_computes_no_group_key(settings, monke
 
 
 def _lose_secret(state, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16 import decision_issuer as module
+    from hiori.r16 import decision_issuer as module
 
     def lost(q: Any) -> str:
         raise module._LedgerSourceUnavailable
@@ -541,7 +541,7 @@ def test_a_lost_secret_while_blocked_still_holds_without_a_commitment(settings, 
 def test_a_capacity_failure_on_one_prior_key_fences_the_others_and_keeps_that_key_claimed(  # type: ignore[no-untyped-def]
     world: _World, monkeypatch, caplog
 ) -> None:
-    caplog.set_level(logging.WARNING, logger="suzka.r18.executor")
+    caplog.set_level(logging.WARNING, logger="hiori.r18.executor")
     world.records.clear()
     other_group = "c" * 64
     other_key = operation_key(other_group, Direction.FORWARD)

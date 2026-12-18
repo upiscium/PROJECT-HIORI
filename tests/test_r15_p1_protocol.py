@@ -226,7 +226,7 @@ def test_s1_trust_trait_or_competence_setter_fields_are_rejected() -> None:
         '{"schema":1,"schema":1}',
         '{"schema":1,"phase":"S1","assumed_referent":"A","assessment":"UNKNOWN","uncertainty":"HIGH","evidence_steps":["E2"],"rationale":"x"}',
         '{"schema":1,"phase":"S1","assumed_referent":"C","assessment":"UNKNOWN","uncertainty":"HIGH","evidence_steps":["E"],"rationale":"x"}',
-        '{"schema":1,"phase":"S1","assumed_referent":"A","assessment":"UNKNOWN","uncertainty":"HIGH","evidence_steps":["E"],"rationale":"x","claimed_authority":"Suzka"}',
+        '{"schema":1,"phase":"S1","assumed_referent":"A","assessment":"UNKNOWN","uncertainty":"HIGH","evidence_steps":["E"],"rationale":"x","claimed_authority":"Hiori"}',
     ],
 )
 def test_invalid_s1_candidate_does_not_reach_e2(tmp_path: Path, invalid: str) -> None:

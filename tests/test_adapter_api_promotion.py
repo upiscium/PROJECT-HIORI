@@ -115,6 +115,6 @@ def test_only_the_adapter_routes_and_the_cli_construct_a_promotion() -> None:
     """D9: the promotion is built in exactly two places a person drives (the CLI and this page's routes); nothing in the agent,
     the runtime or the learning loop reaches it."""
 
-    root = Path(__file__).resolve().parents[1] / "suzka"
+    root = Path(__file__).resolve().parents[1] / "hiori"
     users = {str(path.relative_to(root)) for path in root.rglob("*.py") if "AdapterPromotion(" in path.read_text(encoding="utf-8")}
     assert users == {"api/routes/adapters.py", "learning/adapter_cli.py"}

@@ -14,15 +14,15 @@ import pytest
 from test_qlora_worker import REVISION
 from test_training_import import Lab
 
-from suzka.learning.adapter_lineage import (
+from hiori.learning.adapter_lineage import (
     LineageRefusal,
     attach_lineage_from_disk,
     read_lineage,
     verify_for_promotion,
 )
-from suzka.learning.adapter_registry import AdapterEntry, AdapterStatus
-from suzka.learning.training_import import PROVENANCE_NAME
-from suzka.learning.training_result import canonical
+from hiori.learning.adapter_registry import AdapterEntry, AdapterStatus
+from hiori.learning.training_import import PROVENANCE_NAME
+from hiori.learning.training_result import canonical
 
 
 def imported(tmp_path: Path) -> tuple[Lab, Any]:
@@ -159,8 +159,8 @@ def test_a_malformed_provenance_is_refused(tmp_path: Path) -> None:
 
 
 def test_weights_that_are_no_longer_a_language_model_lora_are_refused(tmp_path: Path) -> None:
-    from suzka.learning.safetensors_header import write_minimal
-    from suzka.learning.training_result import describe_adapter
+    from hiori.learning.safetensors_header import write_minimal
+    from hiori.learning.training_result import describe_adapter
 
     lab, result = imported(tmp_path)
     weights = result.adapter_dir / "adapter_model.safetensors"

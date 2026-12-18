@@ -6,10 +6,10 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from suzka.config.schema import ConversationTraceSettings
-from suzka.r16.commands import R16CommandKind, parse_command
-from suzka.r16.driver import parse_command as driver_parse_command
-from suzka.runtime.conversation_trace import (
+from hiori.config.schema import ConversationTraceSettings
+from hiori.r16.commands import R16CommandKind, parse_command
+from hiori.r16.driver import parse_command as driver_parse_command
+from hiori.runtime.conversation_trace import (
     COMMAND_TURN_TEXT,
     MAX_TRACE_CONTEXTS,
     MAX_TRACE_ITEMS_TOTAL,
@@ -212,9 +212,9 @@ def test_full_legal_trace_fits_the_room_above_v10() -> None:
 
 
 def test_field_names_avoid_both_private_key_lists() -> None:
-    from suzka.runtime.agent_state import _PRIVATE_STATE_KEYS
-    from suzka.runtime.state_wal import _FORBIDDEN
-    from suzka.privacy import normalize_private_key
+    from hiori.runtime.agent_state import _PRIVATE_STATE_KEYS
+    from hiori.runtime.state_wal import _FORBIDDEN
+    from hiori.privacy import normalize_private_key
 
     trace = _trace()
     _add(trace, 1)

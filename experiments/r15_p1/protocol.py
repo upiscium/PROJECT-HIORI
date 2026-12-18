@@ -1,4 +1,4 @@
-"""Isolated R15 P1 candidate experiment. No authoritative Suzka state is changed.
+"""Isolated R15 P1 candidate experiment. No authoritative Hiori state is changed.
 
 S1 is captured and fsynced before the transport receives E2. S1/S2 are
 model-supplied self-interpretation *candidates*, NOT NarrativeSelf admissions.
@@ -146,10 +146,10 @@ def parse_candidate(response: str, *, phase: str, has_reveal: bool) -> Candidate
     )
 
 
-# The S1/S2 request templates now live byte for byte in suzka.r15
+# The S1/S2 request templates now live byte for byte in hiori.r15
 # (IP-8a, #374 D3 §4): the production source gate regenerates them. These
 # wrappers keep the experiment's TrialRefused contract.
-from suzka.r15 import request_templates as _templates  # noqa: E402
+from hiori.r15 import request_templates as _templates  # noqa: E402
 
 _S1_REQUEST = _templates._S1_REQUEST
 
@@ -455,7 +455,7 @@ def main() -> None:
     if args.command == "run":
         if not args.isolated_instance:
             parser.error(
-                "an independently provisioned fresh isolated Suzka instance is required"
+                "an independently provisioned fresh isolated Hiori instance is required"
             )
         run_trial(
             args.manifest, args.capture, lambda msg: http_chat(args.base_url, msg)

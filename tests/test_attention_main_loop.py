@@ -5,39 +5,39 @@ from pathlib import Path
 
 import pytest
 
-import suzka.runtime.main_loop as main_loop_module
-from suzka.attention.common import (
+import hiori.runtime.main_loop as main_loop_module
+from hiori.attention.common import (
     ATTENTION_MAX_R13_RECORDS_PER_DOMAIN,
     AttentionTargetKind,
     CandidateAvailability,
 )
-from suzka.attention.contracts import (
+from hiori.attention.contracts import (
     AttentionCandidateProjection,
     AttentionContinuity,
     AttentionEvent,
 )
-from suzka.attention.system import AttentionRefreshResult, AttentionSystem
-from suzka.config import Settings, load_settings
-from suzka.memory import DualMemorySystem, MemoryContext
-from suzka.models import DummyProvider
-from suzka.persona import PromptBuilder
-from suzka.persona.attention_prompt import AttentionPromptPayload
-from suzka.runtime.agent_runtime import (
+from hiori.attention.system import AttentionRefreshResult, AttentionSystem
+from hiori.config import Settings, load_settings
+from hiori.memory import DualMemorySystem, MemoryContext
+from hiori.models import DummyProvider
+from hiori.persona import PromptBuilder
+from hiori.persona.attention_prompt import AttentionPromptPayload
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
     AgentRuntimeExecutionError,
 )
-from suzka.runtime.attention_state_port import AttentionStatePort
-from suzka.runtime.main_loop import SuzkaMainLoop
-from suzka.runtime.r13_codec import R13StateSnapshot
-from suzka.runtime.working_memory import (
+from hiori.runtime.attention_state_port import AttentionStatePort
+from hiori.runtime.main_loop import HioriMainLoop
+from hiori.runtime.r13_codec import R13StateSnapshot
+from hiori.runtime.working_memory import (
     WorkingMemory,
     WorkingMemoryResolution,
     WorkingMemoryResolutionStatus,
     WorkingMemorySourceKind,
 )
-from suzka.working_memory_contracts import MAX_ITEM_CAPACITY
+from hiori.working_memory_contracts import MAX_ITEM_CAPACITY
 from r14_attention_fixtures import coherent_r13_systems
 
 
@@ -83,7 +83,7 @@ def test_main_loop_owns_an_isolated_attention_system_and_concrete_state_port(
     settings = _settings(tmp_path)
     injected = AttentionSystem()
     original = injected.snapshot()
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         _RecordingProvider(),
         DualMemorySystem(settings),
@@ -118,7 +118,7 @@ def test_ordinary_and_debug_handlers_refresh_from_complete_current_sources_befor
     )
     motivation, goals, commitments = coherent_r13_systems(1)
     settings = _settings(tmp_path)
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         provider,
         DualMemorySystem(settings),
@@ -265,7 +265,7 @@ def test_real_main_loop_projects_the_complete_4192_candidate_universe(
             salience=0.7,
         )
     motivation, goals, commitments = coherent_r13_systems(domain_count)
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         provider,
         memory,
@@ -355,7 +355,7 @@ def test_eventless_legacy_calls_and_out_of_handler_calls_do_not_refresh(
         ) -> str:
             return f"legacy:{user_input}"
 
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         provider,
         DualMemorySystem(settings),
@@ -365,7 +365,7 @@ def test_eventless_legacy_calls_and_out_of_handler_calls_do_not_refresh(
     assert provider.prompts == ["legacy:unbound legacy turn"]
     assert loop._attention_system.snapshot().revision == 0
 
-    bound = SuzkaMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
+    bound = HioriMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
     runtime = _runtime()
     bound.bind_runtime(runtime)
     with pytest.raises(RuntimeError, match="active runtime event"):
@@ -382,7 +382,7 @@ def test_payload_builder_must_be_exact_and_failure_keeps_committed_attention_vie
     class UnsupportedBuilder(PromptBuilder):
         pass
 
-    loop = SuzkaMainLoop(
+    loop = HioriMainLoop(
         settings,
         provider,
         DualMemorySystem(settings),
@@ -411,7 +411,7 @@ def test_read_view_preparation_preserves_committed_metadata_and_targets_restore_
     tmp_path: Path,
 ) -> None:
     settings = _settings(tmp_path)
-    loop = SuzkaMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
+    loop = HioriMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
     event = AttentionEvent(
         "event:staged-attention",
         1,

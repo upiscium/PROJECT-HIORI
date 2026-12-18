@@ -16,9 +16,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.contracts import ReasonCode  # noqa: E402
-from suzka.r16.history_codec import MAX_POLICY_INPUT_BYTES, PolicyKind  # noqa: E402
-from suzka.r16.successor_policy import (  # noqa: E402
+from hiori.r16.contracts import ReasonCode  # noqa: E402
+from hiori.r16.history_codec import MAX_POLICY_INPUT_BYTES, PolicyKind  # noqa: E402
+from hiori.r16.successor_policy import (  # noqa: E402
     CLOSED_FORWARD_LEDGER,
     PolicyOutputKind,
     INPUT_SCHEMA,
@@ -262,7 +262,7 @@ def test_v2_head_still_verifies_and_a_kind_mismatch_does_not(tmp_path, monkeypat
     """#411 IP-13 acceptance: an existing V2 head decodes and replays (the
     V2 head is issued as before IP-14a-3 switched the issuer to V3)."""
 
-    from suzka.r16 import decision_issuer as issuer_module
+    from hiori.r16 import decision_issuer as issuer_module
 
     from test_r16_ip10_decision_issuer import _app, _issue, _reader_head, _settings
     from test_r16_u3a_plan_preview import _qualified_goal

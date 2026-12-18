@@ -5,7 +5,7 @@
     python3 -I scripts/r19_inbox.py list --context CONTEXT_ID
     python3 -I scripts/r19_inbox.py ack MESSAGE_ID_PREFIX [--reject] [--context CONTEXT_ID] [--yes]
 
-It only talks to the SUZKA HTTP API (``--base``, default ``http://127.0.0.1:8000``; the routes exist only while
+It only talks to the HIORI HTTP API (``--base``, default ``http://127.0.0.1:8000``; the routes exist only while
 ``r19.enabled``).  Authentication and exposure are the API's own (the same as ``/api/chat``); this script adds
 nothing and keeps nothing.  It prints the closed projection the API returns (template, reason code, state,
 times and the message id) and never any model text.
@@ -148,7 +148,7 @@ def acknowledge(base: str, rows: list[tuple[str, dict[str, Any]]], prefix: str, 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Minimal R19 Inbox reader (list / ack).")
-    parser.add_argument("--base", default=DEFAULT_BASE, help=f"SUZKA API base URL (default {DEFAULT_BASE})")
+    parser.add_argument("--base", default=DEFAULT_BASE, help=f"HIORI API base URL (default {DEFAULT_BASE})")
     sub = parser.add_subparsers(dest="command", required=True)
     listing = sub.add_parser("list", help="list the Outbox messages")
     listing.add_argument("--context", help="only this Context id (default: every Context from /api/contexts)")

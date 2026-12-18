@@ -33,7 +33,7 @@ from experiments.r20.provider import ScriptedProvider
 from experiments.r20.s0 import FINALIZED, KillPoint
 from experiments.r20.tier1 import T1Runtime
 from r20_chain import adopted, drive_to_allowed
-from suzka.r18.contracts import ExecutionClaimV1
+from hiori.r18.contracts import ExecutionClaimV1
 
 
 def test_the_kill_table_names_k1_to_k6_and_k1_is_t1_only() -> None:
@@ -115,7 +115,7 @@ def test_k1_t1_a_failure_between_the_challenge_write_and_the_claim_voids_it_and_
     a NEW challenge, and exactly one claim exists.  (A second Human approval in
     ``HUMAN`` mode.)"""
 
-    from suzka.runtime.agent_runtime import AgentEventType
+    from hiori.runtime.agent_runtime import AgentEventType
 
     subject = create_subject("S0", base=r20_base)
     runtime = T1Runtime(subject, ScriptedProvider(), executor=False, scheduler=False)

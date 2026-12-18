@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from suzka.motivation.commitment import (
+from hiori.motivation.commitment import (
     CommitmentAdmissionReason,
     CommitmentLifecycle,
     CommitmentRecord,
@@ -17,7 +17,7 @@ from suzka.motivation.commitment import (
     commitment_id_for_fields,
     commitment_proposal_digest,
 )
-from suzka.motivation.common import Deadline, R13Reference, R13ReferenceKind
+from hiori.motivation.common import Deadline, R13Reference, R13ReferenceKind
 
 
 BENEFICIARY = R13Reference(R13ReferenceKind.SUBJECT, "subject:self")

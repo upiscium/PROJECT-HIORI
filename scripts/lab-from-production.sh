@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run an experiment against a throwaway copy of the production state (#383).
 #
-# Production is never touched: the copy lives under SUZKA_LAB_BASE, the lab
+# Production is never touched: the copy lives under HIORI_LAB_BASE, the lab
 # API runs as its own transient systemd unit on its own loopback port, and
 # both are removed afterwards. The lab runs the deployed code and model, so it
 # needs the same GPU memory again (about 7.7 GB for gemma-4-12B-it in 4 bit);
@@ -14,7 +14,7 @@
 # approval-relevant run started with the Human's own privileges (attended, HD-15):
 # the lab config gets r18.enabled and the approval origin http://localhost:PORT,
 # and the fixed target and its obligation secret are created inside the lab by
-# `python -m suzka.r18.target_init`, as the service user, with the same sudo
+# `python -m hiori.r18.target_init`, as the service user, with the same sudo
 # pattern this script already uses. Approve through a tunnel:
 #   ssh -L PORT:127.0.0.1:PORT <host>   then   http://localhost:PORT/api/r18/approve
 # Without --r18 the lab is unchanged.
@@ -24,7 +24,7 @@
 # must already contain R23 (it is disabled by default there). Production config is only read.
 #
 # --recall-ledger switches the recall-event ledger (#489/#488) on in the LAB config only; its ledger and shadow files are inside
-# the lab directory (.suzka/private/recall_ledger/). Read them with `python -m suzka.runtime.retention_shadow --config LAB/config.yaml
+# the lab directory (.hiori/private/recall_ledger/). Read them with `python -m hiori.runtime.retention_shadow --config LAB/config.yaml
 # check|report|snapshot|shadow` (use --keep so the lab survives the run). Production config is only read.
 #
 # --r19 rehearses R19 before it is enabled in production. R19 on in the LAB
@@ -34,23 +34,23 @@
 #   GET http://127.0.0.1:PORT/api/r19/inbox/messages?context_id=...
 #     (the route exists only when r19 is enabled)
 #   Journal event types R19_WAKE_MATERIALIZE, R19_WAKE_CLAIM, R16_WAKE_REVIEW,
-#     R19_WAKE_COMPLETE (in the lab's .suzka journal)
+#     R19_WAKE_COMPLETE (in the lab's .hiori journal)
 # A lab keeps GPU memory like production (about 7.7 GB more). The production
 # config is only read. Without --r19 the lab is unchanged.
 #
-# CMD runs as the invoking user with SUZKA_LAB_URL (the lab API base URL) and
-# SUZKA_LAB_DIR set. It is killed after --timeout seconds (default 3600).
+# CMD runs as the invoking user with HIORI_LAB_URL (the lab API base URL) and
+# HIORI_LAB_DIR set. It is killed after --timeout seconds (default 3600).
 # The copy is taken while production runs; if it caught a write midway, the
 # lab may refuse to start, which never affects production. If this script is
-# killed with SIGKILL, stop the lab with `systemctl stop 'suzka-lab-*'`.
+# killed with SIGKILL, stop the lab with `systemctl stop 'hiori-lab-*'`.
 set -euo pipefail
 
-PROD_ROOT="${SUZKA_PROD_ROOT:-/opt/project-suzka}"
-PROD_CONFIG="${SUZKA_PROD_CONFIG:-/etc/project-suzka/config.yaml}"
-PROD_ENV="${SUZKA_PROD_ENV:-/etc/project-suzka/backend.env}"
-SERVICE="${SUZKA_SERVICE:-suzka-api}"
-SERVICE_USER="${SUZKA_SERVICE_USER:-suzka}"
-LAB_BASE="${SUZKA_LAB_BASE:-/var/lib/suzka/lab}"
+PROD_ROOT="${HIORI_PROD_ROOT:-/opt/project-hiori}"
+PROD_CONFIG="${HIORI_PROD_CONFIG:-/etc/project-hiori/config.yaml}"
+PROD_ENV="${HIORI_PROD_ENV:-/etc/project-hiori/backend.env}"
+SERVICE="${HIORI_SERVICE:-hiori-api}"
+SERVICE_USER="${HIORI_SERVICE_USER:-hiori}"
+LAB_BASE="${HIORI_LAB_BASE:-/var/lib/hiori/lab}"
 PORT=8101
 TIMEOUT=3600
 KEEP=0
@@ -91,7 +91,7 @@ fi
 
 sudo install -d -o "${SERVICE_USER}" -g "${SERVICE_USER}" -m 700 "${LAB_BASE}"
 LAB="$(sudo -u "${SERVICE_USER}" mktemp -d "${LAB_BASE}/lab-$(date +%Y%m%d-%H%M%S)-XXXX")"
-UNIT="suzka-lab-$(basename "${LAB}")"
+UNIT="hiori-lab-$(basename "${LAB}")"
 STARTED=0
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
@@ -109,10 +109,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-sudo cp -a "${PROD_ROOT}/.suzka" "${LAB}/.suzka"
-sudo rm -f "${LAB}/.suzka/.event_journal.jsonl.lock"
+sudo cp -a "${PROD_ROOT}/.hiori" "${LAB}/.hiori"
+sudo rm -f "${LAB}/.hiori/.event_journal.jsonl.lock"
 # A symlink in the copy could lead lab writes back out of it.
-LINKS="$(sudo find "${LAB}/.suzka" -type l -print -quit)"
+LINKS="$(sudo find "${LAB}/.hiori" -type l -print -quit)"
 if [[ -n "${LINKS}" ]]; then
   printf 'the state copy contains symlinks; refusing\n' >&2
   exit 1
@@ -121,7 +121,7 @@ sudo cp "${PROD_CONFIG}" "${LAB}/prod-config.yaml"
 sudo cp "${PROD_ENV}" "${LAB}/backend.env"
 # systemd's EnvironmentFile= overrides Environment=, and a later file wins over
 # an earlier one, so these lab settings beat anything in backend.env.
-printf '%s\n' "SUZKA_CONFIG_PATH=${LAB}/config.yaml" "PYTHONPATH=${PROD_ROOT}" \
+printf '%s\n' "HIORI_CONFIG_PATH=${LAB}/config.yaml" "PYTHONPATH=${PROD_ROOT}" \
   HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 | sudo tee "${LAB}/lab.env" >/dev/null
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 sudo cp "${SCRIPTS}/lab_prepare.py" "${LAB}/lab_prepare.py"
@@ -169,11 +169,11 @@ if [[ "${R18}" == 1 ]]; then
   sudo -u "${SERVICE_USER}" mkdir -p -m 700 "${LAB}/${R18_DIR}"
   sudo -u "${SERVICE_USER}" chmod 700 "${LAB}/${R18_DIR}"
   # From the lab directory: `python -m` puts the working directory first on
-  # the path, and the lab holds no suzka package, so the deployed code runs.
+  # the path, and the lab holds no hiori package, so the deployed code runs.
   # The lab directory is 0700 and owned by the service user, so the chdir must
   # happen as that user (`env -C` under sudo), not in the invoking shell.
   sudo -u "${SERVICE_USER}" env -C "${LAB}" -i "${SERVICE_ENV[@]}" PYTHONPATH="${PROD_ROOT}" \
-    "${PYTHON}" -m suzka.r18.target_init "${LAB}/${R18_TARGET}" >&2
+    "${PYTHON}" -m hiori.r18.target_init "${LAB}/${R18_TARGET}" >&2
 fi
 
 nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader 2>/dev/null \
@@ -191,7 +191,7 @@ sudo systemd-run --quiet --unit="${UNIT}" --collect \
   -p ReadOnlyPaths="${PROD_ROOT}" -p ReadOnlyPaths="$(dirname "${PROD_CONFIG}")" \
   -p StandardOutput="file:${LAB}/server.log" -p StandardError="file:${LAB}/server.log" \
   "${SETENV[@]}" \
-  "${PYTHON}" -m suzka.api.server
+  "${PYTHON}" -m hiori.api.server
 
 ready=0
 for _ in $(seq 1 120); do
@@ -210,7 +210,7 @@ if [[ "${ready}" != 1 ]]; then
   exit 1
 fi
 MAIN_PID="$(systemctl show -p MainPID --value "${UNIT}")"
-if ! sudo cat "/proc/${MAIN_PID}/environ" | tr '\0' '\n' | grep -qxF "SUZKA_CONFIG_PATH=${LAB}/config.yaml"; then
+if ! sudo cat "/proc/${MAIN_PID}/environ" | tr '\0' '\n' | grep -qxF "HIORI_CONFIG_PATH=${LAB}/config.yaml"; then
   printf 'lab server is not using the lab config; refusing\n' >&2
   exit 1
 fi
@@ -221,6 +221,6 @@ if [[ "${R18}" == 1 ]]; then
 fi
 
 status=0
-SUZKA_LAB_URL="http://127.0.0.1:${PORT}" SUZKA_LAB_DIR="${LAB}" \
+HIORI_LAB_URL="http://127.0.0.1:${PORT}" HIORI_LAB_DIR="${LAB}" \
   timeout "${TIMEOUT}" "$@" || status=$?
 exit "${status}"

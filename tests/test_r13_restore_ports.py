@@ -4,30 +4,30 @@ from dataclasses import replace
 
 import pytest
 
-from suzka.motivation.commitment import CommitmentLifecycle
-from suzka.motivation.commitment_system import (
+from hiori.motivation.commitment import CommitmentLifecycle
+from hiori.motivation.commitment_system import (
     CommitmentMutationEvidence,
     CommitmentSystem,
     CommitmentSystemEventOperation,
     CommitmentSystemSnapshot,
 )
-from suzka.motivation.goal import (
+from hiori.motivation.goal import (
     GoalLifecycle,
     GoalSubjectTransitionProof,
 )
-from suzka.motivation.goal_system import (
+from hiori.motivation.goal_system import (
     GoalMutationEvidence,
     GoalSystem,
     GoalSystemEventOperation,
     GoalSystemSnapshot,
 )
-from suzka.motivation.system import (
+from hiori.motivation.system import (
     MotivationEventOperation,
     MotivationMutationEvidence,
     MotivationSystem,
     MotivationSystemSnapshot,
 )
-from suzka.runtime.r13_codec import R13GraphSnapshot
+from hiori.runtime.r13_codec import R13GraphSnapshot
 from test_r13_codec import (
     _commitment_snapshot,
     _goal_snapshot,

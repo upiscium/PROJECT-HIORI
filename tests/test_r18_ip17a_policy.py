@@ -22,17 +22,17 @@ from typing import Any, Final
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.history_codec import PolicyKind, PolicyRow
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import (
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.history_codec import PolicyKind, PolicyRow
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import (
     MAX_CHALLENGES_PER_INTENT,
     HistoryOperationKind,
     RecordKind,
 )
-from suzka.r16.history_store import HistoryPhase, HistoryStoreCapacityError
-from suzka.r16.replay_check import main as replay_main, replay_rows, replay_store
-from suzka.r16.successor_policy import (
+from hiori.r16.history_store import HistoryPhase, HistoryStoreCapacityError
+from hiori.r16.replay_check import main as replay_main, replay_rows, replay_store
+from hiori.r16.successor_policy import (
     CLOSED_FORWARD_LEDGER,
     CommitmentState,
     FeedbackState,
@@ -45,35 +45,35 @@ from suzka.r16.successor_policy import (
     SuccessorRow,
     evaluate,
 )
-from suzka.r17.contracts import ExpectedObservationV1
-from suzka.r18 import policy_owner as policy_module
-from suzka.r18.admission import ALWAYS_OPEN_UNTIL_IP18, gate_open
-from suzka.r18.contracts import (
+from hiori.r17.contracts import ExpectedObservationV1
+from hiori.r18 import policy_owner as policy_module
+from hiori.r18.admission import ALWAYS_OPEN_UNTIL_IP18, gate_open
+from hiori.r18.contracts import (
     ActionIntentV1,
     Direction,
     PolicyDenyReason,
     PolicyVerdict,
     PolicyVerdictV1,
 )
-from suzka.r18.intent_issuer import (
+from hiori.r18.intent_issuer import (
     IntentIssueStatus,
     R18IntentReason,
 )
-from suzka.r18.ledger import INTENT_REF_KIND, VERDICT_REF_KIND, derive_ledger
-from suzka.r18.policy_owner import (
+from hiori.r18.ledger import INTENT_REF_KIND, VERDICT_REF_KIND, derive_ledger
+from hiori.r18.policy_owner import (
     MAX_POLICY_SCANS_PER_STARTUP,
     PolicyCommitStatus,
     R18PolicyReason,
     ReviewArtifactPolicyV1,
     _PolicyResult,
 )
-from suzka.r18.target import TargetStore
-from suzka.runtime.agent_runtime import (
+from hiori.r18.target import TargetStore
+from hiori.runtime.agent_runtime import (
     AgentEventOutcome,
     AgentEventType,
     AgentRuntimeDurabilityError,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
     EventJournalAdmissionStatus,
@@ -397,7 +397,7 @@ def test_the_intent_carries_a_bounded_window(app, monkeypatch) -> None:  # type:
 def test_the_window_setting_is_bounded() -> None:
     from pydantic import ValidationError
 
-    from suzka.config.schema import R18Settings
+    from hiori.config.schema import R18Settings
 
     assert R18Settings().approval_window_seconds == 3600
     for value in (599, 86_401, "3600", 3600.0):
@@ -503,8 +503,8 @@ def test_holds_write_nothing(app, monkeypatch) -> None:  # type: ignore[no-untyp
             moved.rename(path)
         # A Context transition: the sources are unavailable (HOLD, not DENY).
         with monkeypatch.context() as patch:
-            from suzka.r18 import requalify as requalify_module
-            from suzka.r18.requalify import RequalifyFailed, RequalifyReason
+            from hiori.r18 import requalify as requalify_module
+            from hiori.r18.requalify import RequalifyFailed, RequalifyReason
 
             def unavailable(*args, **kwargs):  # type: ignore[no-untyped-def]
                 raise RequalifyFailed(RequalifyReason.SOURCE_UNAVAILABLE)
@@ -541,7 +541,7 @@ def test_source_drift_is_deny_then_row_2c_then_a_new_request_is_2c(app, monkeypa
     """§2-5 DENY SOURCE_NOT_CURRENT; §8a DENY -> 2c; a second identical
     request on the closed group is 2c, not row 0 (§12-2)."""
 
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
 
     with TestClient(app) as client:
         state = client.app.state
@@ -742,7 +742,7 @@ def test_three_expiries_close_to_row_2c_inside_the_window(app, monkeypatch) -> N
 
 
 def test_drift_after_allow_closes_at_the_window_end(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.review_value import REVIEW_VALUE_ID
+    from hiori.r16.review_value import REVIEW_VALUE_ID
 
     with TestClient(app) as client:
         state = client.app.state
@@ -788,7 +788,7 @@ class _FakePolicy(ip16a2._FakeOwner):
 
 
 def _driver():  # type: ignore[no-untyped-def]
-    from suzka.r16.driver import R16Driver
+    from hiori.r16.driver import R16Driver
 
     expectation = ip16a3._FakeExpectation()
     policy = _FakePolicy()
@@ -824,7 +824,7 @@ def _resolve(future: Future[Any], value: object) -> None:
 
 @pytest.mark.parametrize("status", ("forecast_committed", "forecast_existing"))
 def test_driver_submits_one_policy_after_any_forecast_result(status) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r17.expectation_issuer import ExpectationCommitStatus
+    from hiori.r17.expectation_issuer import ExpectationCommitStatus
 
     driver, expectation, policy, clock = _driver()
     driver._maybe_forecast("intent-a")
@@ -847,7 +847,7 @@ def test_driver_submits_one_policy_after_any_forecast_result(status) -> None:  #
 
 
 def test_driver_does_not_retry_other_policy_holds_or_after_a_forecast_hold() -> None:
-    from suzka.r17.expectation_issuer import ExpectationCommitStatus, R17ExpectationReason
+    from hiori.r17.expectation_issuer import ExpectationCommitStatus, R17ExpectationReason
 
     driver, expectation, policy, clock = _driver()
     driver._maybe_forecast("intent-a")
@@ -1021,7 +1021,7 @@ def test_the_policy_path_reads_the_target_only() -> None:
     import ast
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1] / "suzka" / "r18"
+    root = Path(__file__).resolve().parents[1] / "hiori" / "r18"
     for name in ("policy_owner.py", "requalify.py", "admission.py"):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         imported = {

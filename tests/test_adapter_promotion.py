@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import adapter_cli
-from suzka.learning.adapter_promotion import AdapterPromotion, PromotionRefusal
-from suzka.learning.adapter_registry import AdapterEntry, AdapterStatus
+from hiori.learning import adapter_cli
+from hiori.learning.adapter_promotion import AdapterPromotion, PromotionRefusal
+from hiori.learning.adapter_registry import AdapterEntry, AdapterStatus
 from test_adapter_evaluation import REGRESS, Scripted, evaluate, suite, trained
 from test_qlora_worker import REVISION
 
@@ -60,7 +60,7 @@ def test_a_failing_evaluation_is_never_accepted(tmp_path: Path) -> None:
 
 
 def test_a_record_for_another_adapter_suite_or_thresholds_is_refused(tmp_path: Path) -> None:
-    from suzka.learning.adapter_evaluation import Thresholds
+    from hiori.learning.adapter_evaluation import Thresholds
 
     lab, entry, record_path, _ = passing(tmp_path)
     assert refusal(promotion(lab, entry, thresholds=Thresholds(capability_margin=0.5)).accept_evaluation, entry.adapter_id, record_path) == "EVIDENCE_RECORD_MISMATCH"
@@ -123,7 +123,7 @@ def test_activating_a_second_adapter_archives_the_first(tmp_path: Path) -> None:
 
 def test_only_the_cli_and_the_adapter_page_routes_import_the_promotion_code() -> None:  # the page's routes (#538) are the Human's second door
     repo = Path(__file__).resolve().parents[1]
-    root = repo / "suzka"
+    root = repo / "hiori"
     scripts = sorted(p for p in (repo / "scripts").rglob("*.py")) if (repo / "scripts").exists() else []
     assert not [p for p in scripts if "adapter_promotion" in p.read_text(encoding="utf-8") or "AdapterRegistry" in p.read_text(encoding="utf-8")]
     importers = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
@@ -216,7 +216,7 @@ def test_concurrent_registry_writers_do_not_lose_updates(tmp_path: Path) -> None
 
     def register(index: int) -> None:
         try:
-            from suzka.learning.adapter_registry import AdapterRegistry
+            from hiori.learning.adapter_registry import AdapterRegistry
 
             AdapterRegistry(lab.registry.settings).register_candidate(adapter_id=f"adapter-extra-{index}", adapter_path=tmp_path / f"x{index}",
                                                                       dataset_path=tmp_path / "d.jsonl", dataset_hash="h")
@@ -368,7 +368,7 @@ def test_show_replies_refuses_a_non_terminal_unknown_ids_and_control_characters(
 
 
 def test_a_raising_reply_sink_is_a_refusal_that_says_nothing_of_the_reply() -> None:
-    from suzka.learning.adapter_evaluation import EvaluationRefusal, run_suite
+    from hiori.learning.adapter_evaluation import EvaluationRefusal, run_suite
 
     def sink(case_id: str, reply: str, note: str) -> None:
         raise RuntimeError(f"leaked {reply}")
@@ -410,7 +410,7 @@ def test_private_canaries_from_the_adapters_own_training_bundle(tmp_path: Path, 
     text = "\n".join(cli.lines)
     assert "private canaries: 1 from the adapter's training bundle" in text
     lineage_bundle = asked[0][1]
-    assert asked[0][0] == Path(".suzka/training") / "bundles" / str(lineage_bundle) and str(lineage_bundle).startswith("bundle-")  # the adapter's own
+    assert asked[0][0] == Path(".hiori/training") / "bundles" / str(lineage_bundle) and str(lineage_bundle).startswith("bundle-")  # the adapter's own
     assert "privacy     FAIL" in text and "pv-keys:canary" in text
     assert "祖母" not in text and leak not in text  # a count only: the span is never printed
     record = Path(next(line for line in cli.lines if line.startswith("evaluation ")).split(": ", 1)[1]).read_bytes()

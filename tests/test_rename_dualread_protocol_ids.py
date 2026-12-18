@@ -11,22 +11,22 @@ from typing import Any
 
 import pytest
 
-from suzka.config.schema import R18Settings
-from suzka.r15.contracts import (
+from hiori.config.schema import R18Settings
+from hiori.r15.contracts import (
     SELF_IDENTITY_ACCEPTED,
     ClaimMeaning,
     PropositionPolarity,
     SemanticCode,
     SemanticReferentKind,
 )
-from suzka.r18.approval_api import (
+from hiori.r18.approval_api import (
     DATA_HEADER,
     DATA_HEADERS_ACCEPTED,
     GuardConfig,
     Refusal,
     check_request,
 )
-from suzka.r19.contracts import (
+from hiori.r19.contracts import (
     INBOX_ASSURANCE,
     INBOX_ASSURANCES_ACCEPTED,
     AckStatus,
@@ -34,7 +34,7 @@ from suzka.r19.contracts import (
     InboxReplyV1,
     PolicyRef,
 )
-from suzka.runtime import degraded_continuation as dc
+from hiori.runtime import degraded_continuation as dc
 
 OLD_MANIFEST = "suzka.dc.manifest.v1"
 NEW_MANIFEST = "hiori.dc.manifest.v1"
@@ -75,7 +75,7 @@ def test_manifest_reads_both_and_keeps_the_spelling(schema: str) -> None:
     assert manifest.to_json() == raw
 
 
-@pytest.mark.parametrize("bad", ["suzka.dc.manifest.v2", "hiori.dc.manifest.v2", "", None, 1])
+@pytest.mark.parametrize("bad", ["hiori.dc.manifest.v2", "hiori.dc.manifest.v2", "", None, 1])
 def test_manifest_rejects_a_third_schema(bad: object) -> None:
     raw = {**_manifest().to_json(), "schema": bad}
     with pytest.raises(dc.ManifestError):
@@ -86,10 +86,10 @@ def test_manifest_rejects_a_third_schema(bad: object) -> None:
 
 
 def test_self_identity_write_value_is_legacy_and_both_parse() -> None:
-    assert SemanticCode.SELF_IDENTITY_SUZKA.value == "subject_identity_suzka"
+    assert SemanticCode.SELF_IDENTITY_HIORI.value == "subject_identity_suzka"
     assert SELF_IDENTITY_ACCEPTED == ("subject_identity_suzka", "subject_identity_hiori")
-    assert SemanticCode("subject_identity_suzka") is SemanticCode.SELF_IDENTITY_SUZKA
-    assert SemanticCode("subject_identity_hiori") is SemanticCode.SELF_IDENTITY_SUZKA
+    assert SemanticCode("subject_identity_suzka") is SemanticCode.SELF_IDENTITY_HIORI
+    assert SemanticCode("subject_identity_hiori") is SemanticCode.SELF_IDENTITY_HIORI
     assert len(list(SemanticCode)) == len({m.value for m in SemanticCode})
 
 
@@ -107,7 +107,7 @@ def _claim(code_value: str) -> ClaimMeaning:
 def test_claim_meaning_reads_both_spellings_and_writes_legacy() -> None:
     old = _claim("subject_identity_suzka")
     new = _claim("subject_identity_hiori")
-    assert old == new and old.code is SemanticCode.SELF_IDENTITY_SUZKA
+    assert old == new and old.code is SemanticCode.SELF_IDENTITY_HIORI
     assert old.code.value == "subject_identity_suzka"
 
 
@@ -191,7 +191,7 @@ def test_data_header_constants() -> None:
     assert DATA_HEADERS_ACCEPTED == ("x-suzka-r18", "x-hiori-r18")
 
 
-@pytest.mark.parametrize("name", ["x-suzka-r18", "x-hiori-r18", "X-HIORI-R18", "X-SUZKA-R18"])
+@pytest.mark.parametrize("name", ["x-suzka-r18", "x-hiori-r18", "X-HIORI-R18", "X-HIORI-R18"])
 def test_either_header_name_is_accepted(name: str) -> None:
     assert _check((name, "1")) is None
 

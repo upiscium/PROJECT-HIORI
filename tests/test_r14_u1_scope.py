@@ -4,23 +4,23 @@ import ast
 from dataclasses import fields
 from pathlib import Path
 
-from suzka.attention.bounds import (
+from hiori.attention.bounds import (
     ATTENTION_AGENT_STATE_FUTURE_RESERVE_BYTES,
     ATTENTION_AGENT_STATE_MAX_BYTES,
     ATTENTION_AGENT_STATE_V8_BASE_MAX_BYTES,
     ATTENTION_ROOT_FIELD_OVERHEAD_BYTES,
     derive_attention_schema_size_budget,
 )
-from suzka.attention.common import (
+from hiori.attention.common import (
     ATTENTION_MAX_EVENT_RECEIPTS,
     ATTENTION_MAX_FOCUS,
     ATTENTION_MAX_RENDERED_ITEM_BYTES,
     ATTENTION_MAX_REVISION_HISTORY,
     ATTENTION_PROMPT_BUDGET_BYTES,
 )
-from suzka.attention.contracts import AttentionContinuity
-from suzka.attention.policy import ATTENTION_PROMPT_FRAME_BYTES
-from suzka.metacognition.contracts import (
+from hiori.attention.contracts import AttentionContinuity
+from hiori.attention.policy import ATTENTION_PROMPT_FRAME_BYTES
+from hiori.metacognition.contracts import (
     METACOGNITION_MAX_ASSESSMENT_BYTES,
     MetacognitiveAssessment,
 )
@@ -58,20 +58,20 @@ def test_u1_modules_do_not_import_runtime_providers_or_later_authorities() -> No
     # package façades now re-export authorized U2/U3, but must remain free of
     # production runtime/provider/later-authority dependencies.
     modules = (
-        *(ROOT / "suzka" / "attention" / name for name in (
+        *(ROOT / "hiori" / "attention" / name for name in (
             "__init__.py", "common.py", "contracts.py", "bounds.py", "adapters.py", "policy.py"
         )),
-        *(ROOT / "suzka" / "metacognition" / name for name in (
+        *(ROOT / "hiori" / "metacognition" / name for name in (
             "__init__.py", "contracts.py"
         )),
-        ROOT / "suzka" / "working_memory_contracts.py",
-        ROOT / "suzka" / "context_contracts.py",
-        ROOT / "suzka" / "emotion_contracts.py",
+        ROOT / "hiori" / "working_memory_contracts.py",
+        ROOT / "hiori" / "context_contracts.py",
+        ROOT / "hiori" / "emotion_contracts.py",
     )
     forbidden_prefixes = (
-        "suzka.runtime", "suzka.memory", "suzka.cognition", "suzka.models",
-        "suzka.decision", "suzka.self_model", "suzka.relationship",
-        "suzka.action", "suzka.scheduler", "torch", "transformers", "peft",
+        "hiori.runtime", "hiori.memory", "hiori.cognition", "hiori.models",
+        "hiori.decision", "hiori.self_model", "hiori.relationship",
+        "hiori.action", "hiori.scheduler", "torch", "transformers", "peft",
     )
     forbidden_classes = {"AttentionSystem", "MetacognitionSystem", "AgentStateSnapshotV9"}
     for path in modules:

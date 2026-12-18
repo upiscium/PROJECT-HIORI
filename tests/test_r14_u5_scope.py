@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from suzka.attention.common import ATTENTION_PROMPT_BUDGET_BYTES
-from suzka.memory import DualMemorySystem
-from suzka.persona import AttentionPromptPayload
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.chat_context import resolve_chat_context
-from suzka.runtime.main_loop import SuzkaMainLoop, _CommittedReadViews
+from hiori.attention.common import ATTENTION_PROMPT_BUDGET_BYTES
+from hiori.memory import DualMemorySystem
+from hiori.persona import AttentionPromptPayload
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.chat_context import resolve_chat_context
+from hiori.runtime.main_loop import HioriMainLoop, _CommittedReadViews
 from test_attention_main_loop import _RecordingProvider, _runtime, _settings
 
 
@@ -33,7 +33,7 @@ def test_u5_document_limits_are_selected_contribution_not_whole_prompt() -> None
 
 
 def test_u5_refresh_source_capture_has_no_raw_authority_parameters() -> None:
-    tree = ast.parse((ROOT / "suzka" / "runtime" / "main_loop.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "hiori" / "runtime" / "main_loop.py").read_text(encoding="utf-8"))
     functions = {
         node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
     }
@@ -58,7 +58,7 @@ def test_u5_refresh_source_capture_has_no_raw_authority_parameters() -> None:
 
 def test_u5_producer_rejects_caller_forged_context_even_on_actual_worker(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
-    loop = SuzkaMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
+    loop = HioriMainLoop(settings, _RecordingProvider(), DualMemorySystem(settings))
     runtime = _runtime()
     loop.bind_runtime(runtime)
     before = loop.agent_state_ports.attention_state_port.export_attention_state()

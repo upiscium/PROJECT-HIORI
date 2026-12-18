@@ -16,23 +16,23 @@ from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
-from suzka.api.server import create_app
-from suzka.config.schema import (
+from hiori.api.server import create_app
+from hiori.config.schema import (
     R18Settings,
     approval_host_header,
     is_loopback_host,
     require_approval_binding,
 )
-from suzka.r18 import approval_api
-from suzka.r18.approval_api import (
+from hiori.r18 import approval_api
+from hiori.r18.approval_api import (
     MAX_BODY_BYTES,
     GuardConfig,
     R18RequestGuard,
     Refusal,
     check_request,
 )
-from suzka.r18.contracts import ApprovalChallengeV1, ExecutionClaimV1
-from suzka.runtime.agent_runtime import AgentEventType
+from hiori.r18.contracts import ApprovalChallengeV1, ExecutionClaimV1
+from hiori.runtime.agent_runtime import AgentEventType
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r16_ip16b_ledger_reader as ip16b
@@ -89,7 +89,7 @@ def _snapshot(state) -> tuple[int, int, int]:  # type: ignore[no-untyped-def]
     )
 
 
-DATA = {"X-SUZKA-R18": "1"}
+DATA = {"X-HIORI-R18": "1"}
 
 
 def _local(path_origin: str = LOCAL, post: bool = False, **extra: str) -> dict[str, str]:
@@ -260,7 +260,7 @@ def test_the_static_page_and_its_headers(app) -> None:  # type: ignore[no-untype
         state = client.app.state
         before = _snapshot(state)
         for path in ("/api/r18/approve", "/api/r18/approve.js"):
-            # Rule 1 only: no X-SUZKA-R18 and no Origin on a navigation / script load.
+            # Rule 1 only: no X-HIORI-R18 and no Origin on a navigation / script load.
             response = client.get(path)
             assert response.status_code == 200
             csp = response.headers["content-security-policy"]
@@ -289,10 +289,10 @@ def test_the_static_page_and_its_headers(app) -> None:  # type: ignore[no-untype
 
 
 def test_the_page_script_has_no_html_sink_and_computes_what_the_server_does() -> None:
-    text = (ROOT / "suzka" / "r18" / "approval_page" / "approve.js").read_text(encoding="utf-8")
+    text = (ROOT / "hiori" / "r18" / "approval_page" / "approve.js").read_text(encoding="utf-8")
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "dangerouslySetInnerHTML"):
         assert sink not in text
-    from suzka.r18 import contracts
+    from hiori.r18 import contracts
 
     for name, constant in (
         ("CHALLENGE_DOMAIN", contracts._CHALLENGE_DOMAIN),
@@ -305,7 +305,7 @@ def test_the_page_script_has_no_html_sink_and_computes_what_the_server_does() ->
         assert match.group(1).replace("\\0", "\0").encode("ascii") == constant
     assert f"var CODE_LENGTH = {contracts.CONFIRMATION_CODE_LENGTH};" in text
     assert "Cache" not in text and "localStorage" not in text and "sessionStorage" not in text
-    html = (ROOT / "suzka" / "r18" / "approval_page" / "approve.html").read_text(encoding="utf-8")
+    html = (ROOT / "hiori" / "r18" / "approval_page" / "approve.html").read_text(encoding="utf-8")
     assert "<script>" not in html and "javascript:" not in html
 
 
@@ -427,11 +427,11 @@ def test_the_oversized_streamed_body_is_not_buffered(app) -> None:  # type: igno
 def test_mounting_logs_the_closed_warning_code(tmp_path, caplog) -> None:  # type: ignore[no-untyped-def]
     import logging
 
-    with caplog.at_level(logging.WARNING, logger="suzka.r18.approval_api"):
+    with caplog.at_level(logging.WARNING, logger="hiori.r18.approval_api"):
         create_app(_settings(tmp_path / "warn"))
     assert "R18_ENABLED_BEFORE_EXECUTOR" in caplog.text
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="suzka.r18.approval_api"):
+    with caplog.at_level(logging.WARNING, logger="hiori.r18.approval_api"):
         create_app(_settings(tmp_path / "warn-off", r18=False))
     assert "R18_ENABLED_BEFORE_EXECUTOR" not in caplog.text
 
@@ -580,8 +580,8 @@ def test_n2_every_refusal_writes_nothing_and_submits_no_event(app) -> None:  # t
         # a Host name that is not listed
         _refused(post(base + "/confirm", {**_lan(post=True), "Host": "10.12.0.9:8080"}), Refusal.HOST)
         _refused(client.get("/api/r18/approvals", headers={**_lan(), "Host": "other:8080"}), Refusal.HOST)
-        # a missing X-SUZKA-R18
-        _refused(post(base + "/confirm", {k: v for k, v in _local(post=True).items() if k != "X-SUZKA-R18"}), Refusal.DATA_HEADER)
+        # a missing X-HIORI-R18
+        _refused(post(base + "/confirm", {k: v for k, v in _local(post=True).items() if k != "X-HIORI-R18"}), Refusal.DATA_HEADER)
         _refused(client.get("/api/r18/approvals"), Refusal.DATA_HEADER)
         # a wrong or missing Origin, a wrong Sec-Fetch-Site
         _refused(post(base + "/confirm", _local("http://evil.example", post=True)), Refusal.ORIGIN)
@@ -677,7 +677,7 @@ def test_both_transports_are_accepted_and_the_flow_claims_once(app, monkeypatch)
         assert shown["forecast_digest"] == forecast.forecast_digest == challenge.expectation_digest
         assert shown["attempt"] == 1 and shown["max_attempts"] == 3
         assert shown["window_end_utc"] == intent.approval_window_end_utc
-        from suzka.r18.contracts import ActionIntentV1
+        from hiori.r18.contracts import ActionIntentV1
 
         assert ActionIntentV1.from_json(shown["intent"].encode()) == intent
         assert "confirmation_code" not in json.dumps(shown) and challenge.confirmation_code not in json.dumps(shown)
@@ -821,7 +821,7 @@ def _closure(start: str) -> set[str]:
     todo = [start]
     while todo:
         name = todo.pop()
-        if name in seen or not name.startswith("suzka"):
+        if name in seen or not name.startswith("hiori"):
             continue
         path = _module_path(name)
         if path is None:
@@ -832,7 +832,7 @@ def _closure(start: str) -> set[str]:
 
 
 def test_n1_only_the_approval_api_calls_the_challenge_and_claim_submit_methods() -> None:
-    root = ROOT / "suzka"
+    root = ROOT / "hiori"
     private = re.compile(r"\b_submit_(issue|claim)\b|\b_issue_event\b")
     public = re.compile(r"\.(confirm|claim|issue)\(")
     types = re.compile(r"AgentEventType\.R18_(CHALLENGE_ISSUE|EXECUTION_CLAIM)")
@@ -859,7 +859,7 @@ def test_n1_no_other_module_names_the_approval_owner() -> None:
     """The driver, chat, models and every other route never import or reach the
     Approval owner or the approval API: server.py wires them and nothing else."""
 
-    root = ROOT / "suzka"
+    root = ROOT / "hiori"
     allowed = {
         "r18/approval_owner.py",
         "r18/approval_api.py",
@@ -876,26 +876,26 @@ def test_n1_no_other_module_names_the_approval_owner() -> None:
 
 
 def test_n1_model_and_chat_paths_cannot_reach_the_approval_api() -> None:
-    forbidden = {"suzka.r18.approval_api", "suzka.r18.approval_owner", "suzka.api.server"}
+    forbidden = {"hiori.r18.approval_api", "hiori.r18.approval_owner", "hiori.api.server"}
     for start in (
-        "suzka.api.routes.chat",
-        "suzka.api.routes.debug",
-        "suzka.api.routes.memory",
-        "suzka.api.routes.contexts",
-        "suzka.api.routes.values",
-        "suzka.api.routes.sleep",
-        "suzka.api.routes.adapters",
-        "suzka.api.routes.r16",
-        "suzka.r16.driver",
-        "suzka.models",
+        "hiori.api.routes.chat",
+        "hiori.api.routes.debug",
+        "hiori.api.routes.memory",
+        "hiori.api.routes.contexts",
+        "hiori.api.routes.values",
+        "hiori.api.routes.sleep",
+        "hiori.api.routes.adapters",
+        "hiori.api.routes.r16",
+        "hiori.r16.driver",
+        "hiori.models",
     ):
         reached = _closure(start)
         assert reached, start
         assert not (reached & forbidden), (start, sorted(reached & forbidden))
-    for route in (ROOT / "suzka" / "api" / "routes").glob("*.py"):
+    for route in (ROOT / "hiori" / "api" / "routes").glob("*.py"):
         assert "/api/r18" not in route.read_text(encoding="utf-8"), route
     # The frontend's only way in is the admin proxy; its allowlist has no /api/r18.
-    for path in (ROOT / "suzka").rglob("*.py"):
+    for path in (ROOT / "hiori").rglob("*.py"):
         if path.name not in {"approval_api.py", "server.py"}:
             assert "/api/r18" not in path.read_text(encoding="utf-8") or path.name in {
                 "approval_owner.py",
@@ -909,14 +909,14 @@ def test_the_executor_boundary_no_target_writer_is_importable_from_17() -> None:
 
     writers = {"TargetStore", "TargetWriter", "rotate_runtime_instance", "target_init", "initialize"}
     for name in ("approval_owner", "approval_api", "policy_owner", "requalify", "admission"):
-        path = ROOT / "suzka" / "r18" / f"{name}.py"
+        path = ROOT / "hiori" / "r18" / f"{name}.py"
         text = path.read_text(encoding="utf-8")
         for writer in writers:
             assert not re.search(rf"\b{writer}\b", text), (name, writer)
         for module in _imports(path):
-            assert module != "suzka.r18.target_init", name
-    api_text = (ROOT / "suzka" / "r18" / "approval_api.py").read_text(encoding="utf-8")
-    assert "suzka.r18.target" not in api_text
+            assert module != "hiori.r18.target_init", name
+    api_text = (ROOT / "hiori" / "r18" / "approval_api.py").read_text(encoding="utf-8")
+    assert "hiori.r18.target" not in api_text
 
 
 def test_the_guards_are_ipv6_and_ipv4_network_aware() -> None:

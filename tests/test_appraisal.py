@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from suzka.cognition import (
+from hiori.cognition import (
     AppraisalReasonCode,
     AppraisalResult,
     AppraisalSignals,
@@ -11,7 +11,7 @@ from suzka.cognition import (
     LossInvalidReason,
     LossMeasurement,
 )
-from suzka.runtime.agent_state import AppraisalStateSnapshot, CalibrationEntrySnapshot
+from hiori.runtime.agent_state import AppraisalStateSnapshot, CalibrationEntrySnapshot
 
 
 MODEL_KEY = "model." + "a" * 64

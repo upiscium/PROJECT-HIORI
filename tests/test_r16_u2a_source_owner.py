@@ -11,27 +11,27 @@ from hashlib import sha256
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.api.server import create_app
-from suzka.experience import (
+from hiori.api.server import create_app
+from hiori.experience import (
     ExperienceLifecycle,
     ExperienceRevisionOperation,
     ExperienceRevisionReason,
     ExperienceRevisionRecord,
     experience_record_digest,
 )
-from suzka.learning import AdapterRegistry
-from suzka.memory import DualMemorySystem, ExperienceStore
-from suzka.memory.experience_participant import experience_id_for_event
-from suzka.models.dummy_provider import DummyProvider
-from suzka.motivation.common import R13Reference, R13ReferenceKind, canonical_json
-from suzka.motivation.goal import GoalLifecycle
-from suzka.motivation.system import MotivationEvidence, MotivationExperienceEvidence
-from suzka.r16.source_owner import (
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem, ExperienceStore
+from hiori.memory.experience_participant import experience_id_for_event
+from hiori.models.dummy_provider import DummyProvider
+from hiori.motivation.common import R13Reference, R13ReferenceKind, canonical_json
+from hiori.motivation.goal import GoalLifecycle
+from hiori.motivation.system import MotivationEvidence, MotivationExperienceEvidence
+from hiori.r16.source_owner import (
     _MotivationSourceOwner,
     _MotivationSourceRef,
     _MotivationSourceUnavailable,
 )
-from suzka.runtime.agent_runtime import (
+from hiori.runtime.agent_runtime import (
     AgentEventSource,
     AgentEventType,
     AgentRuntimeDurabilityError,
@@ -39,10 +39,10 @@ from suzka.runtime.agent_runtime import (
     AgentRuntimeExecutionError,
     AgentRuntimeStatus,
 )
-from suzka.runtime.agent_state import AgentStateSnapshotV10
-from suzka.runtime.chat_context import ChatContextSelectors
-from suzka.runtime.context import ContextStatus
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.runtime.agent_state import AgentStateSnapshotV10
+from hiori.runtime.chat_context import ChatContextSelectors
+from hiori.runtime.context import ContextStatus
+from hiori.runtime.event_journal import EventLifecycle
 
 # Reuse only disposable path settings, not R15 admission/interpretation helpers.
 from test_r15_p1_owner_bridge import settings_in
@@ -526,7 +526,7 @@ def test_wal_commit_without_terminal_recovers_ledger_not_ephemeral_owner(
 
 
 def test_no_http_route_schema_field_or_public_u1_export(isolated_app):
-    import suzka.r16 as r16
+    import hiori.r16 as r16
 
     assert not hasattr(r16, "_MotivationSourceOwner")
     assert not any("motivation" in route.path for route in isolated_app.routes)

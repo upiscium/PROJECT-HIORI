@@ -2,24 +2,24 @@
 
 ## Goal
 
-Expose PROJECT-SUZKA runtime, memory, sleep, and adapter controls through FastAPI while preserving debug/normal data boundaries.
+Expose PROJECT-HIORI runtime, memory, sleep, and adapter controls through FastAPI while preserving debug/normal data boundaries.
 
 ## Target Files
 
-- `suzka/api/server.py`
-- `suzka/api/dependencies.py`
-- `suzka/api/schemas/__init__.py`
-- `suzka/api/schemas/chat.py`
-- `suzka/api/schemas/debug.py`
-- `suzka/api/schemas/memory.py`
-- `suzka/api/schemas/adapter.py`
-- `suzka/api/schemas/sleep.py`
-- `suzka/api/routes/__init__.py`
-- `suzka/api/routes/chat.py`
-- `suzka/api/routes/debug.py`
-- `suzka/api/routes/memory.py`
-- `suzka/api/routes/sleep.py`
-- `suzka/api/routes/adapters.py`
+- `hiori/api/server.py`
+- `hiori/api/dependencies.py`
+- `hiori/api/schemas/__init__.py`
+- `hiori/api/schemas/chat.py`
+- `hiori/api/schemas/debug.py`
+- `hiori/api/schemas/memory.py`
+- `hiori/api/schemas/adapter.py`
+- `hiori/api/schemas/sleep.py`
+- `hiori/api/routes/__init__.py`
+- `hiori/api/routes/chat.py`
+- `hiori/api/routes/debug.py`
+- `hiori/api/routes/memory.py`
+- `hiori/api/routes/sleep.py`
+- `hiori/api/routes/adapters.py`
 
 ## Endpoint Requirements
 

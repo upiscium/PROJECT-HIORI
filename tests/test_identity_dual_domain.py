@@ -11,10 +11,10 @@ from typing import Any
 
 import pytest
 
-from suzka.cognition import surprisal_calculator as calc
-from suzka.identity import origin as origin_mod
-from suzka.identity import value_system as vs
-from suzka.identity.origin import (
+from hiori.cognition import surprisal_calculator as calc
+from hiori.identity import origin as origin_mod
+from hiori.identity import value_system as vs
+from hiori.identity.origin import (
     IdentityOrigin,
     OriginActor,
     OriginDomainMismatch,
@@ -25,7 +25,7 @@ from suzka.identity.origin import (
     recompute_origin_id,
     validate_origin_id,
 )
-from suzka.identity.value_system import (
+from hiori.identity.value_system import (
     RecordDomainMismatch,
     ValueDomainError,
     ValueMutationEvidence,
@@ -47,7 +47,7 @@ from suzka.identity.value_system import (
     value_state_digest,
     value_state_digest_matches,
 )
-from suzka.motivation import common as r13
+from hiori.motivation import common as r13
 
 OLD = {
     "seed": "suzka.identity.value-seed/v1",
@@ -294,7 +294,7 @@ def test_mixed_chain_verifies_per_record(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_snapshot_codec_round_trip_for_mixed_chain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from suzka.runtime import agent_state as ags
+    from hiori.runtime import agent_state as ags
 
     system = ValueSystem((_state(),))
     _update(system, 1)

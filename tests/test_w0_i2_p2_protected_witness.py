@@ -12,8 +12,8 @@ from uuid import UUID
 
 import pytest
 
-from suzka import protected_owner_witness as store
-from suzka.owner_witness_codec import (
+from hiori import protected_owner_witness as store
+from hiori.owner_witness_codec import (
     CatalogIdentity,
     CollectionIdentity,
     DirectoryIdentity,
@@ -345,8 +345,8 @@ def test_no_owner_or_p0_side_effects_in_module() -> None:
 
     module_source = Path(store.__file__).read_text()
     # Static guard only: the module must not import runtime owner constructors.
-    assert "from suzka.api" not in module_source
-    assert "from suzka.installation_registration" not in module_source
+    assert "from hiori.api" not in module_source
+    assert "from hiori.installation_registration" not in module_source
     assert "os.replace" not in module_source
     assert "get_or_create_collection" not in module_source
 

@@ -20,9 +20,9 @@ from experiments.r15_p1.continuity_preflight import (
     require_preflight_capacity,
     validate_continuity_envelope,
 )
-from suzka.r15.common import canonical_json
-from suzka.r15.contracts import NarrativeSelfState
-from suzka.r15.narrative_self_system import NarrativeSelfSystem
+from hiori.r15.common import canonical_json
+from hiori.r15.contracts import NarrativeSelfState
+from hiori.r15.narrative_self_system import NarrativeSelfSystem
 from test_r15_p1b_positive import _completed_fixture
 
 
@@ -57,7 +57,7 @@ def test_full_legal_v10_budget_reserves_all_16_mib() -> None:
     proof = require_preflight_capacity()
     # Independently compare the experiment's prior projected codec bound
     # with the *real product* V10 projector. The two must not drift.
-    from suzka.runtime.agent_state import project_agent_state_v10_schema_max_bytes
+    from hiori.runtime.agent_state import project_agent_state_v10_schema_max_bytes
 
     assert project_agent_state_v10_schema_max_bytes() == (
         projected_v10_with_continuity_bytes()

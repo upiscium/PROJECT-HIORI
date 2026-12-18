@@ -65,7 +65,7 @@ Diagnostic options (all observation only, all default off / unchanged):
 * ``--bare-chat`` (needs ``--record-model-calls``; not with ``--chat-roles``; ``--conversation-trace`` not needed)
   installs the lab-only ``bare_chat_adapter`` in the subject's serve child: a CONTROL.  The model receives only
   a fixed neutral system text, the adapter's own (user message, model output) history and the current user
-  message; nothing of SUZKA's prompt (values, goals, evidence, trace).  The SUZKA runtime runs normally around it.
+  message; nothing of HIORI's prompt (values, goals, evidence, trace).  The HIORI runtime runs normally around it.
   Results carry ``bare_chat: {requested, applied, ...}`` and, per turn, numbers only (messages sent, user
   characters before / after, history pairs, skipped-reason labels); the messages stay in the private file.
 * ``--bare-restore LIST`` (needs ``--bare-chat``; LIST is a comma list of header, context, values, wm_evidence,
@@ -158,7 +158,7 @@ from experiments.r20.model_config import (
 from experiments.r20.provider import r15_protocol_script
 from experiments.r20.recording_provider import assembly_numbers, model_input_text, read_calls
 from experiments.r20.s0 import S0Session
-from suzka.r15.qualified_proposal import prior_referents
+from hiori.r15.qualified_proposal import prior_referents
 
 STAGE = "SMOKE"
 TURN_CAP_S = 120.0  # one chat turn (the per-turn timeout of the child and of the client)
@@ -419,7 +419,7 @@ def _summary_lines(args: argparse.Namespace, model: ModelOverride | None) -> lis
         f"temperature: {'config value' if model.temperature is None else model.temperature}",
         f"conversation trace enabled in the subject config: {bool(args.conversation_trace)}",
         f"recent conversation sent as chat roles (lab adapter): {bool(getattr(args, 'chat_roles', False))}",
-        f"bare chat, no SUZKA prompt (lab control adapter): {bool(getattr(args, 'bare_chat', False))}",
+        f"bare chat, no HIORI prompt (lab control adapter): {bool(getattr(args, 'bare_chat', False))}",
         f"production composition mode (lab override): {getattr(args, 'composition_mode', None) or 'repository default'}; "
         f"history window (lab override): {getattr(args, 'composition_history_window', None) or 'repository default'}; "
         f"filler turns: {getattr(args, 'filler', None) if getattr(args, 'filler', None) is not None else 'script default'}; "

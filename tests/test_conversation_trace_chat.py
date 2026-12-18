@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from suzka.runtime.conversation_trace import (
+from hiori.runtime.conversation_trace import (
     COMMAND_TURN_TEXT,
     RECENT_CONVERSATION_HEADING,
     TraceTurnKind,
@@ -118,7 +118,7 @@ def test_debug_chat_reads_the_trace_without_changing_it(tmp_path: Path) -> None:
 
 
 def test_a_failed_turn_leaves_the_trace_as_committed(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    import suzka.runtime.main_loop as main_loop_module
+    import hiori.runtime.main_loop as main_loop_module
 
     with _client(tmp_path, settings=_settings_with(tmp_path, enabled=True)) as client:
         _chat(client, "kept")
@@ -147,7 +147,7 @@ def test_a_missing_episode_is_kept_hidden_and_logged_once(tmp_path: Path, caplog
         trace.add(CTX, episode_id="episode-that-does-not-exist", turn_kind=TraceTurnKind.CHAT,
                   requested_at=datetime.now(timezone.utc) - timedelta(minutes=1),
                   event_sequence=sequence, surprise=0.0)
-        with caplog.at_level("WARNING", logger="suzka.runtime.main_loop"):
+        with caplog.at_level("WARNING", logger="hiori.runtime.main_loop"):
             _chat(client, "second")
             _chat(client, "third")
         defects = [r for r in caplog.records if "episode-that-does-not-exist is missing" in r.getMessage()]

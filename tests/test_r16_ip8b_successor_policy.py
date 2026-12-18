@@ -12,13 +12,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.contracts import ReasonCode  # noqa: E402
-from suzka.r16.history_codec import (  # noqa: E402
+from hiori.r16.contracts import ReasonCode  # noqa: E402
+from hiori.r16.history_codec import (  # noqa: E402
     MAX_POLICY_INPUT_BYTES,
     PolicyKind,
     PolicyRow,
 )
-from suzka.r16.successor_policy import (  # noqa: E402
+from hiori.r16.successor_policy import (  # noqa: E402
     MAX_LEDGER_REFS,
     NO_PREDECESSOR_HORIZON_KIND,
     POLICY_KIND,
@@ -565,7 +565,7 @@ def test_interpretation_from_r15(read, expected) -> None:  # type: ignore[no-unt
 def test_every_closed_r15_read_maps_without_unavailable() -> None:
     """IP-8a's closed R15InterpretationRead combinations all map exactly."""
 
-    from suzka.r15.interpretation_reader import InterpretationOutcome, R15InterpretationRead
+    from hiori.r15.interpretation_reader import InterpretationOutcome, R15InterpretationRead
 
     valid = []
     for outcome, stage, status in product(

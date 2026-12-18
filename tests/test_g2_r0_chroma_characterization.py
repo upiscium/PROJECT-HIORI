@@ -249,7 +249,7 @@ def test_unmarked_directory_cannot_become_a_test_chroma_owner(tmp_path: Path) ->
 @pytest.mark.parametrize("bad_id", ["", "..", "../outside", "not/opaque", "日本語"])
 def test_existing_identifier_validation_rejects_unsafe_source_ids(bad_id: str) -> None:
     """Existing owner-neutral grammar can be reused only after approved G2 design."""
-    from suzka.identifiers import validate_identifier
+    from hiori.identifiers import validate_identifier
 
     with pytest.raises((TypeError, ValueError)):
         validate_identifier(bad_id)

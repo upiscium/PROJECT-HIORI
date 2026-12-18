@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from suzka.config import Settings, load_settings
-from suzka.experience import (
+from hiori.config import Settings, load_settings
+from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceAppraisalReasonCode,
     ExperienceEmotionContributions,
@@ -22,21 +22,21 @@ from suzka.experience import (
     ExperienceRevisionRecord,
     experience_record_digest,
 )
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.episodic_participant import (
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.episodic_participant import (
     EpisodicWrite,
     MEMORY_EPISODIC_PARTICIPANT_ID,
     MemoryEpisodicParticipant,
 )
-from suzka.memory.experience_participant import (
+from hiori.memory.experience_participant import (
     ExperienceCreateIntent,
     ExperienceRevisionIntent,
     MEMORY_EXPERIENCE_PARTICIPANT_ID,
     MemoryExperienceParticipant,
     experience_id_for_event,
 )
-from suzka.memory.experience_store import ExperienceStore, ExperienceStoreCorrupt
-from suzka.runtime import (
+from hiori.memory.experience_store import ExperienceStore, ExperienceStoreCorrupt
+from hiori.runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,

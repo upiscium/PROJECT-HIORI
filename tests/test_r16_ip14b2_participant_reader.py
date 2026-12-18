@@ -22,17 +22,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_codec import GENESIS, PolicyRow  # noqa: E402
-from suzka.r16.history_participant import (  # noqa: E402
+from hiori.r16.history_codec import GENESIS, PolicyRow  # noqa: E402
+from hiori.r16.history_participant import (  # noqa: E402
     SubjectHistoryParticipant,
     SubjectHistoryRecordParticipant,
 )
-from suzka.r16.history_reader import (  # noqa: E402
+from hiori.r16.history_reader import (  # noqa: E402
     HeadBlockReason,
     HeadStatus,
     SubjectHistoryReader,
 )
-from suzka.r16.history_records import (  # noqa: E402
+from hiori.r16.history_records import (  # noqa: E402
     DECISION_OPERATION_KINDS,
     PLAN_HOLD_GATED_KINDS,
     R19_GATED_KINDS,
@@ -40,20 +40,20 @@ from suzka.r16.history_records import (  # noqa: E402
     HistoryRecordOperationV1,
     RecordKind,
 )
-from suzka.r16.history_store import (  # noqa: E402
+from hiori.r16.history_store import (  # noqa: E402
     HistoryPhase,
     HistoryStoreRecordsDisabled,
     SubjectHistoryStore,
     decision_slot_occupied,
 )
-from suzka.r19.contracts import AttemptOutcome, TerminalReason  # noqa: E402
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType  # noqa: E402
-from suzka.runtime.event_journal import (  # noqa: E402
+from hiori.r19.contracts import AttemptOutcome, TerminalReason  # noqa: E402
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType  # noqa: E402
+from hiori.runtime.event_journal import (  # noqa: E402
     AbortOutcome,
     ParticipantOutcome,
     StartupParticipantOutcome,
 )
-from suzka.runtime.transaction_coordinator import (  # noqa: E402
+from hiori.runtime.transaction_coordinator import (  # noqa: E402
     ParticipantDivergedError,
     ParticipantUnavailableError,
 )
@@ -116,10 +116,10 @@ def _world(tmp_path: Path) -> _RecordWorld:
 def _plan_hold_at(incarnation: str, sequence: int) -> Any:
     """``_plan_hold`` of IP-14b-1, at another event sequence."""
 
-    from suzka.r16.contracts import ReasonCode
-    from suzka.r16.cycle_contracts import PlanHoldReceiptV1
-    from suzka.r16.history_codec import PolicyKind
-    from suzka.r16.successor_policy import Interpretation, InterpretationStage, SuccessorRow
+    from hiori.r16.contracts import ReasonCode
+    from hiori.r16.cycle_contracts import PlanHoldReceiptV1
+    from hiori.r16.history_codec import PolicyKind
+    from hiori.r16.successor_policy import Interpretation, InterpretationStage, SuccessorRow
     from test_r16_ip14b1_history_v4 import _h, _uuid
     from test_r16_ip8b_successor_policy import _active
 
@@ -261,7 +261,7 @@ def test_prepare_collisions_read_raw_prepared_and_finalized_rows(tmp_path: Path)
     """D1 r2 §2-6: keys and Decision slots are read from raw store state, so a
     PREPARED or FINALIZED-not-terminal holder is seen before PREPARE."""
 
-    from suzka.r16.history_codec import history_operation_digest
+    from hiori.r16.history_codec import history_operation_digest
 
     store = _store(tmp_path)
     operations = _one_of_each(store)
@@ -315,8 +315,8 @@ def test_the_issuer_slot_check_sees_a_prepared_cycle_decision(tmp_path: Path) ->
     """D1 r2 §4-3: otherwise a PLAN_PREVIEW would PREPARE into a held slot,
     and the conflict would fail-stop the runtime (§2-6)."""
 
-    from suzka.r16.decision_issuer import _DecisionIssuer, _IssuerHold
-    from suzka.r16.outcomes import R16OwnerReason
+    from hiori.r16.decision_issuer import _DecisionIssuer, _IssuerHold
+    from hiori.r16.outcomes import R16OwnerReason
 
     store = _store(tmp_path)
     operation = _one_of_each(store)[K.R16_CYCLE_DECISION]
@@ -487,7 +487,7 @@ def test_a_substituted_cycle_decision_is_caught_by_the_head_path(tmp_path: Path,
     Decision) catches it in the head path: the scope is BLOCKED DIVERGED. The
     adopted-record path diverges as well (``record_rows_match``)."""
 
-    from suzka.r16.history_codec import HistorySourceRef, SourceRole
+    from hiori.r16.history_codec import HistorySourceRef, SourceRole
 
     world = _world(tmp_path)
     _event_, root = world.commit("root", intent="a" * 64)
@@ -516,7 +516,7 @@ def test_a_substituted_cycle_decision_is_caught_by_the_head_path(tmp_path: Path,
 
 
 def test_startup_rolls_a_committed_cycle_decision_forward(tmp_path: Path) -> None:
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
     world = _world(tmp_path)
     _event_, root = world.commit("root", intent="a" * 64)
@@ -537,7 +537,7 @@ def test_startup_rolls_a_committed_cycle_decision_forward(tmp_path: Path) -> Non
 
 
 def test_startup_aborts_a_cycle_decision_prepared_before_the_internal_commit(tmp_path: Path) -> None:
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
 
     world = _world(tmp_path)
     _event_, root = world.commit("root", intent="a" * 64)
@@ -601,19 +601,19 @@ class _Journal:
 
 
 def _open(path: Path, caplog: pytest.LogCaptureFixture, **switches: bool) -> tuple[SubjectHistoryStore, list[str]]:
-    from suzka.r16 import history_adoption
-    from suzka.r16.history_adoption import open_or_create_store
+    from hiori.r16 import history_adoption
+    from hiori.r16.history_adoption import open_or_create_store
     from test_r16_ip9_subject_history import PAGES
 
     caplog.clear()
     original = history_adoption.adopted_history_baseline
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
-        with caplog.at_level(logging.WARNING, logger="suzka.r16.history_adoption"):
+        with caplog.at_level(logging.WARNING, logger="hiori.r16.history_adoption"):
             store = open_or_create_store(_Journal(), path, subject_id="suzka", max_page_count=PAGES, **switches)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
-    return store, [r.getMessage() for r in caplog.records if r.name == "suzka.r16.history_adoption"]
+    return store, [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"]
 
 
 def test_r19_rows_with_r19_off_start_switched_off(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -680,8 +680,8 @@ def test_the_r07_world_starts_switched_off_and_still_reads(tmp_path: Path, caplo
     claim opens with every switch off, logs once, settles the claim at
     startup reconcile, and the head reader still returns the cycle Decision."""
 
-    from suzka.r16.history_adoption import open_or_create_store
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.r16.history_adoption import open_or_create_store
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
     from test_r16_ip9_subject_history import PAGES
 
     world = _world(tmp_path)
@@ -697,9 +697,9 @@ def test_the_r07_world_starts_switched_off_and_still_reads(tmp_path: Path, caplo
     path = world.store.path
     world.store.close()
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="suzka.r16.history_adoption"):
+    with caplog.at_level(logging.WARNING, logger="hiori.r16.history_adoption"):
         store = open_or_create_store(world.journal, path, subject_id="suzka", max_page_count=PAGES)
-    assert [r.getMessage() for r in caplog.records if r.name == "suzka.r16.history_adoption"] == ["R19_RECORDS_PRESENT_BUT_DISABLED"]
+    assert [r.getMessage() for r in caplog.records if r.name == "hiori.r16.history_adoption"] == ["R19_RECORDS_PRESENT_BUT_DISABLED"]
     world.store = store
     coordinator = StartupReconciliationCoordinator(
         world.journal, world.recovery, world.memory, history_store=store, history_incarnation=lambda: world.incarnation,
@@ -722,15 +722,15 @@ import json, logging, sys
 sys.path[:0] = [{code!r}, {tests!r}]
 from pathlib import Path
 from fastapi.testclient import TestClient
-from suzka.r16.history_reader import SubjectHistoryReader
+from {pkg}.r16.history_reader import SubjectHistoryReader
 from test_r16_ip10_decision_issuer import _app, _issue, _settings
 from test_r16_u3a_plan_preview import _qualified_goal
 
 logs = []
 class _Capture(logging.Handler):
     def emit(self, record):
-        if record.name.startswith("suzka.r16") and record.levelno >= logging.WARNING:
-            logs.append([record.name, record.levelname, record.getMessage()])
+        if record.name.startswith("{pkg}.r16") and record.levelno >= logging.WARNING:
+            logs.append([record.name.split(".", 1)[1], record.levelname, record.getMessage()])  # the package prefix differs across the rename
 logging.getLogger().addHandler(_Capture())
 
 def result(value):
@@ -783,7 +783,8 @@ def _code(tmp_path: Path) -> Path:
 
 
 def _run(code: Path, root: Path, gid: str | None = None, *, issue: bool = True, tag: str = "read") -> dict[str, Any]:
-    script = _SCENARIO.format(code=str(code), tests=str(code / "tests"), root=str(root), gid=gid, issue=issue, tag=tag)
+    pkg = "hiori" if (code / "hiori").is_dir() else "suzka"  # the archived BASE commit predates the rename
+    script = _SCENARIO.format(pkg=pkg, code=str(code), tests=str(code / "tests"), root=str(root), gid=gid, issue=issue, tag=tag)
     completed = subprocess.run([sys.executable, "-I", "-c", script], cwd=code, check=False, capture_output=True, text=True)
     assert completed.returncode == 0, completed.stderr[-4000:]
     return json.loads(completed.stdout.strip().splitlines()[-1])

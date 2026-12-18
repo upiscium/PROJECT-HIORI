@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "suzka"
+PACKAGE = ROOT / "hiori"
 MODULE = PACKAGE / "runtime" / "degraded_continuation.py"
 
 # Modules that import the primitives.  DC-5: the server and the supervisor.  DC-4
@@ -19,15 +19,15 @@ MODULE = PACKAGE / "runtime" / "degraded_continuation.py"
 # policy) and ``startup_reconciliation`` (it raises ``CycleRestart``).  DC-6 adds
 # ``hard_band_watcher`` (the HARD-band ladder).
 IMPORTERS_OF_PRIMITIVES = {
-    "suzka/api/server.py",
-    "suzka/api/supervisor.py",
-    "suzka/runtime/domain_quarantine.py",
-    "suzka/runtime/hard_band_watcher.py",
-    "suzka/runtime/startup_reconciliation.py",
+    "hiori/api/server.py",
+    "hiori/api/supervisor.py",
+    "hiori/runtime/domain_quarantine.py",
+    "hiori/runtime/hard_band_watcher.py",
+    "hiori/runtime/startup_reconciliation.py",
 }
 # Modules that read ``settings.degraded_continuation``: create_app (DC-5: it
 # chooses the supervised lifespan with ``mode``).
-READERS_OF_SETTINGS: set[str] = {"suzka/api/server.py"}
+READERS_OF_SETTINGS: set[str] = {"hiori/api/server.py"}
 
 
 def _tree(path: Path) -> ast.Module:
@@ -242,13 +242,13 @@ def test_primitives_stay_inert_until_a_unit_wires_them_in() -> None:
         if path == MODULE:
             continue
         if any("degraded_continuation" in name for name in _imports(path)):
-            if rel != "suzka/config/schema.py":  # the settings class lives there
+            if rel != "hiori/config/schema.py":  # the settings class lives there
                 importers.add(rel)
         reads_setting = any(
             isinstance(node, ast.Attribute) and node.attr == "degraded_continuation"
             for node in ast.walk(_tree(path))
         )
-        if reads_setting and rel != "suzka/config/schema.py":
+        if reads_setting and rel != "hiori/config/schema.py":
             readers.add(rel)
     assert importers == IMPORTERS_OF_PRIMITIVES
     assert readers == READERS_OF_SETTINGS
@@ -256,7 +256,7 @@ def test_primitives_stay_inert_until_a_unit_wires_them_in() -> None:
 
 def test_every_thread_site_is_covered_by_the_termination_proof() -> None:
     # D1 sec. 12: an architecture test that every ``Thread(`` / ``Timer(`` site
-    # in suzka/ is covered.  A file that creates a thread must expose
+    # in hiori/ is covered.  A file that creates a thread must expose
     # ``threads_alive`` and register what it starts in a ``ThreadLedger``.
     sites: dict[str, int] = {}
     for path in sorted(PACKAGE.rglob("*.py")):
@@ -270,17 +270,17 @@ def test_every_thread_site_is_covered_by_the_termination_proof() -> None:
             sites[path.relative_to(ROOT).as_posix()] = count
     # DC-5: the supervisor's own control / cycle threads are proven by the
     # cycle-thread check of the proof itself, not by a ``threads_alive`` owner.
-    sites.pop("suzka/api/supervisor.py", None)
+    sites.pop("hiori/api/supervisor.py", None)
     assert set(sites) == {
-        "suzka/runtime/agent_runtime.py",
-        "suzka/runtime/emotion_timer.py",
-        "suzka/r16/driver.py",
-        "suzka/r18/approval_owner.py",
-        "suzka/r18/executor.py",
-        "suzka/r19/scheduler.py",
-        "suzka/runtime/hard_band_watcher.py",
-        "suzka/delegation/trigger.py",
-        "suzka/delegation/subagent.py",
+        "hiori/runtime/agent_runtime.py",
+        "hiori/runtime/emotion_timer.py",
+        "hiori/r16/driver.py",
+        "hiori/r18/approval_owner.py",
+        "hiori/r18/executor.py",
+        "hiori/r19/scheduler.py",
+        "hiori/runtime/hard_band_watcher.py",
+        "hiori/delegation/trigger.py",
+        "hiori/delegation/subagent.py",
     }, "a new thread owner must be added to the termination proof (and here)"
     for rel, count in sites.items():
         text = (ROOT / rel).read_text()
@@ -345,11 +345,11 @@ def test_the_domain_quarantine_module_never_creates_a_subject_history_store() ->
 
 
 def test_only_the_two_memory_domains_can_ever_be_quarantined() -> None:
-    from suzka.runtime.domain_quarantine import (
+    from hiori.runtime.domain_quarantine import (
         DEFAULT_QUARANTINE_PARTICIPANTS,
         STORE_DIRECTORY_NAMES,
     )
-    from suzka.runtime.degraded_continuation import QUARANTINABLE_PARTICIPANTS
+    from hiori.runtime.degraded_continuation import QUARANTINABLE_PARTICIPANTS
 
     assert set(STORE_DIRECTORY_NAMES) == {"memory.experience", "memory.semantic"}
     assert QUARANTINABLE_PARTICIPANTS == set(STORE_DIRECTORY_NAMES)
@@ -364,11 +364,11 @@ def test_no_ordinary_module_reads_the_quarantine_policy_or_its_floor() -> None:
     users: set[str] = set()
     for path in sorted(PACKAGE.rglob("*.py")):
         rel = path.relative_to(ROOT).as_posix()
-        if rel == "suzka/runtime/domain_quarantine.py":
+        if rel == "hiori/runtime/domain_quarantine.py":
             continue
         if any("domain_quarantine" in name for name in _imports(path)):
             users.add(rel)
-    assert users == {"suzka/api/server.py", "suzka/runtime/startup_reconciliation.py"}
+    assert users == {"hiori/api/server.py", "hiori/runtime/startup_reconciliation.py"}
 
 
 def test_the_server_builds_the_policy_only_in_continue_mode() -> None:

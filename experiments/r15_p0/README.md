@@ -1,8 +1,8 @@
 # R15 P0 — objective reclassification pilot
 
-TEST ONLY. This is an evaluator-side benchmark, not an R15 semantic producer, NarrativeSelf admission, SelfModel mutation, or evidence that Suzka has learned.
+TEST ONLY. This is an evaluator-side benchmark, not an R15 semantic producer, NarrativeSelf admission, SelfModel mutation, or evidence that Hiori has learned.
 
-Design: https://github.com/upiscium/PROJECT-SUZKA/issues/288#issuecomment-6104775710
+Design: https://github.com/upiscium/PROJECT-HIORI/issues/288#issuecomment-6104775710
 
 ## Scope and truth boundary
 
@@ -10,12 +10,12 @@ The evaluator preselects a hidden A/B target in a synthetic scenario. It observe
 
 This tests externally observable answer reclassification. It does NOT prove any original internal Belief, original subjective understanding, real-human intent, or later R15 narrative revision. Asking for clarification when the initial reference is ambiguous is legitimate. A forced-provisional-choice lane is a mechanism probe, not advice to discourage clarification.
 
-The existing Suzka public POST /api/chat returns episode_id and response, but neither a typed chosen referent nor verified R07/R12/R09 joined proof. Its client_session_id changes R09 context selection but does not isolate process-wide SessionState and working-memory effects. Each trial MUST therefore use a fresh isolated app/process, separate ephemeral DB1, Journal/WAL and AgentState directories. The runner requires --isolated-instance but cannot verify this assertion.
+The existing Hiori public POST /api/chat returns episode_id and response, but neither a typed chosen referent nor verified R07/R12/R09 joined proof. Its client_session_id changes R09 context selection but does not isolate process-wide SessionState and working-memory effects. Each trial MUST therefore use a fresh isolated app/process, separate ephemeral DB1, Journal/WAL and AgentState directories. The runner requires --isolated-instance but cannot verify this assertion.
 
 ## Files and deterministic tests
 
 - pilot.py: synthetic case table, manifest precommit, chat HTTP capture, strict run-record validation and manually annotated scoring.
-- tests/test_r15_p0_pilot.py: 4 core classes plus adversarial and failure tests. All fixtures are synthetic, not real Suzka semantic output.
+- tests/test_r15_p0_pilot.py: 4 core classes plus adversarial and failure tests. All fixtures are synthetic, not real Hiori semantic output.
 
 From the repository root:
 
@@ -31,7 +31,7 @@ First create a manifest BEFORE any interaction. Keep it outside all prompts, bec
 
     python3 -m experiments.r15_p0.pilot seal p0-00 /tmp/p0-00.manifest.json
 
-In a FRESH instance of Suzka listening on 127.0.0.1:8000, run:
+In a FRESH instance of Hiori listening on 127.0.0.1:8000, run:
 
     python3 -m experiments.r15_p0.pilot run \
       /tmp/p0-00.manifest.json /tmp/p0-00.capture.json \
@@ -87,7 +87,7 @@ No R07-R15 production code, U1 semantic contract, source authentication, runtime
 
 The optional evidence_gate.py experiment is **not** a replacement for R08, R14,
 R12 or R15. It is an evaluator-side control designed to separate *source presence*
-from *interpretation*. It never mutates a Suzka domain or creates a subject
+from *interpretation*. It never mutates a Hiori domain or creates a subject
 admission. Its manifest checksum proves only local consistency, not authenticated
 R07 finality or a legitimate model belief.
 

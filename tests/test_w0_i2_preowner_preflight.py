@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from suzka import source_owner_preflight as p
+from hiori import source_owner_preflight as p
 
 
 def _directory(path: Path) -> p.Directory:

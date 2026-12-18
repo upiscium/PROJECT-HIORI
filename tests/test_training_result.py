@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from suzka.learning import training_result as tr
-from suzka.learning.training_bundle import BundleSpec, build_bundle, verify_bundle, write_bundle
-from suzka.learning.training_governance import Adoption, CandidateRecord, govern
-from suzka.learning.training_result import ResultRefusal, describe_adapter, validate_result
+from hiori.learning import training_result as tr
+from hiori.learning.training_bundle import BundleSpec, build_bundle, verify_bundle, write_bundle
+from hiori.learning.training_governance import Adoption, CandidateRecord, govern
+from hiori.learning.training_result import ResultRefusal, describe_adapter, validate_result
 
 REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
 JOB = "job-" + "1" * 32

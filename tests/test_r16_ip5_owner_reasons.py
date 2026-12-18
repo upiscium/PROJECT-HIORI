@@ -13,21 +13,21 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.motivation.common import R13Reference, R13ReferenceKind
-from suzka.r16.commitment_owner import _CommitmentSourceSelection
-from suzka.r16.goal_owner import _GoalSourceSelection, _GoalSourceUnavailable
-from suzka.r16.outcomes import (
+from hiori.motivation.common import R13Reference, R13ReferenceKind
+from hiori.r16.commitment_owner import _CommitmentSourceSelection
+from hiori.r16.goal_owner import _GoalSourceSelection, _GoalSourceUnavailable
+from hiori.r16.outcomes import (
     R16OwnerOutcome,
     R16OwnerReason,
     R16OwnerStatus,
     owner_reason,
 )
-from suzka.r16.source_owner import _MotivationSourceRef
-from suzka.runtime.agent_runtime import AgentEventSource, AgentEventType
-from suzka.runtime.chat_context import ChatContextSelectors
-from suzka.runtime.event_journal import EventLifecycle
-from suzka.runtime.journal_compaction import JournalCompactionPolicy
-from suzka.runtime.journal_source import JournalSourceReason
+from hiori.r16.source_owner import _MotivationSourceRef
+from hiori.runtime.agent_runtime import AgentEventSource, AgentEventType
+from hiori.runtime.chat_context import ChatContextSelectors
+from hiori.runtime.event_journal import EventLifecycle
+from hiori.runtime.journal_compaction import JournalCompactionPolicy
+from hiori.runtime.journal_source import JournalSourceReason
 
 from test_r16_ip4c_past_retention import _archive, app  # noqa: F401
 from test_r16_u2b_goal_owner import chat, preexisting_interest, x_id

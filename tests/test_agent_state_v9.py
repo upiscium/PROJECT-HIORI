@@ -10,12 +10,12 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from suzka.attention.adapters import project_goal, project_working_memory
-from suzka.attention.bounds import maximum_attention_continuity_fixture
-from suzka.attention.contracts import AttentionContinuity, AttentionEvent
-from suzka.attention.system import AttentionSystem
-from suzka.limits import MAX_PERSISTED_EVENT_SEQUENCE
-from suzka.runtime.agent_state import (
+from hiori.attention.adapters import project_goal, project_working_memory
+from hiori.attention.bounds import maximum_attention_continuity_fixture
+from hiori.attention.contracts import AttentionContinuity, AttentionEvent
+from hiori.attention.system import AttentionSystem
+from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
+from hiori.runtime.agent_state import (
     AGENT_STATE_MAX_SERIALIZED_BYTES,
     AGENT_STATE_SCHEMA_VERSION_V8,
     AGENT_STATE_V8_BASE_MAX_SERIALIZED_BYTES,
@@ -33,12 +33,12 @@ from suzka.runtime.agent_state import (
     project_agent_state_schema_max_bytes,
     validate_compatible_agent_state_snapshot,
 )
-from suzka.runtime.attention_state_codec import (
+from hiori.runtime.attention_state_codec import (
     AGENT_STATE_ATTENTION_MAX_SERIALIZED_BYTES,
     preflight_attention_json,
 )
-from suzka.runtime.attention_state_port import AttentionStatePort
-from suzka.runtime.working_memory import WorkingMemorySourceKind
+from hiori.runtime.attention_state_port import AttentionStatePort
+from hiori.runtime.working_memory import WorkingMemorySourceKind
 from test_agent_state_v8 import (
     NOW,
     _Loop,
@@ -54,7 +54,7 @@ def _isolate_user_config_path(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SUZKA_CONFIG_PATH", str(tmp_path / "config.yaml"))
+    monkeypatch.setenv("HIORI_CONFIG_PATH", str(tmp_path / "config.yaml"))
 
 
 def _event(sequence: int, event_id: str = "attention:agent-state") -> AttentionEvent:

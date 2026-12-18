@@ -18,17 +18,17 @@ from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
-from suzka.config.schema import R19Settings, Settings
-from suzka.r16 import decision_issuer as issuer_module
-from suzka.r16.decision_issuer import (
+from hiori.config.schema import R19Settings, Settings
+from hiori.r16 import decision_issuer as issuer_module
+from hiori.r16.decision_issuer import (
     DEADLINE_MARGIN,
     _DecisionIssuer,
     _Evaluation,
     _IssuerHold,
 )
-from suzka.r16.history_codec import PolicyKind
-from suzka.r16.outcomes import R16OwnerReason
-from suzka.r16.successor_policy import (
+from hiori.r16.history_codec import PolicyKind
+from hiori.r16.outcomes import R16OwnerReason
+from hiori.r16.successor_policy import (
     Interpretation,
     InterpretationStage,
     LedgerState,
@@ -37,9 +37,9 @@ from suzka.r16.successor_policy import (
     as_version,
     utc_timestamp,
 )
-from suzka.r18.facts import TARGET_UNAVAILABLE_LEDGER
-from suzka.r19 import contracts
-from suzka.r19.contracts import (
+from hiori.r18.facts import TARGET_UNAVAILABLE_LEDGER
+from hiori.r19 import contracts
+from hiori.r19.contracts import (
     ATTEMPT_MAX_EVENTS,
     ATTEMPT_MAX_MODEL_CALLS,
     COMMITMENT_ADMISSION_REF_KIND,
@@ -55,17 +55,17 @@ from suzka.r19.contracts import (
     WakeV1,
     wake_fingerprint,
 )
-from suzka.runtime.agent_runtime import (
+from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventSource,
     AgentEventType,
     AgentRuntime,
 )
-from suzka.runtime.event_journal import (
+from hiori.runtime.event_journal import (
     SOFT_BAND_ADMITTED_EVENT_TYPES,
     EventJournalAdmissionBand,
 )
-from suzka.runtime.r15_interpretation_reader import R15InterpretationReader
+from hiori.runtime.r15_interpretation_reader import R15InterpretationReader
 
 from test_r15_ip8a_interpretation_v2 import _as_current, _r16_read, _run
 from test_r16_ip10_decision_issuer import _settings
@@ -654,7 +654,7 @@ def test_with_r19_disabled_nothing_r19_starts_and_the_subject_runs(
         assert [
             item.name
             for item in threading.enumerate()
-            if item.name.startswith("suzka-r19")
+            if item.name.startswith("hiori-r19")
         ] == []
         assert getattr(state, "wake_scheduler", None) is None
         assert not [
@@ -669,7 +669,7 @@ def test_review_intent_key_override_reaches_the_decision_and_its_id(
 ) -> None:
     """§5-1: a Wake-origin Decision carries the cycle's key, not the PLAN_PREVIEW one."""
 
-    from suzka.r16.decision_issuer import _Unqualified  # noqa: F401
+    from hiori.r16.decision_issuer import _Unqualified  # noqa: F401
 
     with TestClient(_app(_settings(tmp_path / "key"))) as client:
         state = client.app.state
@@ -706,9 +706,9 @@ def test_review_intent_key_override_reaches_the_decision_and_its_id(
 def test_evaluate_returns_the_unqualified_input_at_a_wake_instant(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from suzka.r16.decision_issuer import _LedgerSourceUnavailable, _Unqualified
-    from suzka.r16.plan_preview import _PlanSourceConflict, _PlanSourceUnavailable
-    from suzka.r16.successor_policy import RequiredSourceState
+    from hiori.r16.decision_issuer import _LedgerSourceUnavailable, _Unqualified
+    from hiori.r16.plan_preview import _PlanSourceConflict, _PlanSourceUnavailable
+    from hiori.r16.successor_policy import RequiredSourceState
 
     with TestClient(_app(_settings(tmp_path / "unq"))) as client:
         state = client.app.state
@@ -805,9 +805,9 @@ def test_wake_worst_case_record_fits_the_bound_with_policy_kind() -> None:
     """MAX_RECORD_BYTES headroom: longest identifiers, four origin refs, the
     cause ref, a Decision predecessor, V3."""
 
-    from suzka.r16.cycle_contracts import FrozenPredecessor
-    from suzka.r16.successor_policy import PolicyRef
-    from suzka.r18.contracts import GoalOrigin
+    from hiori.r16.cycle_contracts import FrozenPredecessor
+    from hiori.r16.successor_policy import PolicyRef
+    from hiori.r18.contracts import GoalOrigin
 
     long = "g" * 128
     h = "a" * 64

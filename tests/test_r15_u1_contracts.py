@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from suzka.emotion_contracts import EmotionState
-from suzka.r15.common import (
+from hiori.emotion_contracts import EmotionState
+from hiori.r15.common import (
     MAX_COUNTER,
     MAX_RELATIONSHIPS,
     MAX_SUPPORT,
@@ -30,7 +30,7 @@ from suzka.r15.common import (
     checksum,
     source_disposition,
 )
-from suzka.r15.contracts import (
+from hiori.r15.contracts import (
     CapabilityHypothesis,
     ClaimMeaning,
     NarrativeClaim,
@@ -52,7 +52,7 @@ from suzka.r15.contracts import (
     SELF_MODEL_DOMAIN,
     current_semantic_producer,
 )
-from suzka.r15.stance import (
+from hiori.r15.stance import (
     ActorCausation,
     FeltAssociation,
     InteractionStance,
@@ -137,7 +137,7 @@ def self_claim(
     *, polarity: PropositionPolarity = PropositionPolarity.AFFIRMS,
 ) -> SelfClaim:
     code = {
-        SelfClaimKind.IDENTITY: SemanticCode.SELF_IDENTITY_SUZKA,
+        SelfClaimKind.IDENTITY: SemanticCode.SELF_IDENTITY_HIORI,
         SelfClaimKind.ROLE: SemanticCode.SELF_ROLE_ASSISTANT,
         SelfClaimKind.POSSIBLE_TRAIT: SemanticCode.SELF_TRAIT_CAUTIOUS,
         SelfClaimKind.LIMITATION: SemanticCode.SELF_LIMITATION_DIRECT_ACTION,

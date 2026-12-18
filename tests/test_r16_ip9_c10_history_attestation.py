@@ -21,19 +21,19 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from suzka.r16.history_attestation import (  # noqa: E402
+from hiori.r16.history_attestation import (  # noqa: E402
     SubjectHistoryAttestationProvider,
 )
-from suzka.r16.history_codec import GENESIS  # noqa: E402
-from suzka.r16.history_reader import HeadBlockReason, HeadStatus  # noqa: E402
-from suzka.r16.history_store import SubjectHistoryStore  # noqa: E402
-from suzka.runtime.event_journal import (  # noqa: E402
+from hiori.r16.history_codec import GENESIS  # noqa: E402
+from hiori.r16.history_reader import HeadBlockReason, HeadStatus  # noqa: E402
+from hiori.r16.history_store import SubjectHistoryStore  # noqa: E402
+from hiori.runtime.event_journal import (  # noqa: E402
     COMPACTION_CARRY_VERSION,
     EventJournal,
     EventJournalHistoryAttestation,
     HistoryAttestationDefer,
 )
-from suzka.runtime.journal_compaction import (  # noqa: E402
+from hiori.runtime.journal_compaction import (  # noqa: E402
     JournalCompactionCoordinator,
     JournalCompactionPolicy,
 )
@@ -296,7 +296,7 @@ def test_tampered_attested_row_diverges(tmp_path: Path) -> None:
 
 
 def _request(world: _World):  # type: ignore[no-untyped-def]
-    from suzka.runtime.event_journal import HistoryAttestationRequest
+    from hiori.runtime.event_journal import HistoryAttestationRequest
 
     return HistoryAttestationRequest(
         world.journal.inspect().processing_high_water, (), None
@@ -364,8 +364,8 @@ def test_poisoned_scope_stays_poisoned_after_a_second_compaction(tmp_path: Path)
 
 
 def test_permanent_adoption_mismatch_is_refused_not_deferred(tmp_path: Path) -> None:
-    from suzka.r16 import history_attestation as module
-    from suzka.r16.history_adoption import HistoryAdoptionError
+    from hiori.r16 import history_attestation as module
+    from hiori.r16.history_adoption import HistoryAdoptionError
 
     world = _World(tmp_path)
     _small(world)
@@ -389,9 +389,9 @@ def test_compaction_after_a_recent_true_rollback(tmp_path: Path) -> None:
 
     import json
 
-    from suzka.r16.history_adoption import resolve_incarnation
-    from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
-    from suzka.runtime.state_recovery import StateRecoveryCoordinator
+    from hiori.r16.history_adoption import resolve_incarnation
+    from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
+    from hiori.runtime.state_recovery import StateRecoveryCoordinator
 
     world = _World(tmp_path)
     world.recovery.publish_boot_anchor(world.recovery.prepare_startup())
@@ -464,7 +464,7 @@ def test_attestation_of_another_store_diverges(tmp_path: Path) -> None:
 def test_non_contiguous_prefix_poisons_the_whole_incarnation(tmp_path: Path) -> None:
     """Review P3-6: a prefix failure in the provider is not a crash."""
 
-    from suzka.r16 import history_attestation as module
+    from hiori.r16 import history_attestation as module
 
     world = _World(tmp_path)
     _small(world)

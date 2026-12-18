@@ -13,8 +13,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
-from suzka.config import Settings, load_settings
-from suzka.experience import (
+from hiori.config import Settings, load_settings
+from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceAppraisalReasonCode,
     ExperienceEmotionContributions,
@@ -27,37 +27,37 @@ from suzka.experience import (
     ExperienceRevisionReason,
     ExperienceRevisionRecord,
 )
-from suzka.memory import DualMemorySystem, MemoryRecordType
-from suzka.memory.episodic_participant import EpisodicWrite, MemoryEpisodicParticipant
-from suzka.memory.experience_participant import (
+from hiori.memory import DualMemorySystem, MemoryRecordType
+from hiori.memory.episodic_participant import EpisodicWrite, MemoryEpisodicParticipant
+from hiori.memory.experience_participant import (
     ExperienceCreateIntent,
     MemoryExperienceParticipant,
     experience_id_for_event,
 )
-from suzka.memory.experience_store import ExperienceStore
-from suzka.memory.semantic_lifecycle import SemanticRevision, semantic_content_digest
-from suzka.memory.semantic_participant import (
+from hiori.memory.experience_store import ExperienceStore
+from hiori.memory.semantic_lifecycle import SemanticRevision, semantic_content_digest
+from hiori.memory.semantic_participant import (
     MemorySemanticParticipant,
     SemanticBatchEntry,
     SemanticBatchOperation,
     SemanticCreateIntent,
     semantic_id_for_batch_entry,
 )
-from suzka.memory.semantic_store import SemanticStore
-from suzka.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
-from suzka.runtime.agent_state import (
+from hiori.memory.semantic_store import SemanticStore
+from hiori.runtime.agent_runtime import AgentEvent, AgentEventSource, AgentEventType
+from hiori.runtime.agent_state import (
     AgentStateSnapshotV2,
     AgentStateStore,
     EmotionStateSnapshot,
     WorkingMemorySnapshot,
 )
-from suzka.runtime.degraded_continuation import DegradedContinuationStatus
-from suzka.runtime.domain_quarantine import DomainQuarantinePolicy
-from suzka.runtime.event_journal import EventJournal, TransactionKind
-from suzka.runtime.startup_reconciliation import StartupReconciliationCoordinator
-from suzka.runtime.state_recovery import StateRecoveryCoordinator
-from suzka.runtime.state_wal import StateWAL
-from suzka.runtime.transaction_coordinator import (
+from hiori.runtime.degraded_continuation import DegradedContinuationStatus
+from hiori.runtime.domain_quarantine import DomainQuarantinePolicy
+from hiori.runtime.event_journal import EventJournal, TransactionKind
+from hiori.runtime.startup_reconciliation import StartupReconciliationCoordinator
+from hiori.runtime.state_recovery import StateRecoveryCoordinator
+from hiori.runtime.state_wal import StateWAL
+from hiori.runtime.transaction_coordinator import (
     CoordinatedResult,
     TransactionBinding,
     TransactionCoordinator,

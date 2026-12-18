@@ -21,15 +21,15 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from suzka.r16.decision_issuer import DecisionIssueStatus
-from suzka.r16.history_reader import SubjectHistoryReader
-from suzka.r16.history_records import (
+from hiori.r16.decision_issuer import DecisionIssueStatus
+from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_records import (
     HistoryOperationKind as K,
     RecordKind as R,
 )
-from suzka.r16.history_store import HistoryPhase
-from suzka.r16.successor_policy import FeedbackState, InverseAuthorization, SuccessorRow
-from suzka.r17.contracts import (
+from hiori.r16.history_store import HistoryPhase
+from hiori.r16.successor_policy import FeedbackState, InverseAuthorization, SuccessorRow
+from hiori.r17.contracts import (
     Comparison,
     Contributor,
     DecisionFeedbackV1,
@@ -37,22 +37,22 @@ from suzka.r17.contracts import (
     OutcomeAssessmentV1,
     OutcomeState,
 )
-from suzka.r17.feedback_owner import (
+from hiori.r17.feedback_owner import (
     AssessmentCommitStatus,
     FeedbackCommitStatus,
     FeedbackOwnerV1,
     R17FeedbackReason,
     _Hold,
 )
-from suzka.r18.contracts import (
+from hiori.r18.contracts import (
     Direction,
     ExecutionClaimV1,
     VerifiedOutcomeV1,
     VerifiedState,
 )
-from suzka.r18.ledger import RecordAt
-from suzka.runtime.agent_runtime import AgentEventType, AgentRuntimeDurabilityError
-from suzka.runtime.event_journal import EventLifecycle
+from hiori.r18.ledger import RecordAt
+from hiori.runtime.agent_runtime import AgentEventType, AgentRuntimeDurabilityError
+from hiori.runtime.event_journal import EventLifecycle
 
 import test_r16_ip10_decision_issuer as ip10
 import test_r16_ip16b_ledger_reader as ip16b
@@ -209,8 +209,8 @@ def test_an_authorized_outcome_yields_match_self_feedback_and_row_5(app, monkeyp
 def test_a_feedback_admitted_at_t_survives_a_later_inverse_intent(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """#367 D2-1: T's Feedback is returned as is; the inverse is row 2 on its own."""
 
-    from suzka.r16.history_records import HistoryOperationKind
-    from suzka.r18.contracts import InverseIntentV1
+    from hiori.r16.history_records import HistoryOperationKind
+    from hiori.r18.contracts import InverseIntentV1
 
     with TestClient(app) as client:
         state = client.app.state
@@ -501,7 +501,7 @@ def test_crash_after_prepare_is_tombstoned_then_recommitted(tmp_path, which) -> 
 
 
 def test_crash_after_internal_commit_rolls_forward_then_existing(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from suzka.r16.history_participant import SubjectHistoryRecordParticipant
+    from hiori.r16.history_participant import SubjectHistoryRecordParticipant
 
     settings = _settings(tmp_path / "crash-finalize")
     with TestClient(_app(settings)) as client:

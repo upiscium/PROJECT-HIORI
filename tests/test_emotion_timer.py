@@ -7,8 +7,8 @@ from typing import Any, Callable, cast
 
 import pytest
 
-from suzka.body import EmotionEngineAllostasis, EmotionState
-from suzka.runtime import (
+from hiori.body import EmotionEngineAllostasis, EmotionState
+from hiori.runtime import (
     AgentEvent,
     AgentEventOutcome,
     AgentEventSource,

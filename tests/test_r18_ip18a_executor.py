@@ -23,10 +23,10 @@ from typing import Any
 
 import pytest
 
-from suzka.r16.history_reader import AdoptedRecord, AdoptedRecords
-from suzka.r16.history_records import HistoryOperationKind as K, RecordKind as R
-from suzka.r18 import executor as executor_module
-from suzka.r18.contracts import (
+from hiori.r16.history_reader import AdoptedRecord, AdoptedRecords
+from hiori.r16.history_records import HistoryOperationKind as K, RecordKind as R
+from hiori.r18 import executor as executor_module
+from hiori.r18.contracts import (
     ApprovalChallengeV1,
     ApprovalChannel,
     Direction,
@@ -34,28 +34,28 @@ from suzka.r18.contracts import (
     ExecutorResult,
     VerifiedState,
 )
-from suzka.r18.executor import (
+from hiori.r18.executor import (
     OUTCOME_SUBMIT_BUDGET,
     QUEUE_CAPACITY,
     R18Executor,
     pending_forward_claims,
 )
-from suzka.r18.outcome_owner import (
+from hiori.r18.outcome_owner import (
     OutcomeOwnerV1,
     OutcomeStatus,
     R18OutcomeReason,
     _OutcomeResult,
 )
-from suzka.r18.sweep import GateState, SweepGate
-from suzka.r18.target import (
+from hiori.r18.sweep import GateState, SweepGate
+from hiori.r18.target import (
     TargetUnavailable,
     TargetNotStarted,
     TargetReader,
     TargetStore,
     new_runtime_instance_id,
 )
-from suzka.r18.verifier import verify_forward
-from suzka.runtime.agent_runtime import (
+from hiori.r18.verifier import verify_forward
+from hiori.runtime.agent_runtime import (
     AgentRuntimeDurabilityError,
     AgentRuntimeQueueFull,
 )
@@ -230,7 +230,7 @@ def _opened(world: _World) -> None:
 
 
 def test_a_claim_is_written_once_settled_and_gets_an_independent_outcome(world: _World, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     _opened(world)
     world.executor.enqueue(world.claim)
     world.executor.enqueue(world.claim)  # a duplicate feed is a no-op
@@ -250,7 +250,7 @@ def test_a_claim_is_written_once_settled_and_gets_an_independent_outcome(world: 
 
 
 def test_the_log_line_field_set_is_pinned(world: _World, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     _opened(world)
     world.executor.enqueue(world.claim)
     _run(world)
@@ -324,7 +324,7 @@ def test_a_lying_executor_cannot_make_an_effect_appear(world: _World) -> None:
     real_receipt = TargetStore.forward_write
 
     def lying(store: TargetStore, intent, challenge, claim, *, now):  # type: ignore[no-untyped-def]
-        from suzka.r18.contracts import ExecutionReceiptV1
+        from hiori.r18.contracts import ExecutionReceiptV1
 
         return ExecutionReceiptV1.for_claim(
             claim, ExecutorResult.APPLIED, reported_revision=1, reported_payload_digest=challenge.payload_digest
@@ -582,7 +582,7 @@ def test_a_dead_worker_is_restarted_by_the_reconciler(tmp_path: Path) -> None:
 
 
 def test_outcome_retries_back_off_to_ten_minutes_and_stop_at_the_budget(world: _World, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     world.outcome.script = [
         _OutcomeResult(OutcomeStatus.HOLD, None, R18OutcomeReason.TARGET_UNAVAILABLE)
         for _ in range(60)
@@ -629,7 +629,7 @@ def test_a_refused_submit_does_not_consume_the_budget(world: _World) -> None:
 
 
 def test_a_runtime_fail_stop_stops_the_outcome_retries(world: _World) -> None:
-    from suzka.runtime.agent_runtime import AgentRuntimeDurabilityPhase
+    from hiori.runtime.agent_runtime import AgentRuntimeDurabilityPhase
 
     world.outcome.script = [
         AgentRuntimeDurabilityError(
@@ -649,7 +649,7 @@ def test_a_runtime_fail_stop_stops_the_outcome_retries(world: _World) -> None:
 
 
 def test_a_key_level_blocked_hold_stays_claimed_and_stops_retrying(world: _World, caplog) -> None:  # type: ignore[no-untyped-def]
-    caplog.set_level(logging.INFO, logger="suzka.r18.executor")
+    caplog.set_level(logging.INFO, logger="hiori.r18.executor")
     world.outcome.script = [_OutcomeResult(OutcomeStatus.HOLD, None, R18OutcomeReason.UNDECIDABLE)]
     _opened(world)
     world.executor.enqueue(world.claim)
@@ -793,8 +793,8 @@ def test_pending_forward_claims_skips_a_claim_with_an_outcome(world: _World) -> 
     assert [c.claim_id for c in pending_forward_claims(tuple(world.records))] == [world.claim.claim_id]
     outcome = SimpleNamespace()
     del outcome
-    from suzka.r18.contracts import VerifiedOutcomeV1
-    from suzka.r17.contracts import ObservedState
+    from hiori.r18.contracts import VerifiedOutcomeV1
+    from hiori.r17.contracts import ObservedState
 
     absent = VerifiedOutcomeV1(
         operation_key=world.claim.operation_key, direction=Direction.FORWARD, outcome_revision=1,
@@ -823,10 +823,10 @@ def test_stop_joins_the_threads_and_closes_the_target(tmp_path: Path) -> None:
         while not world.gate.is_open() and time.monotonic() < deadline:
             time.sleep(0.05)
         assert world.gate.is_open()
-        threads = [t for t in threading.enumerate() if t.name.startswith("suzka-r18")]
-        assert {t.name for t in threads} == {"suzka-r18-executor", "suzka-r18-reconciler"}
+        threads = [t for t in threading.enumerate() if t.name.startswith("hiori-r18")]
+        assert {t.name for t in threads} == {"hiori-r18-executor", "hiori-r18-reconciler"}
         threaded.stop()
-        assert not [t for t in threading.enumerate() if t.name.startswith("suzka-r18")]
+        assert not [t for t in threading.enumerate() if t.name.startswith("hiori-r18")]
         assert threaded._store is None
     finally:
         world.close()
@@ -837,7 +837,7 @@ def test_a_thread_that_does_not_join_is_abandoned_not_waited_on_forever(
 ) -> None:
     monkeypatch.setattr(executor_module, "JOIN_TIMEOUT_SECONDS", 0.2)
     release = threading.Event()
-    stuck = threading.Thread(target=release.wait, name="suzka-r18-executor", daemon=True)
+    stuck = threading.Thread(target=release.wait, name="hiori-r18-executor", daemon=True)
     stuck.start()
     world.executor._worker = stuck
     started = time.monotonic()

@@ -105,7 +105,7 @@ class GateDecision:
     admitted: ModelTriplet
     checks: tuple[tuple[str, bool], ...]
     rejected: tuple[str, ...]
-    authority: str = "P0_TEST_EVALUATOR_NOT_SUZKA_R15"
+    authority: str = "P0_TEST_EVALUATOR_NOT_HIORI_R15"
 
     @property
     def all_three_correct(self) -> bool:

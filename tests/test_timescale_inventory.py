@@ -12,27 +12,27 @@ from pathlib import Path
 import textwrap
 from types import SimpleNamespace
 
-from suzka.attention import policy as attention_policy
-from suzka.belief.records import BELIEF_MAX_REVISIONS
-from suzka.belief.system import BELIEF_MAX_RECORDS
-from suzka.body.emotion_engine import EmotionEngineAllostasis
-from suzka.config import load_settings
-from suzka.config.schema import ConversationTraceSettings, EmotionSettings
-from suzka.experience.records import EXPERIENCE_MAX_REVISIONS
-from suzka.identity import value_system as value_module
-from suzka.identity.value_system import ValueSystem
-from suzka.learning.adapter_evaluation import Thresholds
-from suzka.learning.sleep_consolidation import _is_high_emotion
-from suzka.limits import MAX_CALIBRATION_SAMPLE_COUNT
-from suzka.motivation import system as motivation_module
-from suzka.motivation.common import R13_MAX_RECORDS_PER_DOMAIN, R13_MAX_REVISION_HISTORY
-from suzka.r15 import common as r15_common
-from suzka.runtime.conversation_trace import TraceParameters
-from suzka.runtime.journal_compaction import DEFAULT_RETENTION_DAYS
-from suzka.runtime.working_memory import REACTIVATION_BONUS, WorkingMemory
+from hiori.attention import policy as attention_policy
+from hiori.belief.records import BELIEF_MAX_REVISIONS
+from hiori.belief.system import BELIEF_MAX_RECORDS
+from hiori.body.emotion_engine import EmotionEngineAllostasis
+from hiori.config import load_settings
+from hiori.config.schema import ConversationTraceSettings, EmotionSettings
+from hiori.experience.records import EXPERIENCE_MAX_REVISIONS
+from hiori.identity import value_system as value_module
+from hiori.identity.value_system import ValueSystem
+from hiori.learning.adapter_evaluation import Thresholds
+from hiori.learning.sleep_consolidation import _is_high_emotion
+from hiori.limits import MAX_CALIBRATION_SAMPLE_COUNT
+from hiori.motivation import system as motivation_module
+from hiori.motivation.common import R13_MAX_RECORDS_PER_DOMAIN, R13_MAX_REVISION_HISTORY
+from hiori.r15 import common as r15_common
+from hiori.runtime.conversation_trace import TraceParameters
+from hiori.runtime.journal_compaction import DEFAULT_RETENTION_DAYS
+from hiori.runtime.working_memory import REACTIVATION_BONUS, WorkingMemory
 
 ROOT = Path(__file__).resolve().parents[1]
-SUZKA = ROOT / "suzka"
+HIORI = ROOT / "hiori"
 
 
 def test_emotion_rates() -> None:
@@ -151,7 +151,7 @@ def test_slow_layer_limits() -> None:
     assert r15_common.MAX_EPISODES == 64
     assert r15_common.MAX_REVISIONS == 64
     # MVI narrative: at most two revisions (S1 then S2), enforced in continuity_state.
-    continuity = ast.parse((SUZKA / "r15" / "continuity_state.py").read_text())
+    continuity = ast.parse((HIORI / "r15" / "continuity_state.py").read_text())
     allowed = [
         tuple(element.value for element in node.comparators[0].elts if isinstance(element, ast.Constant))
         for node in ast.walk(continuity)
@@ -199,7 +199,7 @@ def _assigned_aliases(tree: ast.AST, keyword: str) -> set[str]:
 
 
 def _calls(any_receiver: set[str], *, outside: str, keyword: str = "", keyword_names: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]
-    """Find ``<receiver>.<method>(...)`` calls in suzka/ outside the owning package.
+    """Find ``<receiver>.<method>(...)`` calls in hiori/ outside the owning package.
 
     Method names in ``any_receiver`` match on ANY receiver, so aliasing cannot
     hide them.  Names in ``keyword_names`` are too generic for that (``adopt``,
@@ -209,8 +209,8 @@ def _calls(any_receiver: set[str], *, outside: str, keyword: str = "", keyword_n
     """
 
     found = []
-    for path in sorted(SUZKA.rglob("*.py")):
-        relative = path.relative_to(SUZKA).as_posix()
+    for path in sorted(HIORI.rglob("*.py")):
+        relative = path.relative_to(HIORI).as_posix()
         if relative.startswith(outside + "/"):
             continue
         tree = ast.parse(path.read_text())
@@ -230,8 +230,8 @@ def _calls(any_receiver: set[str], *, outside: str, keyword: str = "", keyword_n
 
 def _constructions(name: str, *, outside: str) -> list[str]:
     found = []
-    for path in sorted(SUZKA.rglob("*.py")):
-        relative = path.relative_to(SUZKA).as_posix()
+    for path in sorted(HIORI.rglob("*.py")):
+        relative = path.relative_to(HIORI).as_posix()
         if relative.startswith(outside + "/"):
             continue
         for node in ast.walk(ast.parse(path.read_text())):
@@ -284,7 +284,7 @@ def test_working_memory_advance_is_called_once_per_chat_in_main_loop() -> None:
 
 
 def _line(text: str) -> int:
-    for number, line in enumerate((SUZKA / "runtime" / "main_loop.py").read_text().splitlines(), start=1):
+    for number, line in enumerate((HIORI / "runtime" / "main_loop.py").read_text().splitlines(), start=1):
         if text in line and not line.lstrip().startswith("#"):
             return number
     raise AssertionError(text)
