@@ -59,7 +59,7 @@ def _history_path(tmp_path: Path) -> Path:
 def _adopt(tmp_path: Path):
     memory, state, journal, wal, recovery = _graph(tmp_path)
     store = open_or_create_store(
-        journal, _history_path(tmp_path), subject_id="hiori", max_page_count=PAGES
+        journal, _history_path(tmp_path), subject_id="suzka", max_page_count=PAGES
     )
     assert store.meta().phase is HistoryMetaPhase.PROVISIONAL
     coordinator = StartupReconciliationCoordinator(
@@ -108,7 +108,7 @@ def test_restart_is_idempotent_and_reopens_the_same_store(tmp_path: Path) -> Non
     store.close()
     before = journal.path.read_bytes()
 
-    reopened = open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
+    reopened = open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
     again = StartupReconciliationCoordinator(
         journal, recovery, memory, history_store=reopened
     ).ensure_adoption_baseline(recovery.prepare_startup())
@@ -120,7 +120,7 @@ def test_restart_is_idempotent_and_reopens_the_same_store(tmp_path: Path) -> Non
 def test_provisional_store_resumes_activation_after_a_crash(tmp_path: Path) -> None:
     memory, _state, journal, _wal, recovery = _graph(tmp_path)
     store = open_or_create_store(
-        journal, _history_path(tmp_path), subject_id="hiori", max_page_count=PAGES
+        journal, _history_path(tmp_path), subject_id="suzka", max_page_count=PAGES
     )
     # Crash after the five-participant baseline but before ACTIVE.
     recovery.establish_participant_baseline(
@@ -131,7 +131,7 @@ def test_provisional_store_resumes_activation_after_a_crash(tmp_path: Path) -> N
     path = store.path
     store.close()
 
-    reopened = open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
+    reopened = open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
     StartupReconciliationCoordinator(
         journal, recovery, memory, history_store=reopened
     ).ensure_adoption_baseline(recovery.prepare_startup())
@@ -145,11 +145,11 @@ def test_lost_or_foreign_store_after_adoption_fails_closed(tmp_path: Path) -> No
     path.unlink()
     # A missing store after adoption is lost authority, never recreated.
     with pytest.raises(HistoryAdoptionError, match="unavailable"):
-        open_or_create_store(journal, path, subject_id="hiori", max_page_count=PAGES)
+        open_or_create_store(journal, path, subject_id="suzka", max_page_count=PAGES)
     assert not path.exists()
 
     foreign = SubjectHistoryStore.create(
-        path, subject_id="hiori", journal_lineage_id="another-lineage", max_page_count=PAGES
+        path, subject_id="suzka", journal_lineage_id="another-lineage", max_page_count=PAGES
     )
     with pytest.raises(StartupReconciliationError, match="another Journal"):
         StartupReconciliationCoordinator(
@@ -292,7 +292,7 @@ def test_unadoptable_store_fails_before_any_journal_write(
     assert lineage is not None
     store = SubjectHistoryStore.create(
         path,
-        subject_id="hiori",
+        subject_id="suzka",
         journal_lineage_id="another-lineage" if case == "foreign_lineage" else lineage,
         max_page_count=PAGES,
     )

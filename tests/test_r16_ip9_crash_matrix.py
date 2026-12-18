@@ -235,7 +235,7 @@ def test_interrupted_create_is_completed_on_open(tmp_path: Path) -> None:
     directory.mkdir(mode=0o700)
     path = directory / "subject_history.sqlite3"
     store = SubjectHistoryStore.create(
-        path, subject_id="hiori", journal_lineage_id="lineage-1", max_page_count=4096
+        path, subject_id="suzka", journal_lineage_id="lineage-1", max_page_count=4096
     )
     store.close()
     staging = directory / f".{path.name}.{'0' * 32}.creating"

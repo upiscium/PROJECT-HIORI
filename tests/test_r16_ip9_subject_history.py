@@ -212,7 +212,7 @@ def _private_dir(tmp_path: Path) -> Path:
 def _store(tmp_path: Path, *, active: bool = True, pages: int = PAGES) -> SubjectHistoryStore:
     store = SubjectHistoryStore.create(
         _private_dir(tmp_path) / "subject_history.sqlite3",
-        subject_id="hiori",
+        subject_id="suzka",
         journal_lineage_id="lineage-1",
         max_page_count=pages,
     )
@@ -315,7 +315,7 @@ def test_store_creation_is_explicit_and_open_never_creates(tmp_path: Path) -> No
 
     with pytest.raises(HistoryStoreConflict):
         SubjectHistoryStore.create(
-            path, subject_id="hiori", journal_lineage_id="lineage-1", max_page_count=PAGES
+            path, subject_id="suzka", journal_lineage_id="lineage-1", max_page_count=PAGES
         )
     with pytest.raises(HistoryStoreUnavailable):
         SubjectHistoryStore.open(path.with_name("absent.sqlite3"), max_page_count=PAGES)

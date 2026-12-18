@@ -106,7 +106,7 @@ def _receipt(transaction_id: str, event_id: str, sequence: int) -> PostcommitRec
 def _v2_store(tmp_path: Path, *, r18: bool = True, pages: int = PAGES) -> SubjectHistoryStore:
     store = SubjectHistoryStore.create(
         _private_dir(tmp_path) / "subject_history.sqlite3",
-        subject_id="hiori",
+        subject_id="suzka",
         journal_lineage_id="lineage-1",
         max_page_count=pages,
         r18_enabled=r18,
@@ -340,7 +340,7 @@ def test_prepared_aborted_and_provisional_stores_migrate(tmp_path: Path) -> None
 
     provisional = SubjectHistoryStore.create(
         _private_dir(tmp_path / "provisional") / "subject_history.sqlite3",
-        subject_id="hiori", journal_lineage_id="lineage-1", max_page_count=PAGES,
+        subject_id="suzka", journal_lineage_id="lineage-1", max_page_count=PAGES,
     )
     provisional_path = provisional.path
     provisional.close()
@@ -459,7 +459,7 @@ def test_a_v2_store_requires_migration_and_startup_names_it(tmp_path: Path) -> N
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with pytest.raises(HistoryAdoptionError, match="v2.*history_migration"):
-            open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
+            open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
 
@@ -1040,14 +1040,14 @@ def test_startup_with_records_while_r18_is_disabled_starts_switched_off(
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with caplog.at_level("WARNING", logger="hiori.r16.history_adoption"):
-            switched_off = open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
+            switched_off = open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
         assert [r.getMessage() for r in caplog.records].count("R18_RECORDS_PRESENT_BUT_DISABLED") == 1
         with pytest.raises(HistoryStoreRecordsDisabled):
             _prepare(switched_off, _steps(chain)[1])
         switched_off.close()
         caplog.clear()
         with caplog.at_level("WARNING", logger="hiori.r16.history_adoption"):
-            reopened = open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES, r18_enabled=True)  # type: ignore[arg-type]
+            reopened = open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES, r18_enabled=True)  # type: ignore[arg-type]
         assert caplog.records == []
         reopened.close()
     finally:
@@ -1070,7 +1070,7 @@ def test_startup_names_the_migration(tmp_path: Path) -> None:
     history_adoption.adopted_history_baseline = lambda inspection: object()  # type: ignore[assignment]
     try:
         with pytest.raises(HistoryAdoptionError, match="history_migration"):
-            open_or_create_store(Journal(), path, subject_id="hiori", max_page_count=PAGES)  # type: ignore[arg-type]
+            open_or_create_store(Journal(), path, subject_id="suzka", max_page_count=PAGES)  # type: ignore[arg-type]
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
     assert path.exists()  # never recreated
