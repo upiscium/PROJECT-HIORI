@@ -71,3 +71,12 @@ def test_a_history_store_created_under_the_old_project_name_is_still_the_same_su
                                  accepted_subject_ids=("ALSO-NOT-IT",))
     finally:
         history_adoption.adopted_history_baseline = original  # type: ignore[assignment]
+
+
+def test_the_pre_rename_entry_point_still_runs_the_renamed_server() -> None:
+    """A unit whose ExecStart is still ``python -m suzka.api.server`` must keep working after the code is renamed."""
+
+    import hiori.api.server as renamed
+    import suzka.api.server as legacy
+
+    assert legacy.main is renamed.main
