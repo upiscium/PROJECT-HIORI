@@ -2,7 +2,7 @@
 
     python -m hiori.learning.adapter_cli [--config PATH] COMMAND ...
 
-Run on the host in the directory that holds ``.hiori``, with the HIORI server STOPPED (the registry is a file the server
+Run on the host in the directory that holds ``.suzka``, with the HIORI server STOPPED (the registry is a file the server
 also writes).  The steps that move an adapter forward re-verify their evidence (lineage, the evaluation record) and
 refuse on anything missing or changed; none of them is reachable through the API or by the model (D9).
 

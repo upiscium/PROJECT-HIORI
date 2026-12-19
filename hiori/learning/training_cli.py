@@ -2,7 +2,7 @@
 
     python -m hiori.learning.training_cli [--config PATH] [--training-root DIR] COMMAND ...
 
-Run it in the directory that holds ``.hiori`` (like the server: relative paths resolve against the working
+Run it in the directory that holds ``.suzka`` (like the server: relative paths resolve against the working
 directory), with the HIORI server STOPPED: the memory store is opened as the server opens it (the same startup scrub of
 legacy private fields), and one training runner owns the jobs root.
 
@@ -55,7 +55,7 @@ from hiori.learning.training_job_store import ACTIVE, JobRefusal, JobState, JobS
 from hiori.learning.training_result import ResultRefusal, validate_result
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
-DEFAULT_TRAINING_ROOT: Final = ".hiori/training"
+DEFAULT_TRAINING_ROOT: Final = ".suzka/training"
 PROGRESS_SECONDS: Final = 5.0
 SOFT_RULE_AROUSAL: Final = 0.7  # the SLEEP selection rule (hiori/learning/sleep_consolidation.py), for the marker only
 SOFT_RULE_VALENCE: Final = 0.6

@@ -58,17 +58,17 @@ def _is_inside(path: Path, parent: Path) -> bool:
 
 def check_production_prefix(path: Path, *, repo: Path | None = None) -> Path:
     """Refuse a path that is, or is inside, a production location or the
-    repository's own ``.hiori``."""
+    repository's own ``.suzka``."""
 
     resolved = Path(os.path.realpath(path))
     for production in PRODUCTION_ROOTS:
         if _is_inside(resolved, Path(os.path.realpath(production))):
             raise GuardRefusal("PRODUCTION_PATH", str(production))
-    checkout = Path(os.path.realpath((repo or repo_root()) / ".hiori"))
+    checkout = Path(os.path.realpath((repo or repo_root()) / ".suzka"))
     if _is_inside(resolved, checkout):
         raise GuardRefusal("REPOSITORY_STATE_PATH", str(checkout))
     # The operator's own state directory, even when no journal exists there.
-    for home_state in {Path.home() / ".hiori", Path(os.path.realpath(Path.home() / ".hiori"))}:
+    for home_state in {Path.home() / ".suzka", Path(os.path.realpath(Path.home() / ".suzka"))}:
         if _is_inside(resolved, home_state):
             raise GuardRefusal("HOME_STATE_PATH", str(home_state))
     return resolved
@@ -81,7 +81,7 @@ def check_no_foreign_journal(path: Path) -> None:
 
     resolved = Path(os.path.realpath(path))
     for ancestor in (resolved, *resolved.parents):
-        for candidate in (ancestor / JOURNAL_NAME, ancestor / ".hiori" / JOURNAL_NAME):
+        for candidate in (ancestor / JOURNAL_NAME, ancestor / ".suzka" / JOURNAL_NAME):
             if os.path.lexists(candidate):
                 raise GuardRefusal("EXISTING_JOURNAL", str(candidate))
 

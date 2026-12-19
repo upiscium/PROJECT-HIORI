@@ -91,13 +91,13 @@ sudo -u hiori bash -lc 'set -a; source /etc/project-hiori/frontend.env; set +a; 
 
 `config.yaml` enables `subject_history` (IP-10b, #376 H2). The first clean
 startup after updating to it adopts the SubjectHistory store
-(`/opt/project-hiori/.hiori/private/subject_history/subject_history.sqlite3`)
+(`/opt/project-hiori/.suzka/private/subject_history/subject_history.sqlite3`)
 into the EventJournal **irreversibly**:
 
-- Back up the whole `/opt/project-hiori/.hiori/` directory before the first
+- Back up the whole `/opt/project-hiori/.suzka/` directory before the first
   startup on a version that enables it.
 - After adoption the store and the Journal are inseparable. Never delete
-  `.hiori/` (no `git clean -fdx`, no fresh re-clone in place), and never
+  `.suzka/` (no `git clean -fdx`, no fresh re-clone in place), and never
   restore one without the other.
 - Do not go back to a commit with `subject_history.enabled: false` after
   adoption; startup then fails closed.
@@ -115,7 +115,7 @@ of the production state instead:
 scripts/lab-from-production.sh --timeout 3600 -- python3 my_experiment.py
 ```
 
-The script copies `/opt/project-hiori/.hiori/` and `/etc/project-hiori/config.yaml`
+The script copies `/opt/project-hiori/.suzka/` and `/etc/project-hiori/config.yaml`
 into `/var/lib/hiori/lab/` and starts the deployed code there as a transient
 systemd unit (`hiori-lab-*`) on `127.0.0.1:8101`. It then runs the command with
 `HIORI_LAB_URL` set, and on exit stops the unit and deletes the copy (`--keep`

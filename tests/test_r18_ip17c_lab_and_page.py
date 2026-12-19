@@ -172,7 +172,7 @@ def test_the_lab_script_wires_r19_and_leaves_the_default_arguments_alone() -> No
 def test_r18_switches_the_lab_on_with_a_localhost_origin_and_a_relative_target(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     code, out, err, lab, prod = _run(tmp_path, capsys, "--r18", port="8123")
     assert (code, err) == (0, "")
-    assert out.splitlines() == ["8000", "r18_target=.hiori/private/r18/target.sqlite3"]
+    assert out.splitlines() == ["8000", "r18_target=.suzka/private/r18/target.sqlite3"]
     settings = load_settings(lab / "config.yaml")
     assert settings.r18.enabled is True
     assert settings.r18.approval_origins == ["http://localhost:8123"]
@@ -504,12 +504,12 @@ def test_recall_ledger_flag_switches_it_on_in_the_lab_only_with_files_inside_the
 def test_recall_ledger_flag_replaces_production_paths_with_lab_paths(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     code, _out, _err, lab, _prod = _run(
         tmp_path, capsys, "--recall-ledger",
-        recall_ledger={"path": "/opt/project-hiori/.hiori/x.sqlite3", "shadow_path": "../../prod/y.sqlite3"},
+        recall_ledger={"path": "/opt/project-hiori/.suzka/x.sqlite3", "shadow_path": "../../prod/y.sqlite3"},
     )
     assert code == 0
     settings = load_settings(lab / "config.yaml")
-    assert str(settings.recall_ledger.path).startswith(".hiori/private/recall_ledger/")
-    assert str(settings.recall_ledger.shadow_path).startswith(".hiori/private/recall_ledger/")
+    assert str(settings.recall_ledger.path).startswith(".suzka/private/recall_ledger/")
+    assert str(settings.recall_ledger.shadow_path).startswith(".suzka/private/recall_ledger/")
 
 
 def test_without_the_recall_ledger_flag_the_lab_keeps_it_off(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]

@@ -74,7 +74,7 @@ PROFILES: dict[str, Profile] = {
 }
 
 # (section, key) of every Path in the repository config the factory relocates;
-# each value stays under ``.hiori/`` in the subject root.
+# each value stays under ``.suzka/`` in the subject root.
 _PATH_KEYS = (
     ("memory", "persist_directory"),
     ("sleep", "dream_dataset_path"),

@@ -220,7 +220,7 @@ def test_configured_allowed_hosts_and_origins(tmp_path: Path) -> None:
     api = settings.api.model_copy(
         update={
             "allowed_hosts": ["hiori.lan"],
-            "allowed_origins": ["https://ui.hiori.lan"],
+            "allowed_origins": ["https://ui.suzka.lan"],
         }
     )
     built = create_app(settings.model_copy(update={"api": api}))
@@ -231,14 +231,14 @@ def test_configured_allowed_hosts_and_origins(tmp_path: Path) -> None:
 
 def _configured(app) -> None:  # type: ignore[no-untyped-def]
     assert _send(app, "GET", "/api/state/emotion", "hiori.lan:8080").status_code == 200
-    ok = _send(app, "POST", "/api/sleep/run", "hiori.lan", {"Origin": "https://ui.hiori.lan"})
+    ok = _send(app, "POST", "/api/sleep/run", "hiori.lan", {"Origin": "https://ui.suzka.lan"})
     assert ok.status_code == 200
     _refused(
         _send(app, "POST", "/api/sleep/run", "hiori.lan", {"Origin": "https://other.lan"}),
         Refusal.ORIGIN,
     )
     # a listed origin does not make its host an acceptable Host
-    _refused(_send(app, "GET", "/api/state/emotion", "ui.hiori.lan"), Refusal.HOST)
+    _refused(_send(app, "GET", "/api/state/emotion", "ui.suzka.lan"), Refusal.HOST)
 
 
 def test_config_validation_and_defaults() -> None:

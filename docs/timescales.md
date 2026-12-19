@@ -52,7 +52,7 @@ Belief と Motivation の時間減衰も同じ形で固定している(`test_no_
 ## 計測 CLI
 
 ```
-python -m hiori.runtime.timescale_report --state-dir <.hiori のコピー> [--json]
+python -m hiori.runtime.timescale_report --state-dir <.suzka のコピー> [--json]
 python -m hiori.runtime.timescale_report --wal-dir <state_wal のコピー>
 ```
 
@@ -72,7 +72,7 @@ python -m hiori.runtime.timescale_report --wal-dir <state_wal のコピー>
 
 ## 未確認
 
-- 本番の設定・状態(`/opt`、`/etc`、本番の `.hiori`)は読んでいない。表の「本番」は `config.yaml` と、設計ダイジェスト時点の設定の写し(`~/hiori-exp/prod-config.yaml`)に基づく。
+- 本番の設定・状態(`/opt`、`/etc`、本番の `.suzka`)は読んでいない。表の「本番」は `config.yaml` と、設計ダイジェスト時点の設定の写し(`~/hiori-exp/prod-config.yaml`)に基づく。
 - R15 / R16 ドライバが本番で有効かどうか。Goal / Commitment / 自己モデル / 物語の実際の更新頻度。
 - 運用者 API の `adopt_seed` / `rollback` が strength をどう変えるか(レート上限の対象外であることまでは確認)。
 - テスト・scripts・frontend 内の呼び出し(grep は `hiori/` のみ)。
