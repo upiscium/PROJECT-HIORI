@@ -1,7 +1,7 @@
 """IP-14a-1 / IP-16a-1 / IP-14b-1: the one-way SubjectHistory v1, v2 or v3 -> v4 migration.
 
 Human decision §11-1 (2026-11-16): the store never migrates by itself. An
-operator backs up ``.hiori/`` and runs::
+operator backs up ``.suzka/`` and runs::
 
     python -m hiori.r16.history_migration [--max-page-count N] /abs/path/subject_history.sqlite3
 

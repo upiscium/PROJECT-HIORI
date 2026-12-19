@@ -192,7 +192,7 @@ def open_or_create_store(
         )
     except HistoryStoreMigrationRequired as error:
         raise HistoryAdoptionError(
-            f"{error}; back up .hiori/ and run "
+            f"{error}; back up .suzka/ and run "
             "python -m hiori.r16.history_migration on it"
         ) from error
     except HistoryStoreUnavailable as error:

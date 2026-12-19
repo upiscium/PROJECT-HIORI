@@ -1647,12 +1647,12 @@ def test_missing_snapshot_returns_safe_configured_default(tmp_path: Path) -> Non
 
 def test_agent_state_config_is_explicit_and_pre_r04_config_uses_default() -> None:
     settings = load_settings(CONFIG_PATH)
-    assert settings.agent_state.path == Path(".hiori/agent_state.json")
+    assert settings.agent_state.path == Path(".suzka/agent_state.json")
 
     pre_r04 = settings.model_dump(mode="python")
     pre_r04.pop("agent_state")
     compatible = Settings.model_validate(pre_r04)
-    assert compatible.agent_state.path == Path(".hiori/agent_state.json")
+    assert compatible.agent_state.path == Path(".suzka/agent_state.json")
 
 
 def test_v0_migrates_strictly_to_v4(tmp_path: Path) -> None:

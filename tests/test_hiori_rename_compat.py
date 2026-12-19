@@ -80,3 +80,41 @@ def test_the_pre_rename_entry_point_still_runs_the_renamed_server() -> None:
     import suzka.api.server as legacy
 
     assert legacy.main is renamed.main
+
+
+def _path_fields(model: object, prefix: str = "") -> list[tuple[str, Path]]:
+    from pydantic import BaseModel
+
+    found: list[tuple[str, Path]] = []
+    for name in type(model).model_fields:
+        value = getattr(model, name)
+        if isinstance(value, Path):
+            found.append((prefix + name, value))
+        elif isinstance(value, BaseModel):
+            found.extend(_path_fields(value, f"{prefix}{name}."))
+    return found
+
+
+def test_every_default_state_path_is_still_under_the_old_data_directory() -> None:
+    """Regression (2026-12-19): the first rename moved the DEFAULT data directory to ``.hiori``.  A production config that spells out only some
+    sections then pointed the rest (chat_log, ...) at a new empty place, and the guard refused to start.  Until the data are moved (phase P2),
+    every default relative state path must stay under ``.suzka/`` so that a config naming only some sections cannot split the state."""
+
+    from hiori.config.settings import DEFAULT_CONFIG_PATH, load_settings
+
+    relative = [(name, path) for name, path in _path_fields(load_settings(DEFAULT_CONFIG_PATH))
+                if not path.is_absolute() and path.parts[:1] in ((".suzka",), (".hiori",))]
+    assert len(relative) >= 10
+    assert {path.parts[0] for _, path in relative} == {".suzka"}, [n for n, p in relative if p.parts[0] != ".suzka"]
+
+
+def test_a_config_that_names_only_some_state_paths_never_trips_the_guard(tmp_path: Path) -> None:
+    """The deployed shape: agent_state / event_journal / state_wal / subject_history / adapter_registry named under ``.suzka``, everything else
+    left to the defaults.  With only ``./.suzka`` on disk, the guard must stay silent."""
+
+    import hiori.api.server as server
+    from hiori.config.settings import DEFAULT_CONFIG_PATH, load_settings
+
+    (tmp_path / ".suzka").mkdir()
+    settings = load_settings(DEFAULT_CONFIG_PATH)
+    check_legacy_data_directory(server._configured_state_paths(settings), tmp_path)

@@ -410,7 +410,7 @@ def test_private_canaries_from_the_adapters_own_training_bundle(tmp_path: Path, 
     text = "\n".join(cli.lines)
     assert "private canaries: 1 from the adapter's training bundle" in text
     lineage_bundle = asked[0][1]
-    assert asked[0][0] == Path(".hiori/training") / "bundles" / str(lineage_bundle) and str(lineage_bundle).startswith("bundle-")  # the adapter's own
+    assert asked[0][0] == Path(".suzka/training") / "bundles" / str(lineage_bundle) and str(lineage_bundle).startswith("bundle-")  # the adapter's own
     assert "privacy     FAIL" in text and "pv-keys:canary" in text
     assert "祖母" not in text and leak not in text  # a count only: the span is never printed
     record = Path(next(line for line in cli.lines if line.startswith("evaluation ")).split(": ", 1)[1]).read_bytes()

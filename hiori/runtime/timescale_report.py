@@ -1,7 +1,7 @@
 """#487: read-only report of how much each Domain changed per event.
 
-    python -m hiori.runtime.timescale_report --state-dir COPY_OF/.hiori [--json]
-    python -m hiori.runtime.timescale_report --wal-dir COPY_OF/.hiori/private/state_wal
+    python -m hiori.runtime.timescale_report --state-dir COPY_OF/.suzka [--json]
+    python -m hiori.runtime.timescale_report --wal-dir COPY_OF/.suzka/private/state_wal
 
 Run it on a COPY of the state directory, never on the live one.  It only reads
 the retained StateWAL generations (``generations/*.jsonl``): every transition
@@ -457,8 +457,8 @@ def render_text(report: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     where = parser.add_mutually_exclusive_group(required=True)
-    where.add_argument("--state-dir", type=Path, help="a COPY of the .hiori directory")
-    where.add_argument("--wal-dir", type=Path, help="a COPY of .hiori/private/state_wal")
+    where.add_argument("--state-dir", type=Path, help="a COPY of the .suzka directory")
+    where.add_argument("--wal-dir", type=Path, help="a COPY of .suzka/private/state_wal")
     parser.add_argument("--json", action="store_true", help="print JSON instead of text")
     args = parser.parse_args(argv)
     wal_dir = args.wal_dir if args.wal_dir is not None else args.state_dir / WAL_RELATIVE_PATH

@@ -165,7 +165,7 @@ def test_absolute_source_paths_are_cwd_independent_and_pending_i2(
         cwd.mkdir()
         monkeypatch.chdir(cwd)
         results.append(admit_source_configuration(policy))
-        assert not (cwd / ".hiori").exists()
+        assert not (cwd / ".suzka").exists()
     assert results[0] == results[1]
     result = results[0]
     assert result.source_start_status == "SOURCE_START_BLOCKED_PENDING_I2"
@@ -396,7 +396,7 @@ def test_yaml_alias_or_duplicate_key_is_denied(
 @pytest.mark.parametrize(
     "replacement",
     [
-        ".hiori/relative.jsonl",
+        ".suzka/relative.jsonl",
         "/var/lib/../external/out.jsonl",
         "/tmp/foreign-source.jsonl",
         "/var//lib//project-hiori/file.jsonl",

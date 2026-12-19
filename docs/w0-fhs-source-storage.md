@@ -140,7 +140,7 @@ procedure must verify the expected state root, owner/mode, path ancestry,
 registered source identities, and required Journal/WAL/Chroma/Experience
 presence **before** allowing source constructors or systemd ownership
 changes. A missing/mismatching source must fail closed; do not silently
-initialize a new empty source or fall back to a legacy `.hiori` under an
+initialize a new empty source or fall back to a legacy `.suzka` under an
 arbitrary CWD.
 
 Any later migration requires separate explicit Human approval and at least:

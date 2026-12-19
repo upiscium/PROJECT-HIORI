@@ -156,7 +156,7 @@ def test_target_init_refuses_a_shared_directory(tmp_path: Path) -> None:
 
 
 def test_the_target_path_setting_defaults_under_private() -> None:
-    assert R18Settings().target_path == Path(".hiori/private/r18/target.sqlite3")
+    assert R18Settings().target_path == Path(".suzka/private/r18/target.sqlite3")
     assert R18Settings().enabled is False
 
 

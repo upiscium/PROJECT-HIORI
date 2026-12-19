@@ -157,7 +157,7 @@ def test_f15_x_1_a_covered_experience_fault_after_a_kill_is_quarantined_and_the_
         # (1) the damaged artifact is byte-preserved beside its origin
         quarantined = q.root.with_name(q.root.name + ".quarantine-" + q.epoch)
         assert_trees_equal(q.snapshot, tree_snapshot(quarantined))
-        manifest_path = session.subject.root / ".hiori" / "quarantine" / q.epoch / "manifest.json"
+        manifest_path = session.subject.root / ".suzka" / "quarantine" / q.epoch / "manifest.json"
         recorded = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert recorded["state"] == "COMMITTED" and recorded["participant_id"] == "memory.experience"
         assert q.transaction_id in recorded["transaction_ids"]
@@ -190,7 +190,7 @@ def test_f15_x_2_a_restored_copy_of_the_quarantined_tree_is_detected_blocks_and_
     session = q.session
     try:
         quarantined = q.root.with_name(q.root.name + ".quarantine-" + q.epoch)
-        qdir = session.subject.root / ".hiori" / "quarantine"
+        qdir = session.subject.root / ".suzka" / "quarantine"
         epochs_before = sorted(path.name for path in qdir.iterdir() if path.is_dir())
         assert epochs_before == [q.epoch]
         # CONTROL: an ordinary restart after the quarantine (nothing restored) serves again, so the
