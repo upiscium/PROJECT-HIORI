@@ -24,7 +24,7 @@
 # must already contain R23 (it is disabled by default there). Production config is only read.
 #
 # --recall-ledger switches the recall-event ledger (#489/#488) on in the LAB config only; its ledger and shadow files are inside
-# the lab directory (.hiori/private/recall_ledger/). Read them with `python -m hiori.runtime.retention_shadow --config LAB/config.yaml
+# the lab directory (.suzka/private/recall_ledger/). Read them with `python -m hiori.runtime.retention_shadow --config LAB/config.yaml
 # check|report|snapshot|shadow` (use --keep so the lab survives the run). Production config is only read.
 #
 # --r19 rehearses R19 before it is enabled in production. R19 on in the LAB
@@ -34,7 +34,7 @@
 #   GET http://127.0.0.1:PORT/api/r19/inbox/messages?context_id=...
 #     (the route exists only when r19 is enabled)
 #   Journal event types R19_WAKE_MATERIALIZE, R19_WAKE_CLAIM, R16_WAKE_REVIEW,
-#     R19_WAKE_COMPLETE (in the lab's .hiori journal)
+#     R19_WAKE_COMPLETE (in the lab's .suzka journal)
 # A lab keeps GPU memory like production (about 7.7 GB more). The production
 # config is only read. Without --r19 the lab is unchanged.
 #
@@ -109,10 +109,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-sudo cp -a "${PROD_ROOT}/.hiori" "${LAB}/.hiori"
-sudo rm -f "${LAB}/.hiori/.event_journal.jsonl.lock"
+sudo cp -a "${PROD_ROOT}/.suzka" "${LAB}/.suzka"
+sudo rm -f "${LAB}/.suzka/.event_journal.jsonl.lock"
 # A symlink in the copy could lead lab writes back out of it.
-LINKS="$(sudo find "${LAB}/.hiori" -type l -print -quit)"
+LINKS="$(sudo find "${LAB}/.suzka" -type l -print -quit)"
 if [[ -n "${LINKS}" ]]; then
   printf 'the state copy contains symlinks; refusing\n' >&2
   exit 1

@@ -55,7 +55,7 @@ def test_refuses_a_base_inside_production_before_creating_anything(path: str) ->
 
 
 def test_refuses_a_location_holding_an_existing_journal(tmp_path: Path) -> None:
-    existing = tmp_path / "someone" / ".hiori"
+    existing = tmp_path / "someone" / ".suzka"
     existing.mkdir(parents=True)
     (existing / "event_journal.jsonl").write_text("")
     assert refusal_code(guards.check_not_production, tmp_path / "someone" / "new") == "EXISTING_JOURNAL"
@@ -66,7 +66,7 @@ def test_refuses_a_location_holding_an_existing_journal(tmp_path: Path) -> None:
 
 
 def test_refuses_the_repository_state_directory() -> None:
-    assert refusal_code(guards.check_not_production, ROOT / ".hiori" / "lab") == "REPOSITORY_STATE_PATH"
+    assert refusal_code(guards.check_not_production, ROOT / ".suzka" / "lab") == "REPOSITORY_STATE_PATH"
 
 
 def test_refuses_forbidden_ports_and_non_loopback_hosts() -> None:
@@ -211,7 +211,7 @@ def test_profiles_set_plan_hold_receipts_and_the_r18_r19_sections(
         assert (subject.target_path.parent / "obligation.key").exists()
         assert oct(subject.target_path.parent.stat().st_mode & 0o777) == "0o700"
     else:
-        assert not (subject.root / ".hiori" / "private" / "r18").exists()
+        assert not (subject.root / ".suzka" / "private" / "r18").exists()
     assert settings.emotion.timer_enabled is False and settings.emotion.appraisal_response_rate == 1.0
     assert PROFILES[name].self_goal is (name == "S1")  # HD-22-4 (a)
 
@@ -263,7 +263,7 @@ def _lab_prepare():  # type: ignore[no-untyped-def]
 @pytest.mark.parametrize(
     "mutation",
     [None, ("event_journal", "path", "../escape.jsonl"), ("agent_state", "path", "/tmp/abs.json"),
-     ("agent_state", "path", "~/state.json"), ("state_wal", "directory", ".hiori/../../out")],
+     ("agent_state", "path", "~/state.json"), ("state_wal", "directory", ".suzka/../../out")],
 )
 def test_the_path_check_agrees_with_lab_prepare_on_samples(
     r20_base: Path, mutation: tuple[str, str, str] | None, capsys: pytest.CaptureFixture[str]
@@ -325,9 +325,9 @@ def test_the_harness_never_calls_the_approval_owner_and_stays_outside_hiori_stat
 
 def test_the_operators_own_state_directory_is_refused_even_without_a_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert refusal_code(guards.check_production_prefix, tmp_path / ".hiori" / "lab") == "HOME_STATE_PATH"
-    assert refusal_code(guards.resolve_base, tmp_path / ".hiori" / "base") == "HOME_STATE_PATH"
-    assert not (tmp_path / ".hiori").exists()
+    assert refusal_code(guards.check_production_prefix, tmp_path / ".suzka" / "lab") == "HOME_STATE_PATH"
+    assert refusal_code(guards.resolve_base, tmp_path / ".suzka" / "base") == "HOME_STATE_PATH"
+    assert not (tmp_path / ".suzka").exists()
 
 
 def test_an_unparsable_approval_origin_port_is_a_guard_refusal(r20_base: Path) -> None:

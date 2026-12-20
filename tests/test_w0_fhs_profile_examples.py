@@ -241,7 +241,7 @@ finally:
         )
         assert run.returncode == 0, run.stderr
         results.append(json.loads(run.stdout))
-        assert not (work_dir / ".hiori").exists()
+        assert not (work_dir / ".suzka").exists()
 
     expected_path = tmp_path / "isolated-state/journal/event_journal.jsonl"
     assert len(results) == 2 and results[0] == results[1]

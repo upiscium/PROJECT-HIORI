@@ -93,7 +93,7 @@ state_wal:
 conversation_trace:
   # #417: the subject's short-term trace of recent Chat turns. Enabling it
   # moves AgentState to V11 one way; disabling it again later freezes the
-  # trace. Back up .hiori/ before enabling.
+  # trace. Back up .suzka/ before enabling.
   enabled: false
   base_stability_hours: 1.0
   surprise_gain: 2.0

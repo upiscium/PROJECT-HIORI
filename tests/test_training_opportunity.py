@@ -204,5 +204,5 @@ def test_the_api_route_reports_the_same_and_is_read_only(tmp_path: Path, monkeyp
         assert body["ready"] is False and "FEW_NEW_EPISODES" in body["blockers"]
         assert body["min_new_episodes"] == 20 and body["min_idle_minutes"] == 30 and body["training_job_active"] is False
         assert body["job_state_known"] is True and body["gpu_enough"] is None and body["last_training_utc"] is None
-        assert not (tmp_path / ".hiori" / "training").exists()  # looking creates no training root and no job store
+        assert not (tmp_path / ".suzka" / "training").exists()  # looking creates no training root and no job store
         assert client.post("/api/training/opportunity").status_code == 405

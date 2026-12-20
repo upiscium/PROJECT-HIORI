@@ -328,11 +328,11 @@ class RuntimeSettings(StrictBaseModel):
 
 
 class AgentStateSettings(StrictBaseModel):
-    path: Path = Path(".hiori/agent_state.json")
+    path: Path = Path(".suzka/agent_state.json")
 
 
 class EventJournalSettings(StrictBaseModel):
-    path: Path = Path(".hiori/event_journal.jsonl")
+    path: Path = Path(".suzka/event_journal.jsonl")
     max_bytes: int = Field(default=1_048_576, gt=0)
     # Deprecated (#381 D2 P2): retention is by time and compaction. Kept for
     # compatibility; it no longer deletes segments.
@@ -477,7 +477,7 @@ class R18Settings(StrictBaseModel):
     # IP-16a (#411 D1 §3-5, Human decision §8-2): the fixed target and its
     # obligation secret (``obligation.key`` in the same private directory).
     # Only ``python -m hiori.r18.target_init`` creates them; startup never does.
-    target_path: Path = Path(".hiori/private/r18/target.sqlite3")
+    target_path: Path = Path(".suzka/private/r18/target.sqlite3")
     # IP-17a (#411 D1 r7 §3a, HD-16 (a)): each forward Intent's approval
     # window; an unclaimed Intent closes at its end with no event.
     approval_window_seconds: StrictInt = Field(default=3600, ge=600, le=86_400)
@@ -580,7 +580,7 @@ class SubjectHistorySettings(StrictBaseModel):
     """
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/subject_history/subject_history.sqlite3")
+    path: Path = Path(".suzka/private/subject_history/subject_history.sqlite3")
     # SQLite page cap.  #376 D1-9 (Human-approved 2026-11-14): 65536 pages,
     # 256 MiB when the SQLite page size is the usual 4096 bytes.
     # IP-14a: an empty v2 store already takes 66 pages; IP-14b-1: v4, 99.
@@ -598,7 +598,7 @@ class ChatLogSettings(StrictBaseModel):
     or learning. The default lets deployments without this section start.
     """
 
-    path: Path = Path(".hiori/private/chat_log/chat_log.sqlite3")
+    path: Path = Path(".suzka/private/chat_log/chat_log.sqlite3")
 
 
 class ChatTurnSettings(StrictBaseModel):
@@ -608,7 +608,7 @@ class ChatTurnSettings(StrictBaseModel):
     only (no message or reply text); a turn's reply is read from the memory store by the committed episode id."""
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/chat_turns/chat_turns.sqlite3")
+    path: Path = Path(".suzka/private/chat_turns/chat_turns.sqlite3")
     # How long a FINISHED turn stays addressable by its request_id (it is also the window in which a resend is recognised).
     retention_days: StrictInt = Field(default=30, ge=1, le=3650)
 
@@ -620,7 +620,7 @@ class DelegationSettings(StrictBaseModel):
     ids, states, times and the Human's own short label, never anything the model said, and firing never calls the model."""
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/delegation/delegation.sqlite3")
+    path: Path = Path(".suzka/private/delegation/delegation.sqlite3")
     poll_seconds: StrictFloat = Field(default=1.0, ge=0.05, le=60)
 
 
@@ -633,7 +633,7 @@ class DelegationWatchSettings(StrictBaseModel):
     content is never read for meaning: only exists / mtime / size / sha256 (hashing capped at ``max_hash_bytes``)."""
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/delegation/watch.sqlite3")
+    path: Path = Path(".suzka/private/delegation/watch.sqlite3")
     roots: list[Path] = Field(default_factory=list, max_length=16)
     per_watch_cap: StrictInt = Field(default=5, ge=1, le=1000)
     global_cap: StrictInt = Field(default=20, ge=1, le=10_000)
@@ -656,7 +656,7 @@ class DelegationSubAgentSettings(StrictBaseModel):
     Results are never handed to the subject."""
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/delegation/subagent.sqlite3")
+    path: Path = Path(".suzka/private/delegation/subagent.sqlite3")
     max_concurrent: StrictInt = Field(default=1, ge=1, le=4)
     max_output_bytes: StrictInt = Field(default=16 * 1024, ge=256, le=1024 * 1024)
 
@@ -668,14 +668,14 @@ class RecallLedgerSettings(StrictBaseModel):
     message text).  The shadow file holds reason-coded scores that nothing reads back into retrieval or ranking."""
 
     enabled: StrictBool = False
-    path: Path = Path(".hiori/private/recall_ledger/recall_ledger.sqlite3")
-    shadow_path: Path = Path(".hiori/private/recall_ledger/retention_shadow.sqlite3")
+    path: Path = Path(".suzka/private/recall_ledger/recall_ledger.sqlite3")
+    shadow_path: Path = Path(".suzka/private/recall_ledger/retention_shadow.sqlite3")
     # Hard size cap of each file in SQLite pages (4096 bytes): at the cap writes fail and are logged, never retried.
     max_page_count: StrictInt = Field(default=65_536, ge=128, le=2_147_483_646)
 
 
 class StateWALSettings(StrictBaseModel):
-    directory: Path = Path(".hiori/private/state_wal")
+    directory: Path = Path(".suzka/private/state_wal")
 
 
 class ValueSeedSettings(StrictBaseModel):

@@ -1,8 +1,8 @@
 """Refuse to start a fresh subject next to the pre-rename data directory.
 
-The project was renamed (SUZKA -> HIORI) and the default data directory changed from ``.suzka`` to ``.hiori``.  A deployment whose
-state still lives in ``./.suzka`` but whose config points at ``./.hiori`` would otherwise start with EMPTY stores and quietly become a
-brand-new subject.  The data directory is moved by the operator (stop the service, ``mv .suzka .hiori``), never by the code.
+The project was renamed (SUZKA -> HIORI).  The default data directory is STILL ``.suzka``: it changes to ``.hiori`` together with the
+operator moving the data (the rename runbook, phase P2).  A deployment whose state lives in ``./.suzka`` but whose config (or a default
+that was changed too early) points at ``./.hiori`` would otherwise start with EMPTY stores and quietly become a brand-new subject.  The data directory is moved by the operator (stop the service, ``mv .suzka .hiori``), never by the code.
 """
 
 from __future__ import annotations

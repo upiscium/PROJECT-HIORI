@@ -3,7 +3,7 @@
 IP-10b: the repository ``config.yaml`` (which the running service reads)
 enables SubjectHistory at a repository-relative path.  Tests load that file
 for unrelated reasons; they must never adopt or touch a store in the
-checkout's ``.hiori``.  A test that loads ``config.yaml`` without relocating
+checkout's ``.suzka``.  A test that loads ``config.yaml`` without relocating
 ``subject_history.path`` therefore runs as if SubjectHistory were disabled.
 Tests of SubjectHistory itself set an absolute temporary path explicitly.
 
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECKOUT_HISTORY = ROOT / ".hiori" / "private" / "subject_history"
+CHECKOUT_HISTORY = ROOT / ".suzka" / "private" / "subject_history"
 
 
 @pytest.fixture(autouse=True)

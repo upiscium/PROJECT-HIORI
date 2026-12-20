@@ -43,7 +43,7 @@ from pydantic import BaseModel
 from hiori.config.settings import load_settings
 
 # The lab target when the production config does not name one (R18Settings).
-DEFAULT_R18_TARGET = ".hiori/private/r18/target.sqlite3"
+DEFAULT_R18_TARGET = ".suzka/private/r18/target.sqlite3"
 
 
 def _paths(value: Any, where: str):  # type: ignore[no-untyped-def]
@@ -114,8 +114,8 @@ def _chat_turns_overrides(raw: dict[str, Any]) -> None:
 
 
 # Where a lab's recall ledger and shadow files live: inside the lab directory (the lab server runs with it as its working directory).
-LAB_RECALL_LEDGER_PATH = ".hiori/private/recall_ledger/recall_ledger.sqlite3"
-LAB_RECALL_SHADOW_PATH = ".hiori/private/recall_ledger/retention_shadow.sqlite3"
+LAB_RECALL_LEDGER_PATH = ".suzka/private/recall_ledger/recall_ledger.sqlite3"
+LAB_RECALL_SHADOW_PATH = ".suzka/private/recall_ledger/retention_shadow.sqlite3"
 
 
 def _recall_ledger_overrides(raw: dict[str, Any]) -> None:
