@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -18,7 +19,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from hiori.r16.decision_issuer import DecisionIssueStatus
-from hiori.r16.history_reader import SubjectHistoryReader
+from hiori.r16.history_reader import HeadBlockReason, SubjectHistoryReader
 from hiori.r16.history_records import (
     MAX_CHALLENGES_PER_INTENT,
     ApprovalExpirationV1,
@@ -115,7 +116,16 @@ def _approval_events(state) -> int:  # type: ignore[no-untyped-def]
 
 
 def _adopted(state, record_type):  # type: ignore[no-untyped-def]
-    found = SubjectHistoryReader(state.event_journal, state.subject_history_store).adopted_records()
+    # UNRESOLVED_OPERATION is the reader's TRANSIENT block (a transaction prepared in the Journal whose SQLite row is not there
+    # yet, i.e. an operation in flight; ``history_attestation._TRANSIENT_BLOCKS``).  A poller that reads while the executor is
+    # mid-operation used to fail on it (#520, test_a_lost_callback_is_found_by_the_slow_backstop_scan under load).  Wait for it
+    # to resolve, with a deadline; any other block, and an operation that never resolves, still fail.
+    deadline = time.monotonic() + 30.0
+    while True:
+        found = SubjectHistoryReader(state.event_journal, state.subject_history_store).adopted_records()
+        if found.blocked is not HeadBlockReason.UNRESOLVED_OPERATION or time.monotonic() >= deadline:
+            break
+        time.sleep(0.02)
     assert found.blocked is None
     return [item.record for item in found.records if type(item.record) is record_type]
 
