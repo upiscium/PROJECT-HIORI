@@ -1,20 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAllowed, safeBackendPath } from "@/lib/admin-proxy-path";
 
-const BACKEND_URL = process.env.KAGYA_BACKEND_URL ?? "http://127.0.0.1:8000";
-const ADMIN_TOKEN = process.env.KAGYA_ADMIN_TOKEN;
+const BACKEND_URL = process.env.HIORI_BACKEND_URL ?? process.env.SUZKA_BACKEND_URL ?? "http://127.0.0.1:8000";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
-
-const ALLOWED_ROUTES = [
-  { method: "GET", pattern: /^state\/emotion$/ },
-  { method: "GET", pattern: /^memory\/search$/ },
-  { method: "GET", pattern: /^memory\/episodes\/[^/]+$/ },
-  { method: "GET", pattern: /^memory\/semantic\/[^/]+$/ },
-  { method: "POST", pattern: /^chat\/debug$/ },
-  { method: "POST", pattern: /^sleep\/run$/ },
-  { method: "GET", pattern: /^adapters$/ },
-  { method: "POST", pattern: /^adapters\/[^/]+\/(evaluate|trial|approve|activate|reject)$/ },
-];
 
 export async function GET(request: NextRequest, context: RouteContext) {
   return proxyAdminRequest(request, context);
@@ -25,13 +14,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
 }
 
 async function proxyAdminRequest(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  if (!ADMIN_TOKEN) {
-    return NextResponse.json({ detail: "KAGYA_ADMIN_TOKEN is not configured" }, { status: 503 });
-  }
-
   const { path } = await context.params;
-  const backendPath = path.join("/");
-  if (!isAllowed(request.method, backendPath)) {
+  const backendPath = safeBackendPath(path, request.nextUrl.pathname);
+  if (backendPath === null || !isAllowed(request.method, backendPath)) {
     return NextResponse.json({ detail: "Admin proxy route is not allowed" }, { status: 404 });
   }
 
@@ -42,9 +27,9 @@ async function proxyAdminRequest(request: NextRequest, context: RouteContext): P
     method: request.method,
     headers: {
       "Content-Type": request.headers.get("Content-Type") ?? "application/json",
-      "X-KAGYA-Admin-Token": ADMIN_TOKEN,
     },
     body,
+    redirect: "manual",
   });
 
   return new NextResponse(response.body, {
@@ -54,6 +39,3 @@ async function proxyAdminRequest(request: NextRequest, context: RouteContext): P
   });
 }
 
-function isAllowed(method: string, path: string): boolean {
-  return ALLOWED_ROUTES.some((route) => route.method === method && route.pattern.test(path));
-}

@@ -2,24 +2,24 @@
 
 ## Goal
 
-Expose PROJECT-KAGYA runtime, memory, sleep, and adapter controls through FastAPI while preserving debug/normal data boundaries.
+Expose PROJECT-HIORI runtime, memory, sleep, and adapter controls through FastAPI while preserving debug/normal data boundaries.
 
 ## Target Files
 
-- `kagya/api/server.py`
-- `kagya/api/dependencies.py`
-- `kagya/api/schemas/__init__.py`
-- `kagya/api/schemas/chat.py`
-- `kagya/api/schemas/debug.py`
-- `kagya/api/schemas/memory.py`
-- `kagya/api/schemas/adapter.py`
-- `kagya/api/schemas/sleep.py`
-- `kagya/api/routes/__init__.py`
-- `kagya/api/routes/chat.py`
-- `kagya/api/routes/debug.py`
-- `kagya/api/routes/memory.py`
-- `kagya/api/routes/sleep.py`
-- `kagya/api/routes/adapters.py`
+- `hiori/api/server.py`
+- `hiori/api/dependencies.py`
+- `hiori/api/schemas/__init__.py`
+- `hiori/api/schemas/chat.py`
+- `hiori/api/schemas/debug.py`
+- `hiori/api/schemas/memory.py`
+- `hiori/api/schemas/adapter.py`
+- `hiori/api/schemas/sleep.py`
+- `hiori/api/routes/__init__.py`
+- `hiori/api/routes/chat.py`
+- `hiori/api/routes/debug.py`
+- `hiori/api/routes/memory.py`
+- `hiori/api/routes/sleep.py`
+- `hiori/api/routes/adapters.py`
 
 ## Endpoint Requirements
 

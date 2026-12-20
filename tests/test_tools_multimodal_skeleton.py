@@ -1,14 +1,13 @@
 from pathlib import Path
-import os
 
 from fastapi.testclient import TestClient
 
-from kagya.api.server import create_app
-from kagya.config import Settings, load_settings
-from kagya.learning import AdapterRegistry
-from kagya.memory import DualMemorySystem
-from kagya.models import DummyProvider
-from kagya.tools import (
+from hiori.api.server import create_app
+from hiori.config import Settings, load_settings
+from hiori.learning import AdapterRegistry
+from hiori.memory import DualMemorySystem
+from hiori.models import DummyProvider
+from hiori.tools import (
     ToolDefinition,
     ToolExecutionRequest,
     ToolExecutor,
@@ -19,27 +18,28 @@ from kagya.tools import (
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
-ADMIN_TOKEN = "test-admin-token"
 
 
 def test_chat_request_accepts_empty_attachments(tmp_path: Path) -> None:
-    response = _client(tmp_path).post(
-        "/api/chat",
-        json={"message": "hello", "attachments": [], "debug": False},
-    )
+    with _client(tmp_path) as client:
+        response = client.post(
+            "/api/chat",
+            json={"message": "hello", "attachments": [], "debug": False},
+        )
 
     assert response.status_code == 200
 
 
 def test_chat_request_rejects_non_empty_attachments_with_clear_v1_message(tmp_path: Path) -> None:
-    response = _client(tmp_path).post(
-        "/api/chat",
-        json={
-            "message": "hello",
-            "attachments": [{"type": "image", "url": "file:///tmp/image.png"}],
-            "debug": False,
-        },
-    )
+    with _client(tmp_path) as client:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "hello",
+                "attachments": [{"type": "image", "url": "file:///tmp/image.png"}],
+                "debug": False,
+            },
+        )
 
     assert response.status_code == 422
     assert "schema-only" in response.json()["detail"]
@@ -47,15 +47,15 @@ def test_chat_request_rejects_non_empty_attachments_with_clear_v1_message(tmp_pa
 
 
 def test_debug_chat_rejects_non_empty_attachments_with_clear_v1_message(tmp_path: Path) -> None:
-    response = _client(tmp_path).post(
-        "/api/chat/debug",
-        headers={"X-KAGYA-Admin-Token": ADMIN_TOKEN},
-        json={
-            "message": "hello",
-            "attachments": [{"type": "image", "url": "file:///tmp/image.png"}],
-            "debug": True,
-        },
-    )
+    with _client(tmp_path) as client:
+        response = client.post(
+            "/api/chat/debug",
+            json={
+                "message": "hello",
+                "attachments": [{"type": "image", "url": "file:///tmp/image.png"}],
+                "debug": True,
+            },
+        )
 
     assert response.status_code == 422
     assert "schema-only" in response.json()["detail"]
@@ -112,7 +112,6 @@ def test_tool_registry_rejects_unapproved_generated_registration() -> None:
 
 def _client(tmp_path: Path) -> TestClient:
     settings = _settings(tmp_path)
-    os.environ["KAGYA_TEST_ADMIN_TOKEN"] = ADMIN_TOKEN
     app = create_app(settings)
     app.state.model_provider = DummyProvider()
     app.state.memory_system = DualMemorySystem(settings)
@@ -138,6 +137,14 @@ def _settings(tmp_path: Path) -> Settings:
                     "eval_sets": [],
                 }
             ),
-            "api": settings.api.model_copy(update={"admin_token_env": "KAGYA_TEST_ADMIN_TOKEN"}),
+            "agent_state": settings.agent_state.model_copy(
+                update={"path": tmp_path / "agent_state.json"}
+            ),
+            "event_journal": settings.event_journal.model_copy(
+                update={"path": tmp_path / "event_journal.jsonl"}
+            ),
+            "state_wal": settings.state_wal.model_copy(
+                update={"directory": tmp_path / "private" / "state_wal"}
+            ),
         }
     )

@@ -19,10 +19,16 @@ wheels/
 .env
 
 # Runtime artifacts
-.kagya/
+.suzka/
+.hiori/
+/.worktrees/
+
+# local config
+*.local.yaml
 
 # Frontend
 frontend/node_modules/
 frontend/.next/
+frontend/.env*
 frontend/out/
 frontend/coverage/

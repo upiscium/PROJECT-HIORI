@@ -6,10 +6,10 @@ Implement safe adapter lifecycle management and score-based evaluation gates.
 
 ## Target Files
 
-- `kagya/learning/__init__.py`
-- `kagya/learning/adapter_registry.py`
-- `kagya/learning/adapter_evaluator.py`
-- `kagya/learning/eval_sets.py`
+- `hiori/learning/__init__.py`
+- `hiori/learning/adapter_registry.py`
+- `hiori/learning/adapter_evaluator.py`
+- `hiori/learning/eval_sets.py`
 - `tests/test_adapter_registry.py`
 - `tests/test_adapter_evaluator.py`
 

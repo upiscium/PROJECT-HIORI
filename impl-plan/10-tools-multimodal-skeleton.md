@@ -6,12 +6,12 @@ Prepare schema and extension points for later tool execution and multimodal supp
 
 ## Target Files
 
-- `kagya/tools/__init__.py`
-- `kagya/tools/tool_schema.py`
-- `kagya/tools/tool_registry.py`
-- `kagya/tools/tool_executor.py`
-- `kagya/tools/tool_sandbox.py`
-- `kagya/tools/tool_generator.py`
+- `hiori/tools/__init__.py`
+- `hiori/tools/tool_schema.py`
+- `hiori/tools/tool_registry.py`
+- `hiori/tools/tool_executor.py`
+- `hiori/tools/tool_sandbox.py`
+- `hiori/tools/tool_generator.py`
 - API chat schemas that include `attachments`.
 
 ## Tool Skeleton Requirements

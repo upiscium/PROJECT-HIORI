@@ -1,0 +1,192 @@
+# W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
+# This file is an example for /etc/project-hiori/config.yaml.
+# Evaluation inputs must be installed and verified before evaluation.
+# Repository development/dummy model defaults remain; no production activation.
+project:
+  name: PROJECT-HIORI
+  environment: development
+model:
+  primary_id: google/gemma-4-E4B
+  fallback_id: google/gemma-4-E2B
+  provider: dummy
+  device: auto
+  dtype: auto
+  load_in_4bit: true
+generation:
+  max_new_tokens: 512
+  temperature: 0.7
+  top_p: 0.95
+  do_sample: true
+emotion:
+  baseline_surprisal: 1.0
+  high_emotion_threshold: 0.75
+  decay_rate: 0.05
+memory:
+  persist_directory: /var/lib/project-hiori/chroma
+  db1_collection: hippocampus
+  db2_collection: cortex
+  db1_top_k: 5
+  db2_top_k: 5
+  embedding_model_id: sentence-transformers/all-MiniLM-L6-v2
+  default_record_type: episodic
+working_memory:
+  item_capacity: 32
+  projection_max_bytes: 2048
+sleep:
+  enabled: true
+  dream_dataset_path: /var/lib/project-hiori/dreams/dream_dataset.jsonl
+  min_emotion_score: 0.75
+  max_episodes_per_cycle: 100
+qlora:
+  output_dir: /var/lib/project-hiori/adapters
+  dry_run: true
+  r: 16
+  alpha: 32
+  lora_alpha: 32
+  dropout: 0.05
+  lora_dropout: 0.05
+  learning_rate: 0.0002
+  num_train_epochs: 1
+  max_steps: 10
+adapter_registry:
+  path: /var/lib/project-hiori/adapter_registry.json
+  eval_result_dir: /var/lib/project-hiori/eval_results
+  eval_sets:
+  - /usr/share/project-hiori/eval_sets/default.json
+  trial_threshold: 0.8
+  reject_threshold: 0.4
+  allowed_states:
+  - candidate
+  - trial_active
+  - approved
+  - active
+  - rejected
+  - archived
+  manual_approval_required: true
+api:
+  host: 127.0.0.1
+  port: 8000
+  cors_origins:
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+  # Optional Origin/Host guard (default: empty). Host: IP literals, localhost and
+  # these names; Origin: same authority as Host, these origins and cors_origins.
+  allowed_hosts: []
+  allowed_origins: []
+frontend:
+  base_url: http://localhost:3000
+  api_base_url: http://127.0.0.1:8000
+runtime:
+  queue_capacity: 64
+agent_state:
+  path: /var/lib/project-hiori/agent_state.json
+event_journal:
+  path: /var/lib/project-hiori/journal/event_journal.jsonl
+  max_bytes: 1048576
+  retained_files: 4  # deprecated: no longer deletes segments (IP-4a)
+  retention_days: 30
+  # Limits over live bytes (active + rotated; archives not counted, IP-4b).
+  max_total_bytes: 75497472  # 72 MiB: hard limit, no new events above it
+  soft_band_bytes: 16777216  # 16 MiB: above max - band, cognition only
+state_wal:
+  directory: /var/lib/project-hiori/state_wal
+conversation_trace:
+  # #417: the subject's short-term trace of recent Chat turns. Enabling it
+  # moves AgentState to V11 one way; disabling it again later freezes the
+  # trace. Back up .suzka/ before enabling.
+  enabled: false
+  base_stability_hours: 1.0
+  surprise_gain: 2.0
+  recall_gain: 0.5
+  double_recall_gain: 2.0
+  max_stability_hours: 168.0
+  forget_below: 0.2
+  verbatim_above: 0.5
+  max_items_per_context: 20
+  max_rendered_bytes: 4096
+prompt_composition:
+  # #500 slice 3b-1: shape only; nothing reads this section yet. Default mode
+  # legacy. Modes other than legacy require conversation_trace.enabled and
+  # history_window <= conversation_trace.max_items_per_context. No AgentState
+  # impact from this section. All values below are provisional defaults.
+  mode: legacy  # legacy | chat_roles | chat_roles_split
+  history_window: 20  # 0..64 (#516: 6 lost the first-stated options by ~turn 8; 20 recalled 5/5 at filler 10, no measurable change in question rate, length, latency or VRAM)
+  max_history_bytes: 32768  # 0..16777216
+  max_state_block_bytes: 32768  # 0..16777216
+  evidence_top_k: 3  # 1..50, null = no limit
+  evidence_item_max_chars: 200  # 20..2000, null = no limit
+chat_log:
+  # Display-only Chat transcript (never read by the runtime).
+  path: /var/lib/project-hiori/chat_log/chat_log.sqlite3
+chat_turns:
+  # R23 (#546): durable asynchronous chat turns.  OFF by default; the index holds
+  # ids, states and digests only (no message or reply text).
+  enabled: false
+  path: /var/lib/project-hiori/chat_turns/chat_turns.sqlite3
+  retention_days: 30
+recall_ledger:
+  # #489/#488 first slice: recall-event ledger (ids and ranks only) and a shadow retention score.  OFF by default.
+  enabled: false
+  path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
+  shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
+  max_page_count: 65536
+subject_history:
+  # IP-10b (#376 H2, Human-approved 2026-11-14): one-way adoption at the next
+  # clean startup.  Rows are never deleted; at max_page_count every later
+  # Decision HOLDs with HISTORY_CAPACITY.  Disabling afterwards fails closed.
+  enabled: true
+  path: /var/lib/project-hiori/subject_history/subject_history.sqlite3
+  max_page_count: 65536  # 256 MiB with SQLite's usual 4096-byte pages (#376 D1-9, Human-approved)
+# IP-14a (#411 §1, HP-6): governed Actions (R18 / R17 records) and Wakes /
+# Outbox (R19). Off in production until HP-6.
+r18:
+  enabled: false
+  # Created only by `python -m hiori.r18.target_init` (IP-16a).
+  target_path: /var/lib/project-hiori/r18/target.sqlite3
+r19:
+  enabled: false
+delegation:
+  # #430 S1: Human-registered one-shot Trigger -> notification row.  OFF: no thread, no file.
+  enabled: false
+  path: /var/lib/project-hiori/delegation/delegation.sqlite3
+  poll_seconds: 1.0
+delegation_watch:
+  # #430 S3: read-only local file Watcher -> notification row (needs delegation.enabled).  OFF: no file.
+  enabled: false
+  path: /var/lib/project-hiori/delegation/watch.sqlite3
+  roots: []
+delegation_subagent:
+  # #430 S4: read-only stub SubAgent -> stored CANDIDATE rows (needs delegation.enabled).  OFF: no file.
+  enabled: false
+  path: /var/lib/project-hiori/delegation/subagent.sqlite3
+# IP-11 (#379): the subject's own Goal proposal from an INTEREST Motivation.
+# Inert until the one-time operator activation (POST /api/r16/self-goal/activate).
+self_goal:
+  min_strength: 0.15
+  per_incarnation: 3
+  per_day: 3
+  stale_after_hours: 24
+
+values:
+  seeds:
+  - value_id: care
+    name: care
+    scope: subject
+    polarity: 1
+    strength: 0.8
+    confidence: 0.8
+    stability: 0.8
+    allowed_update_rate: 0.05
+  - value_id: honesty
+    name: honesty
+    scope: subject
+    polarity: 1
+    strength: 0.8
+    confidence: 0.8
+    stability: 0.85
+    allowed_update_rate: 0.04
+  conflicts:
+  - conflict_id: compassionate-honesty
+    name: compassionate-honesty
+    left_value_id: care
+    right_value_id: honesty

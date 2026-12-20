@@ -6,11 +6,11 @@ Define the model provider interface, implement a deterministic `DummyProvider`, 
 
 ## Target Files
 
-- `kagya/models/__init__.py`
-- `kagya/models/base.py`
-- `kagya/models/model_loader.py`
-- `kagya/models/dummy_provider.py`
-- `kagya/models/transformers_provider.py`
+- `hiori/models/__init__.py`
+- `hiori/models/base.py`
+- `hiori/models/model_loader.py`
+- `hiori/models/dummy_provider.py`
+- `hiori/models/transformers_provider.py`
 
 ## Implementation Requirements
 
