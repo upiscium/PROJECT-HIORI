@@ -155,7 +155,7 @@ from experiments.r20.model_config import (
     model_digest,
     validate_config_overrides,
 )
-from experiments.r20.provider import r15_protocol_script
+from experiments.r20.provider import S0_TARGET, r15_protocol_script
 from experiments.r20.recording_provider import assembly_numbers, model_input_text, read_calls
 from experiments.r20.s0 import S0Session
 from hiori.r15.qualified_proposal import prior_referents
@@ -714,6 +714,7 @@ def _one_run(
         evidence_item_max_chars=getattr(args, "evidence_item_max_chars", None),
         config_overrides=_overrides(args),
         header_variant=header_variant.check_preset(getattr(args, "header_variant", None)),
+        e2_target=getattr(args, "e2_target", None) or S0_TARGET,
         **({} if alloc is None else {"alloc_conf": alloc[0], "empty_cache": alloc[1]}),
     )
     fixture = model is None
@@ -1569,6 +1570,8 @@ def parser() -> argparse.ArgumentParser:
                           "default: the repository config).  A non-legacy mode enables conversation_trace automatically; the subject runs "
                           "the real production main_loop path (not the lab adapters); not with --bare-chat / --chat-roles; single runs only "
                           "(the compose matrix C0..C9 sets it per condition)")
+    top.add_argument("--e2-target", choices=["A", "B"], default=None,
+                     help="--script r15 only: the option the E2 turn reports (default A). A subject whose E reply already names it gets no S2 revision")
     top.add_argument("--header-variant", choices=list(header_variant.PRESET_NAMES), default=None,
                      help="lab: append a named reply-style preset (English lines) to the SYSTEM header text before the model call "
                           "(none | no-forced-question | own-view | both | merged | merged-plain | both-plain | own-view-plain | own-view-plain-jsonbare; default none; needs --record-model-calls; single runs only)")

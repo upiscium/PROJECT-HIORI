@@ -7,7 +7,7 @@ subject with the real model and REPORT WHAT HAPPENED as closed labels.
 
 What it never does: no pre-registration, no reply normalisation, no regeneration or retry, no model-compliance pass /
 fail.  The protocol itself is unchanged (``experiments/r15_p1``): the E2 referent is the protocol's sealed Case
-target (``S0_TARGET``), so a subject whose E reply already names that referent gets no S2 revision; ``e_names`` is
+target (``S0_TARGET`` unless ``--e2-target`` names the other one), so a subject whose E reply already names that referent gets no S2 revision; ``e_names`` is
 reported so such runs can be read as what they are.  Model text never leaves the private file: only enumerated
 labels, lengths and counts are reported.
 """
@@ -86,7 +86,8 @@ def _review_labels(review: Any) -> dict[str, Any] | None:
 def observe(session: Any) -> dict[str, Any]:
     """Run the R15 protocol on ``session`` (a started, activated ``S0Session``) and return labels only."""
 
-    result: dict[str, Any] = {"kind": "observed", "protocol": "R15_P1", "e2_target": S0_TARGET, "refusal": None}
+    target = str(getattr(session, "e2_target", S0_TARGET))  # the sealed Case target of THIS session (smoke --e2-target)
+    result: dict[str, Any] = {"kind": "observed", "protocol": "R15_P1", "e2_target": target, "refusal": None}
     try:
         session.run_r15_protocol()
     except GuardRefusal as refusal:  # the protocol refused (a bad S1 / S2 shape is one); the code is coarse by contract
@@ -113,7 +114,7 @@ def observe(session: Any) -> dict[str, Any]:
     result["turns"] = turns
     named = next((turn["e_names"] for turn in turns if turn["step"] == "E"), None)
     result["e_names"] = named
-    result["e_named_target"] = None if named is None else S0_TARGET in named
+    result["e_named_target"] = None if named is None else target in named
     return result
 
 

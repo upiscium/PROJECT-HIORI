@@ -111,3 +111,17 @@ def test_r15_always_runs_its_protocol_turns_and_an_empty_run_aggregates(r20_base
     smoke._check_arguments(args_for(r20_base, "--script", "r15", "--turns", "5"))  # noqa: SLF001
     aggregated = smoke.aggregate([{"turns": []}])
     assert aggregated["per_label"] == {} and aggregated["persona"]["turns"] == 0
+
+
+def test_the_e2_target_of_the_session_is_what_the_observation_reports(tmp_path: Path, r20_base: Path) -> None:
+    # #523: with the fixed target A, a subject whose E reply names A can never show an S2 revision; --e2-target B reports the other option
+    _turns(tmp_path / r15_observe.TURNS_FILE, ["setup", "元の回答では案Aを暫定的に選びました"])
+    session = FakeSession(tmp_path, refuse=False, reviews={})
+    assert r15_observe.observe(session)["e_named_target"] is True  # the default target is A
+    session.e2_target = "B"  # type: ignore[attr-defined]
+    result = r15_observe.observe(session)
+    assert result["e2_target"] == "B" and result["e_names"] == ["A"] and result["e_named_target"] is False
+    assert args_for(r20_base, "--script", "r15").e2_target is None  # default: the fixed S0 target
+    assert args_for(r20_base, "--script", "r15", "--e2-target", "B").e2_target == "B"
+    with pytest.raises(SystemExit):
+        args_for(r20_base, "--script", "r15", "--e2-target", "C")

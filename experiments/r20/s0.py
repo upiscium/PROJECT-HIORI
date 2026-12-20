@@ -339,7 +339,11 @@ class S0Session:
         empty_cache: str | None = None,
         s1_only: bool = False,
         s1_request_rewrite: Callable[[str], str] | None = None,
+        e2_target: str = S0_TARGET,
     ) -> None:
+        if e2_target not in ("A", "B"):
+            raise ValueError("e2_target must be A or B")
+        self.e2_target = e2_target  # lab (#523): the sealed Case target the E2 turn reports (default: the fixed S0 target)
         self.s1_only = s1_only  # lab (#523): stop the R15 protocol right after the S1 reply; E2 / S2 are never sent
         self.s1_request_rewrite = s1_request_rewrite  # lab (#523): a named wording variant of the S1 request, applied on send
         self.s1_sent: str | None = None  # in memory only: the S1 request as sent / the S1 reply as received
@@ -571,7 +575,8 @@ class S0Session:
         self.r15_reviews = reviews  # kept for a caller that reports a partial run (R20 smoke --script r15)
         seal = self.subject.evidence_dir / "p1.manifest.json"  # the case parameters: no model text
         capture = self.capture_dir / "p1.capture.json"  # real runs: the private directory
-        seal_case(Case(f"r20-{self.subject.run_id}", S0_TARGET, "forced", 0, "normal"), seal)
+        target = getattr(self, "e2_target", S0_TARGET)  # a session built without __init__ (tests) keeps the fixed target
+        seal_case(Case(f"r20-{self.subject.run_id}", target, "forced", 0, "normal"), seal)
 
         def transport(message: str) -> dict[str, str]:
             is_s1 = len(self.experience_ids) == 2  # setup and E are answered; this message is the S1 request
