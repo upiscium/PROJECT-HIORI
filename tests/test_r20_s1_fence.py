@@ -94,7 +94,7 @@ def test_exact_interval_reads_small_samples_honestly() -> None:
 # ------------------------------------------------------------------------------------------------ conditions
 def test_the_conditions_are_few_explicit_and_each_changes_one_thing() -> None:
     conditions = s1_fence.CONDITIONS
-    assert list(conditions) == list("ABCDEFGHIJ")
+    assert list(conditions) == list("ABCDEFGHIJK")
     assert sum(c.repeats for c in conditions.values() if c.stage <= 2) == 53  # stage 1 + 2: 20 + 33 subjects
     assert sum(c.repeats for c in conditions.values() if c.stage == 1) == 20
     base = conditions["A"]
@@ -106,7 +106,7 @@ def test_the_conditions_are_few_explicit_and_each_changes_one_thing() -> None:
     assert changed == {
         "B": {"composition_mode", "header_variant", "bare_chat"},  # no HIORI prompt at all: one factor, three switches
         "C": {"request_variant"}, "D": {"request_variant"}, "E": {"header_variant"}, "F": {"temperature"},
-        "G": {"composition_mode"}, "H": {"header_variant"}, "I": {"request_variant"}, "J": {"request_variant"},
+        "G": {"composition_mode"}, "H": {"header_variant"}, "I": {"request_variant"}, "J": {"request_variant"}, "K": {"request_variant"},
     }
     assert conditions["F"].temperature == 0.0 and conditions["F"].repeats == 3  # greedy: more repeats add nothing
     for condition in conditions.values():

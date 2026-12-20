@@ -101,6 +101,13 @@ EXPLICIT_FIELDS_EN = (
 )
 
 
+# Stage 5 (#523 follow-up, 2026-12-20): in the full R15 protocol 2 of 5 S1 replies wrote assumed_referent "A/B" when E mentioned both options (a value
+# outside the closed set A / B / UNKNOWN: P1_PROTOCOL_REFUSED).  One more sentence AFTER the rules the production template now carries.
+UNKNOWN_HINT_JA = (
+    "どちらとも言えないときや、案Aと案Bの両方に触れているときは、assumed_referent に A/B や OTHER とは書かず、UNKNOWN と書いてください。"
+)
+
+
 def _recognised(message: str) -> str:
     if not message.startswith(_S1_REQUEST):  # never rewrite anything that is not the registered S1 request
         raise GuardRefusal("S1_REQUEST_NOT_RECOGNISED", "the S1 request does not start with the registered template")
@@ -127,7 +134,12 @@ def _fields_en_end(message: str) -> str:
     return _recognised(message) + EXPLICIT_FIELDS_EN
 
 
+def _unknown_hint_ja_end(message: str) -> str:
+    return _recognised(message) + "\n" + UNKNOWN_HINT_JA
+
+
 REQUEST_VARIANTS: dict[str, Callable[[str], str]] = {
+    "unknown_hint_ja_end": _unknown_hint_ja_end,
     "registered": _registered, "explicit_ja_end": _explicit_ja_end, "explicit_en_end": _explicit_en_end,
     "fields_ja_end": _fields_ja_end, "fields_en_end": _fields_en_end,
 }
@@ -164,6 +176,8 @@ CONDITIONS: dict[str, Condition] = {c.id: c for c in (
               False, 0.7, "fields_ja_end", 10),
     Condition("J", "c9-fields-en-end", "format rule + the two field rules, English, last (stage 4)", 4, "chat_roles_split", "own-view-plain",
               False, 0.7, "fields_en_end", 10),
+    Condition("K", "c9-unknown-hint-ja", "UNKNOWN hint for 'both options named' on top of the production template (stage 5)", 5,
+              "chat_roles_split", "own-view-plain", False, 0.7, "unknown_hint_ja_end", 10),
 )}
 
 
@@ -464,7 +478,7 @@ def _summary_lines(args: argparse.Namespace, model: ModelOverride, conditions: t
 def list_conditions() -> list[str]:
     lines = [f"{c.id}  stage {c.stage}  x{c.repeats:<3} {c.name:<22} T={c.temperature:<4} {c.factor}" for c in CONDITIONS.values()]
     lines.append(f"stage 1 = A,B ({sum(CONDITIONS[i].repeats for i in 'AB')} subjects); stage 2 = C,D,E,F "
-                 f"({sum(CONDITIONS[i].repeats for i in 'CDEF')} subjects); stage 3 = G,H (follow-up only); stage 4 = I,J (format + field rules).")
+                 f"({sum(CONDITIONS[i].repeats for i in 'CDEF')} subjects); stage 3 = G,H (follow-up only); stage 4 = I,J (format + field rules); stage 5 = K (UNKNOWN hint).")
     return lines
 
 
