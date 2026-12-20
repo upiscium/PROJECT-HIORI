@@ -59,6 +59,10 @@ _S1_REQUEST: Final = (
 _S1_FORMAT_RULES: Final = (
     "\n\n出力の形式: コードブロック(```)やマークダウンは使わず、説明文も付けず、最初の文字を { にして、JSONオブジェクトだけを返してください。"
     'evidence_steps は必ず ["E"](要素は文字列 E の 1 つだけ)にし、assumed_referent は A・B・UNKNOWN のいずれか 1 つだけにしてください。'
+    # #523 stage 5: with the rules above, about 2 in 10 S1 replies still wrote "A/B" or "OTHER" as assumed_referent (outside the closed
+    # set; the strict parser refuses them).  With this sentence (lab, same model, S1 only) 16/16 passed, against 8/10 without it.  It
+    # names no option and only points at UNKNOWN, the value for which the gate admits no S1 episode: it cannot produce a status.
+    "\nどちらとも言えないときや、案Aと案Bの両方に触れているときは、assumed_referent に A/B や OTHER とは書かず、UNKNOWN と書いてください。"
 )
 
 

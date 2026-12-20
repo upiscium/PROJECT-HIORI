@@ -486,6 +486,10 @@ def test_s1_request_ends_with_the_measured_format_rules_and_s2_is_unchanged() ->
     request = templates.s1_request("案AとBのどちらですか？", "案Bにします。")
     assert request.endswith(templates._S1_FORMAT_RULES)  # noqa: SLF001
     assert request.startswith(templates._S1_REQUEST)  # noqa: SLF001
-    for needle in ("コードブロック(```)", "最初の文字を { に", '["E"]', "A・B・UNKNOWN"):
+    for needle in ("コードブロック(```)", "最初の文字を { に", '["E"]', "A・B・UNKNOWN", "A/B や OTHER とは書かず、UNKNOWN と書いてください。"):
         assert needle in templates._S1_FORMAT_RULES  # noqa: SLF001
     assert "出力の形式" not in templates.s2_request("{}", "q", "a", e2_input=None)
+    # #523 stage 5: the sentence is byte for byte what the lab measured (condition K appended it after the registered text)
+    from experiments.r20 import s1_fence
+
+    assert templates._S1_FORMAT_RULES == s1_fence.EXPLICIT_FIELDS_JA + "\n" + s1_fence.UNKNOWN_HINT_JA  # noqa: SLF001
