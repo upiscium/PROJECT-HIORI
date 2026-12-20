@@ -1,6 +1,6 @@
 # 設計原則
 
-`PHILOSOPHY.md` の Human 承認の方針と `AGENTS.md` が正本。要点：
+正本は `PHILOSOPHY.md`・`AGENTS.md`・impl-plan/00。PHILOSOPHY のうち【Human承認方針】の印の無い節（§4・§5・§7 など）は、今の設計の記述として引く（承認済みの方針としては扱わない）。要点：
 - **D1** 振る舞いの判定は 3 つに分ける：COGNITIVE-VARIATION / ENGINEERING-DEFECT / UNDETERMINED。UNDETERMINED は、測定と対照実験を先にする（PHILOSOPHY §2）。
 - **D2** 確定した記録は、捏造も消去もしない。実行済みの外部への作用を、自動で再実行しない（PHILOSOPHY §3）。
 - **D3** 観測と信念を分ける。LLM や利用者の発言を、主体の内的な事実にしない（PHILOSOPHY §4）。
