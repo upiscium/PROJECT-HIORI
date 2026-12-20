@@ -898,7 +898,13 @@ def test_hard_since_survives_cycle_rebuilds_and_the_ladder_runs_after_t_hard(
     watcher); the origin is the supervisor's, so the ladder still runs after
     ``T_hard`` of CONTINUOUS HARD, and then the Runtime starts."""
 
-    tb = FakeTimebase(step=0.5)
+    # Virtual time runs at step / tick = 100 virtual s per real second per waiting thread here (the default tick of 0.5 ms
+    # would be 1000).  The supervisor's teardown proof has a VIRTUAL deadline (T_teardown_max, 240 s) that the REAL threads of a
+    # cycle (watcher join, event loop) must meet; at 1000 virtual s per real second that is about 0.1 s of real time, and a
+    # loaded CI shard that did not schedule the watcher thread within it got a terminal ``threads_not_stopped`` refusal
+    # (``phase=REFUSED_RUNNING``, #520; reproduced by a 0.5 s real-time watcher stop).  A slower virtual clock gives the real
+    # threads ten times the room; the budget below is scaled down so that a real failure still shows after the same real time.
+    tb = FakeTimebase(step=0.5, tick=0.005)
     status_box: list[SubjectSupervisor] = []
     world = HardWorld(status_box, DegradedContinuationStatus(), tmp_path, {7: "performed_clears"})
     supervisor, status, app = _supervisor(world, tb=tb, reeval_delay=60.0)
@@ -907,10 +913,9 @@ def test_hard_since_survives_cycle_rebuilds_and_the_ladder_runs_after_t_hard(
     status_box.append(supervisor)
     supervisor.start()
     try:
-        # virtual seconds on the FakeTimebase: a budget of the order of a minute or more of real time.  The wait returns as soon
-        # as the supervisor serves, so a loaded CI shard gets room at no cost when the machine is quiet (a real failure now
-        # takes about a minute to show instead of a few seconds)
-        served = supervisor.wait_serving(60_000)
+        # virtual seconds on the FakeTimebase: about a minute of real time at most.  The wait returns as soon as the supervisor
+        # serves, so a loaded CI shard gets room at no cost when the machine is quiet.
+        served = supervisor.wait_serving(6_000)
         assert served, _stuck_report(supervisor, tb, world)
         origin_unset = supervisor.hard_since
         assert origin_unset is None  # the band cleared: the origin is gone
@@ -1118,10 +1123,10 @@ def provider(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     return control
 
 
-def _fast(app: FastAPI) -> SubjectSupervisor:
+def _fast(app: FastAPI, *, reeval_s: float = 0.3) -> SubjectSupervisor:
     supervisor: SubjectSupervisor = app.state.dc_supervisor
     supervisor._restart_delay = lambda n: 0.05
-    supervisor._reeval_delay = lambda n: 0.3
+    supervisor._reeval_delay = lambda n: reeval_s
     return supervisor
 
 
@@ -1179,7 +1184,13 @@ def test_real_app_hard_at_startup_runs_the_ladder_then_starts_the_runtime(
         t_hard_s=0.4,
     )
     app = server.create_app(settings)
-    supervisor = _fast(app)
+    # A re-evaluation rebuilds the cycle and its watcher, which starts the walk again at rung 0 and logs the rungs it already
+    # logged ([10, 7, 3, 10, 7, 3, ...], #520).  With a 0.3 s real-time re-evaluation, a loaded machine (the real compaction of
+    # rungs 1 and 0 takes longer than that) cut the walk and repeated it.  The ladder is walked by the watcher's own poll
+    # (0.05 s) and the Runtime start after it clears is a requested restart, neither needs the re-evaluation: make it too
+    # long to fall inside this test, so ONE cycle's watcher walks the whole ladder.  (Re-evaluation across HARD is
+    # `test_hard_since_survives_cycle_rebuilds_and_the_ladder_runs_after_t_hard`.)
+    supervisor = _fast(app, reeval_s=3600.0)
     with TestClient(app) as client:
         wait_until(
             lambda: supervisor.phase in (DcState.RECONCILING, DcState.SERVING),

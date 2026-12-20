@@ -50,6 +50,12 @@ def _until(predicate, timeout: float = 30.0):  # type: ignore[no-untyped-def]
 
 
 def _chat(client: TestClient, text: str, **selectors: str) -> dict[str, Any]:
+    # This fixture's Journal segments are tiny (32 KiB): while an earlier event is still open (the driver's work after the
+    # previous turn), rotation is blocked and admission is briefly closed ("event_journal_retention_exhausted"), so a turn sent
+    # at that moment is refused with a 503 (#520, reproduced under CPU load).  Wait for the real condition, with a deadline;
+    # a Journal that never admits again still fails here, with its reason.
+    journal = client.app.state.event_journal
+    _until(lambda: journal.admission_status().available, 30.0)
     response = client.post(
         "/api/chat", json={"message": text, "attachments": [], **selectors}
     )

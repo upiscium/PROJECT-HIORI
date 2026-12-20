@@ -330,12 +330,38 @@ def test_a_locked_store_is_a_retry_not_a_failure(tmp_path: Path) -> None:
     writer.execute("CREATE TABLE t (a INTEGER)")
     writer.execute("BEGIN EXCLUSIVE")
     with pytest.raises(sqlite3.OperationalError):
-        polling.short_read(path, "SELECT a FROM t", busy_timeout_s=0.05)
+        polling.short_read(path, "SELECT a FROM t", busy_timeout_s=0.05, patience_s=0)
     threading.Timer(0.4, lambda: writer.execute("COMMIT")).start()
     started = time.monotonic()
     assert polling.poll_until(lambda: polling.short_read(path, "SELECT 1 FROM sqlite_master", busy_timeout_s=0.05), timeout_s=5)
     assert time.monotonic() - started >= 0.3
     assert polling.poll_until(lambda: False, timeout_s=0.1) is None
+    writer.close()
+
+
+def test_short_read_itself_waits_out_a_writer_that_outlasts_the_busy_timeout(tmp_path: Path) -> None:
+    """#520: a live server's commit can hold the lock longer than the 0.25 s busy timeout on a loaded machine; a one-shot
+    read (the kill / smoke judges) must wait it out instead of failing the run with ``database is locked``."""
+
+    path = tmp_path / "db.sqlite3"
+    writer = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    writer.execute("PRAGMA journal_mode = DELETE")
+    writer.execute("CREATE TABLE t (a INTEGER)")
+    writer.execute("BEGIN EXCLUSIVE")
+    timer = threading.Timer(0.5, lambda: writer.execute("COMMIT"))
+    timer.start()
+    started = time.monotonic()
+    assert polling.short_read(path, "SELECT count(*) FROM t", busy_timeout_s=0.05, patience_s=10) == [(0,)]
+    assert time.monotonic() - started >= 0.4  # it really waited (a lock was held)
+    timer.join()
+    # a lock that never goes away is still an error, after the patience
+    writer.execute("BEGIN EXCLUSIVE")
+    with pytest.raises(sqlite3.OperationalError):
+        polling.short_read(path, "SELECT count(*) FROM t", busy_timeout_s=0.05, patience_s=0.3)
+    # and an error that is not a lock is not retried
+    with pytest.raises(sqlite3.OperationalError):
+        polling.short_read(tmp_path / "missing.sqlite3", "SELECT 1", patience_s=10)
+    writer.execute("COMMIT")
     writer.close()
 
 
