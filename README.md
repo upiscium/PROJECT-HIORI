@@ -60,7 +60,7 @@ Install `git`, `uv`, `nodejs` 22, `npm`, and either `nginx` or `caddy` using you
 ```bash
 sudo -u hiori git clone <repo-url> /opt/project-hiori
 cd /opt/project-hiori
-sudo -u hiori git switch develop
+sudo -u hiori git switch main
 sudo -u hiori uv sync
 cd frontend
 sudo -u hiori npm ci
