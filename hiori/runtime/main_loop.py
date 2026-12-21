@@ -202,6 +202,9 @@ class ChatResult:
     eligible_for_u2a: bool = False
     context_id: str | None = None
     participant_scoped: bool = False
+    # The generation stopped at ``generation.max_new_tokens``: the reply is cut mid-way.  Display-only (the stored
+    # response is unchanged); known only to the process that generated it.
+    truncated: bool = False
 
 
 
@@ -288,6 +291,7 @@ class _ComputedChat:
     memory_participant: MemoryEpisodicParticipant
     experience_participant: MemoryExperienceParticipant | None
     session_participant: SessionTurnParticipant
+    truncated: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1574,6 +1578,8 @@ class HioriMainLoop:
             )
         else:
             raw_response = self.agent.generate(prompt, user_input=user_input)
+        # ``is True``: a provider without the attribute (or a mock) never marks a reply as cut.
+        truncated = getattr(getattr(self.agent, "provider", None), "last_generation_truncated", False) is True
         if scoped_interaction is not None:
             if (
                 self._r15_state_port is None
@@ -1754,6 +1760,7 @@ class HioriMainLoop:
                 evidence_limit=evidence_numbers,
             )
         return _ComputedChat(
+            truncated=truncated,
             response=processed_response.visible_response,
             loss=measurement.raw_loss,
             valence=emotion_state.valence,
@@ -2558,6 +2565,7 @@ class HioriMainLoop:
             ),
             context_id=None if record is None else record.context_id,
             participant_scoped=participant_scoped,
+            truncated=computed.truncated,
         )
 
     def _participant_scoped(self, context_id: str) -> bool:

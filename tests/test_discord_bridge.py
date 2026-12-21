@@ -31,6 +31,7 @@ class FakeServer:
         self.replies = list(replies or ["こんにちは"])
         self.turn_states = list(turn_states)
         self.turns_enabled = True
+        self.chat_extra: dict = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
@@ -41,7 +42,7 @@ class FakeServer:
             return httpx.Response(200 if self.session_creates else 404, json={})
         if path == "/api/chat" and method == "POST":
             self.chat_bodies.append(json.loads(request.content))
-            return httpx.Response(200, json={"response": self.replies[0], "episode_id": "e1"})
+            return httpx.Response(200, json={"response": self.replies[0], "episode_id": "e1", **self.chat_extra})
         if path == "/api/chat/turns" and method == "POST":
             if not self.turns_enabled:
                 return httpx.Response(404, json={})
@@ -177,6 +178,18 @@ def test_a_missing_transcript_session_never_blocks_the_turn(tmp_path: Path) -> N
     cfg = settings(tmp_path)
     bridge = Bridge(cfg, ChatApi(cfg, transport=httpx.MockTransport(partial)))
     assert run(bridge.respond(dm(OWNER))) == ["ok"]
+
+
+def test_a_reply_cut_at_the_length_limit_says_so_and_an_ordinary_reply_does_not(tmp_path: Path) -> None:
+    from hiori.discord_bridge.bridge import NOTICE_TRUNCATED
+
+    server = FakeServer(replies=["途中まで書いた文の"])
+    bridge, _ = make(tmp_path, server)
+    assert run(bridge.respond(dm(OWNER))) == ["途中まで書いた文の"]
+    server.chat_extra = {"truncated": False}
+    assert run(bridge.respond(dm(OWNER, mid=2))) == ["途中まで書いた文の"]
+    server.chat_extra = {"truncated": True}
+    assert run(bridge.respond(dm(OWNER, mid=3))) == ["途中まで書いた文の\n" + NOTICE_TRUNCATED]
 
 
 def test_split_message_respects_the_limit_and_loses_nothing() -> None:

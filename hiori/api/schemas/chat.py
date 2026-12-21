@@ -69,6 +69,9 @@ class ChatResponse(BaseModel):
     # Whether this turn was written to the request's chat_session_id
     # transcript; None when no session was given.
     transcript_saved: bool | None = None
+    # The reply was cut at generation.max_new_tokens (it ends mid-way).  Only the synchronous route knows this; an
+    # asynchronous turn's result is read back from the committed record, which does not carry it.
+    truncated: bool = False
 
 
 class ChatSessionSchema(BaseModel):

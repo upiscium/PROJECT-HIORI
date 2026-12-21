@@ -112,7 +112,18 @@ class TransformersProvider:
         output_ids = self.model.generate(**inputs, **generation_kwargs)
         input_length = inputs["input_ids"].shape[-1]
         generated_ids = output_ids[0][input_length:]
+        # Whether this generation stopped at max_new_tokens rather than at an end token (the reply is cut mid-way).
+        # Read right after the call by the chat turn; display-only, never persisted.
+        self.last_generation_truncated = self._stopped_at_the_limit(generated_ids)
         return self._decode_generated(generated_ids, chat=self._uses_chat_template())
+
+    def _stopped_at_the_limit(self, generated_ids: torch.Tensor) -> bool:
+        if int(generated_ids.shape[-1]) < self.settings.generation.max_new_tokens:
+            return False
+        config = getattr(self.model, "generation_config", None)
+        eos = getattr(config, "eos_token_id", None)
+        ends = set(eos) if isinstance(eos, (list, tuple)) else ({eos} if isinstance(eos, int) else set())
+        return int(generated_ids[-1]) not in ends
 
     def calculate_loss(self, context_text: str, target_text: str) -> float:
         if not target_text:
