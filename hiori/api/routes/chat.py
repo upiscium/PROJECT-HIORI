@@ -236,4 +236,5 @@ def chat_response_from_result(result: ChatResult) -> ChatResponse:
         ),
         model=ModelSchema(model_id=result.model_id, adapter_id=result.adapter_id),
         experience_id=result.experience_id,
+        truncated=result.truncated,
     )

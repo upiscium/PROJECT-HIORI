@@ -165,3 +165,12 @@ def test_store_refuses_a_symlink_at_its_path(tmp_path: Path) -> None:
     link.symlink_to(target)
     with pytest.raises(ChatLogUnavailable):
         ChatLogStore(link)
+
+
+def test_chat_reports_a_reply_cut_at_the_generation_limit(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        plain = client.post("/api/chat", json={"message": "plain", "attachments": []})
+        assert plain.status_code == 200 and plain.json()["truncated"] is False
+        client.app.state.main_loop.agent.provider.last_generation_truncated = True  # what the provider sets at the limit
+        cut = client.post("/api/chat", json={"message": "again", "attachments": []})
+        assert cut.status_code == 200 and cut.json()["truncated"] is True

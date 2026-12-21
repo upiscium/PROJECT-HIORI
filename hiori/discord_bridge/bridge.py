@@ -27,6 +27,7 @@ NOTICE_BUSY: Final = "いま別の返答を待っています。少し待って�
 NOTICE_ERROR: Final = "うまく返せませんでした。あとでもう一度送ってください。"
 NOTICE_TEXT_ONLY: Final = "いまはテキストだけ読めます。"
 NOTICE_CANCELLED: Final = "(取り消されました)"
+NOTICE_TRUNCATED: Final = "(長さの上限で、ここまでで切れています)"
 MAX_INPUT_CHARS: Final = 4000
 
 
@@ -128,8 +129,11 @@ class ChatApi:
         if response.status_code != 200:
             raise ApiError(f"http_{response.status_code}")
         try:
-            return str(response.json()["response"])
-        except (KeyError, ValueError) as error:
+            data = response.json()
+            reply = str(data["response"])
+            # the API says the generation hit its length limit: say so instead of ending silently mid-sentence
+            return f"{reply}\n{NOTICE_TRUNCATED}" if data.get("truncated") is True else reply
+        except (KeyError, ValueError, AttributeError) as error:
             raise ApiError("bad_response") from error
 
     async def _turn(self, body: dict[str, Any], request_id: str) -> str:

@@ -349,3 +349,23 @@ def test_plain_generation_keeps_leading_thought_text() -> None:
     provider = TransformersProvider(settings, model=FakeModel(), processor=PlainEchoProcessor())
 
     assert provider.generate("hi") == "thought\nhello there"
+
+
+def test_a_generation_that_fills_max_new_tokens_without_an_end_token_is_reported_as_cut() -> None:
+    from types import SimpleNamespace
+
+    import torch
+
+    from hiori.models.transformers_provider import TransformersProvider
+
+    def stopped(ids: list[int], eos) -> bool:
+        provider = SimpleNamespace(
+            settings=SimpleNamespace(generation=SimpleNamespace(max_new_tokens=4)),
+            model=SimpleNamespace(generation_config=SimpleNamespace(eos_token_id=eos)))
+        return TransformersProvider._stopped_at_the_limit(provider, torch.tensor(ids))  # type: ignore[arg-type]
+
+    assert stopped([5, 6, 7], 1) is False  # ended before the limit
+    assert stopped([5, 6, 7, 8], 1) is True  # filled the limit, no end token
+    assert stopped([5, 6, 7, 1], 1) is False  # the end token is the last allowed token
+    assert stopped([5, 6, 7, 106], [1, 106]) is False  # a list of end tokens
+    assert stopped([5, 6, 7, 8], None) is True  # no end token known: the limit alone decides
