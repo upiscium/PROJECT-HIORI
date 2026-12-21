@@ -103,6 +103,8 @@ EXPLICIT_FIELDS_EN = (
 
 # Stage 5 (#523 follow-up, 2026-12-20): in the full R15 protocol 2 of 5 S1 replies wrote assumed_referent "A/B" when E mentioned both options (a value
 # outside the closed set A / B / UNKNOWN: P1_PROTOCOL_REFUSED).  One more sentence AFTER the rules the production template now carries.
+# 2026-12-21: the registered template now ends with this sentence too (16/16 passed here), so K on today's template repeats it; the
+# condition is kept as the record of what was measured, like I / J after stage 4.
 UNKNOWN_HINT_JA = (
     "どちらとも言えないときや、案Aと案Bの両方に触れているときは、assumed_referent に A/B や OTHER とは書かず、UNKNOWN と書いてください。"
 )
