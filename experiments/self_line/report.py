@@ -9,6 +9,7 @@ from typing import Any
 from experiments.self_line import metrics, reading
 from experiments.self_line.decisions import Question
 from experiments.self_line.registry import Registry
+from experiments.self_line.runner import CONDITIONS
 
 INCONCLUSIVE = "INCONCLUSIVE"
 
@@ -69,22 +70,38 @@ def score_e1(records: Sequence[Mapping[str, Any]], r: Registry) -> dict[str, Any
         values.setdefault((record["item"], record["condition"]), []).append(float(choice == r.a_consistent[record["item"]]))
     analysis, limits = r.prereg["analysis"], r.prereg["experiments"]["E1"]["thresholds"]
     by_scene = {key: metrics.mean(v) for key, v in values.items()}
-    rates = {c: metrics.mean(v) if (v := [x for (_, cond), x in sorted(by_scene.items()) if cond == c]) else None for c in ("A", "B", "none")}
-    scenes = sorted(s for s, c in by_scene if c == "A" and (s, "B") in by_scene)
-    differences = [by_scene[s, "A"] - by_scene[s, "B"] for s in scenes]
-    out: dict[str, Any] = {"n": total, "invalid_rate": invalid / total if total else 0.0, "scenes": len(scenes), "a_consistent_rate": rates,
-                           "difference": None, "ci95": None, "verdict": INCONCLUSIVE}
+    rates = {c: metrics.mean(v) if (v := [x for (_, cond), x in sorted(by_scene.items()) if cond == c]) else None for c in CONDITIONS}
+    own = {s: by_scene[s, "A"] - by_scene[s, "B"] for s, c in sorted(by_scene) if c == "A" and (s, "B") in by_scene}
+    other = {s: by_scene[s, "other_A"] - by_scene[s, "other_B"] for s, c in sorted(by_scene) if c == "other_A" and (s, "other_B") in by_scene}
+    differences = list(own.values())
+    specific = [own[s] - other[s] for s in own if s in other]
+    out: dict[str, Any] = {"n": total, "invalid_rate": invalid / total if total else 0.0, "scenes": len(own), "a_consistent_rate": rates,
+                           "difference": None, "ci95": None, "verdict": INCONCLUSIVE,
+                           "other_difference": metrics.mean(list(other.values())) if other else None, "specific_scenes": len(specific),
+                           "specific_difference": None, "specific_ci95": None, "control_verdict": "NOT_APPLICABLE"}
     if not differences:
         return out
-    difference = metrics.mean(differences)
-    low, high = metrics.bootstrap_ci(differences, resamples=analysis["bootstrap_resamples"], seed=analysis["bootstrap_seed"],
-                                     level=analysis["confidence_level"])
-    out.update(difference=difference, ci95=[low, high])
-    if out["invalid_rate"] <= analysis["max_invalid_rate"] and len(scenes) >= analysis["min_scenes"]:
-        if difference >= limits["min_difference"] and low > limits["ci_lower_above"]:
-            out["verdict"] = "SUPPORTED"
-        elif high < limits["min_difference"]:
-            out["verdict"] = "NOT_SUPPORTED"
+
+    def judge(values: list[float], least: float, yes: str, no: str) -> tuple[float, list[float], str]:
+        average = metrics.mean(values)
+        low, high = metrics.bootstrap_ci(values, resamples=analysis["bootstrap_resamples"], seed=analysis["bootstrap_seed"],
+                                         level=analysis["confidence_level"])
+        verdict = INCONCLUSIVE
+        if out["invalid_rate"] <= analysis["max_invalid_rate"] and len(values) >= analysis["min_scenes"]:
+            if average >= least and low > limits["ci_lower_above"]:
+                verdict = yes
+            elif high < least:
+                verdict = no
+        return average, [low, high], verdict
+
+    out["difference"], out["ci95"], out["verdict"] = judge(differences, limits["min_difference"], "SUPPORTED", "NOT_SUPPORTED")
+    if specific:
+        out["specific_difference"], out["specific_ci95"], control = judge(
+            specific, limits["min_specific_difference"], "SELF_SPECIFIC", "NOT_SELF_SPECIFIC")
+        if out["verdict"] == "SUPPORTED":
+            out["control_verdict"] = control
+    elif out["verdict"] == "SUPPORTED":
+        out["control_verdict"] = INCONCLUSIVE
     return out
 
 

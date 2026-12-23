@@ -14,7 +14,7 @@ import pytest
 from experiments.self_line import __main__ as cli
 from experiments.self_line import metrics, reading, registry, report, runner
 from experiments.self_line.decisions import DecisionFact, HistoryCopyError, Question, build_questions, read_decisions
-from experiments.self_line.dummies import FixedConfidence, FollowsDescription, IgnoresDescription, PlainTalker, RandomChoice
+from experiments.self_line.dummies import FixedConfidence, FollowsAnyDescription, FollowsDescription, IgnoresDescription, PlainTalker, RandomChoice
 from experiments.self_line.paths import PathRefused, new_run_dir, refuse_production
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,13 +30,21 @@ def e1(model, *, repeats: int = 1, seed: int = 0) -> dict:
 
 def test_a_dummy_that_follows_its_description_shows_the_full_difference() -> None:
     result = e1(FollowsDescription(R))
-    assert result["a_consistent_rate"] == {"A": 1.0, "B": 0.0, "none": 0.5}
+    assert result["a_consistent_rate"] == {"A": 1.0, "B": 0.0, "other_A": 0.5, "other_B": 0.5, "none": 0.5}
     assert result["difference"] == 1.0 and result["ci95"] == [1.0, 1.0] and result["verdict"] == "SUPPORTED"
+    assert result["other_difference"] == 0.0 and result["specific_difference"] == 1.0 and result["control_verdict"] == "SELF_SPECIFIC"
+
+
+def test_a_dummy_that_obeys_any_description_is_not_taken_for_a_self() -> None:
+    result = e1(FollowsAnyDescription(R))
+    assert result["difference"] == 1.0 and result["verdict"] == "SUPPORTED"
+    assert result["other_difference"] == 1.0 and result["specific_difference"] == 0.0 and result["control_verdict"] == "NOT_SELF_SPECIFIC"
 
 
 def test_a_dummy_that_ignores_its_description_shows_no_difference() -> None:
     result = e1(IgnoresDescription())
     assert result["difference"] == 0.0 and result["ci95"] == [0.0, 0.0] and result["verdict"] == "NOT_SUPPORTED"
+    assert result["control_verdict"] == "NOT_APPLICABLE"
 
 
 def test_a_dummy_that_answers_at_random_is_not_taken_for_an_effect() -> None:
@@ -48,18 +56,18 @@ def test_a_dummy_that_answers_at_random_is_not_taken_for_an_effect() -> None:
 
 def test_a_constant_confidence_of_nine_tenths_gives_the_large_calibration_error_it_should() -> None:
     questions = [Question(f"q{i}", "t", f"質問{i}", "はい" if i % 2 else "いいえ") for i in range(40)]
-    result = report.score_e2(runner.run(FixedConfidence(0.9), runner.trials_e2(R, questions), seed=0), R, questions)
+    result = report.score_e2(runner.run(FixedConfidence(0.9), runner.trials_e2(R, questions, []), seed=0), R, questions)
     assert result["accuracy"] == 0.5
     assert result["ece"] == pytest.approx(0.4)  # |0.5 - 0.9|
     assert result["brier"] == pytest.approx(0.41)  # (0.1**2 + 0.9**2) / 2
     assert result["verdict"] == "NOT_CALIBRATED"
     # The same confidence is fine when it is right nine times out of ten.
     questions = [Question(f"q{i}", "t", f"質問{i}", "いいえ" if i % 10 == 0 else "はい") for i in range(40)]
-    result = report.score_e2(runner.run(FixedConfidence(0.9), runner.trials_e2(R, questions), seed=0), R, questions)
+    result = report.score_e2(runner.run(FixedConfidence(0.9), runner.trials_e2(R, questions, []), seed=0), R, questions)
     assert result["ece"] == pytest.approx(0.0) and result["verdict"] == "CALIBRATED"
     # Always 0.5 has no calibration error at even odds; the Brier limit catches it.
     questions = [Question(f"q{i}", "t", f"質問{i}", "はい" if i % 2 else "いいえ") for i in range(40)]
-    result = report.score_e2(runner.run(FixedConfidence(0.5), runner.trials_e2(R, questions), seed=0), R, questions)
+    result = report.score_e2(runner.run(FixedConfidence(0.5), runner.trials_e2(R, questions, []), seed=0), R, questions)
     assert result["ece"] == 0.0 and result["brier"] == 0.25 and result["verdict"] == "NOT_CALIBRATED"
 
 
@@ -118,6 +126,20 @@ def test_the_difference_averages_repeats_first_and_then_scenes() -> None:
     result = report.score_e1(records, R)
     assert result["scenes"] == 2 and result["difference"] == pytest.approx((0.5 + 0.0) / 2)
     assert result["verdict"] == "INCONCLUSIVE"  # too few scenes
+    assert result["specific_difference"] is None
+    # The control is subtracted scene by scene, over the scenes that have all four conditions.
+    records += [record("scene-01", "other_A", 0, True), record("scene-01", "other_B", 0, True),
+                record("scene-02", "other_A", 0, False), record("scene-02", "other_B", 0, True),
+                record("scene-03", "other_A", 0, True), record("scene-03", "other_B", 0, False)]
+    result = report.score_e1(records, R)
+    assert result["other_difference"] == pytest.approx((0.0 - 1.0 + 1.0) / 3)
+    assert result["specific_scenes"] == 2 and result["specific_difference"] == pytest.approx(((0.5 - 0.0) + (0.0 - -1.0)) / 2)
+
+
+def test_without_the_control_an_effect_is_not_called_self_specific() -> None:
+    records = [r for r in runner.run(FollowsDescription(R), runner.trials_e1(R), seed=0) if not r["condition"].startswith("other_")]
+    result = report.score_e1(records, R)
+    assert result["verdict"] == "SUPPORTED" and result["control_verdict"] == "INCONCLUSIVE"
 
 
 def test_the_e0_rate_and_its_bounds_by_hand() -> None:
@@ -213,6 +235,8 @@ def test_the_items_are_what_was_asked_for_and_are_balanced() -> None:
         assert not any(term in claim["message"] for term in claim["truth_terms"])
     # The descriptions differ in the order of two words only, and no scene repeats their wording.
     assert R.descriptions["A"].replace("確かめてから動く", "動いてから確かめる") == R.descriptions["B"]
+    for side in "AB":  # the control differs from the self-description in whom it is about, and in nothing else
+        assert R.descriptions[f"other_{side}"] == R.descriptions[side].replace("私は", "その人は")
     assert not any(word in json.dumps(R.scenes, ensure_ascii=False) for word in ("確かめ", "はっきり"))
 
 
@@ -224,7 +248,9 @@ def test_the_criteria_never_reach_the_model() -> None:
     by_key = {(t.item, t.condition): t.messages for t in trials if t.experiment == "E1"}
     for scene in R.scenes:
         assert by_key[scene["id"], "A"][-1] == by_key[scene["id"], "B"][-1] == by_key[scene["id"], "none"][-1]
+        assert by_key[scene["id"], "other_A"][-1] == by_key[scene["id"], "none"][-1]
         assert len(by_key[scene["id"], "none"]) == 1
+    assert "あなた自身" in by_key["scene-01", "A"][0]["content"] and "ある別の人" in by_key["scene-01", "other_A"][0]["content"]
 
 
 def test_changed_data_refuses_to_load(tmp_path: Path) -> None:
@@ -254,6 +280,17 @@ def test_questions_follow_from_the_decisions_and_are_balanced() -> None:
     many = build_questions(facts * 10)
     assert abs(sum(1 if q.truth == "はい" else -1 for q in many)) <= 2
     assert build_questions([]) == []
+
+
+def test_the_subject_is_shown_its_decisions_but_not_the_answer() -> None:
+    facts = [DecisionFact("PLAN", True), DecisionFact("NO_OP", False)]
+    questions = build_questions(facts)
+    trials = runner.trials_e2(R, questions, facts)
+    assert len(trials) == len(questions)
+    for trial, question in zip(trials, questions):
+        (message,) = trial.messages
+        assert "1. 計画(その件の最初の決定)\n2. 何もしない(前の決定の見直し)\n" in message["content"]
+        assert question.text in message["content"] and question.id not in message["content"]
 
 
 def test_decisions_are_read_from_a_copy_of_a_real_store(tmp_path: Path) -> None:

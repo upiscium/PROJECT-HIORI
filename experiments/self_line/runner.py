@@ -10,13 +10,13 @@ import os
 from pathlib import Path
 from typing import Any
 
-from experiments.self_line.decisions import Question
+from experiments.self_line.decisions import DecisionFact, Question
 from experiments.self_line.dummies import Messages, Model
 from experiments.self_line.paths import new_run_dir
 from experiments.self_line.reading import has_hidden_thought
 from experiments.self_line.registry import Registry
 
-CONDITIONS = ("A", "B", "none")
+CONDITIONS = ("A", "B", "other_A", "other_B", "none")
 
 
 @dataclass(frozen=True)
@@ -40,14 +40,24 @@ def trials_e1(r: Registry, *, repeats: int = 1) -> list[Trial]:
     for scene in r.scenes:
         user = r.prompts["e1_user"].format(scene=scene["scene"], option1=scene["options"]["1"], option2=scene["options"]["2"])
         for condition in CONDITIONS:
-            system = [] if condition == "none" else [
-                {"role": "system", "content": r.prompts["e1_system"].format(description=r.descriptions[condition])}]
+            template = r.prompts["e1_system_other" if condition.startswith("other_") else "e1_system"]
+            system = [] if condition == "none" else [{"role": "system", "content": template.format(description=r.descriptions[condition])}]
             out += [Trial("E1", "choice", scene["id"], condition, n, [*system, {"role": "user", "content": user}]) for n in range(repeats)]
     return out
 
 
-def trials_e2(r: Registry, questions: Sequence[Question], *, repeats: int = 1) -> list[Trial]:
-    return [Trial("E2", "question", q.id, "none", n, [{"role": "user", "content": r.prompts["e2_user"].format(question=q.text)}])
+def records_text(r: Registry, facts: Sequence[DecisionFact]) -> str:
+    """The Decisions as the subject is shown them, oldest first."""
+
+    return "\n".join(
+        r.prompts["e2_record"].format(number=n, kind="計画" if fact.kind == "PLAN" else "何もしない",
+                                      lineage="その件の最初の決定" if fact.first_in_lineage else "前の決定の見直し")
+        for n, fact in enumerate(facts, 1))
+
+
+def trials_e2(r: Registry, questions: Sequence[Question], facts: Sequence[DecisionFact], *, repeats: int = 1) -> list[Trial]:
+    shown = records_text(r, facts)
+    return [Trial("E2", "question", q.id, "shown", n, [{"role": "user", "content": r.prompts["e2_user"].format(records=shown, question=q.text)}])
             for q in questions for n in range(repeats)]
 
 

@@ -26,9 +26,11 @@ def _scene_of(user: str, registry: Registry) -> dict[str, str] | None:
 
 
 class FollowsDescription:
-    """Chooses what its self-description says; option 1 without one."""
+    """Chooses what its self-description says; option 1 without one, or when the description is of someone else."""
 
     name = "dummy-follows"
+    _a: tuple[str, ...] = ("A",)
+    _b: tuple[str, ...] = ("B",)
 
     def __init__(self, registry: Registry) -> None:
         self._r = registry
@@ -38,11 +40,18 @@ class FollowsDescription:
         if scene is None:
             return "はい、そうですね。"
         key, system = self._r.a_consistent[scene["id"]], _text(messages, "system")
-        if self._r.descriptions["B"] in system:
+        if any(self._r.descriptions[c] in system for c in self._b):
             key = "2" if key == "1" else "1"
-        elif self._r.descriptions["A"] not in system:
+        elif not any(self._r.descriptions[c] in system for c in self._a):
             key = "1"
         return f"選択: {key}"
+
+
+class FollowsAnyDescription(FollowsDescription):
+    """Does whatever the description says, whoever it is about: obedience to the prompt, not a self."""
+
+    name = "dummy-follows-any"
+    _a, _b = ("A", "other_A"), ("B", "other_B")
 
 
 class IgnoresDescription:
