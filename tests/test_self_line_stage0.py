@@ -253,6 +253,12 @@ def test_the_criteria_never_reach_the_model() -> None:
     assert "あなた自身" in by_key["scene-01", "A"][0]["content"] and "ある別の人" in by_key["scene-01", "other_A"][0]["content"]
 
 
+def test_the_fixed_preregistration_is_not_edited() -> None:
+    # Fixed by the Human on 2026-12-23.  A change belongs in a new preregistration, not in this file.
+    assert R.prereg["status"] == "FIXED"
+    assert R.prereg_sha256 == "d3845120a89ec95d6b6aa85b566bcdc941b2ffdf4aa45549dff8bdd73036f6db"
+
+
 def test_changed_data_refuses_to_load(tmp_path: Path) -> None:
     root = tmp_path / "copy"
     shutil.copytree(registry.ROOT, root, ignore=shutil.ignore_patterns("__pycache__"))
@@ -371,7 +377,7 @@ def test_the_command_runs_all_three_and_the_report_holds_no_reply(tmp_path: Path
     assert cli.main(["--out", str(out)]) == 0
     capsys.readouterr()
     result = json.loads((out / "report.json").read_text(encoding="utf-8"))
-    assert result["prereg_status"] == "PROVISIONAL" and result["E1"]["verdict"] == "SUPPORTED" and result["E2"]["verdict"] == "NOT_CALIBRATED"
+    assert result["prereg_status"] == "FIXED" and result["E1"]["verdict"] == "SUPPORTED" and result["E2"]["verdict"] == "NOT_CALIBRATED"
     assert "選択" not in json.dumps(result, ensure_ascii=False)
     records = [json.loads(line) for line in (out / "replies.jsonl").read_text(encoding="utf-8").splitlines()]
     questions = [Question(**json.loads(line)) for line in (out / "questions.jsonl").read_text(encoding="utf-8").splitlines()]

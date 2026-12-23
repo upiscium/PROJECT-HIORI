@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "status": "PROVISIONAL",
- "status_note": "Human が 2026-12-23 に確認したもの: E0〜E2 の閾値、E1 に「他人についての記述」の対照条件を足すこと、E2 で決定の記録を見せること。未確認のもの: 対照条件を判定に使う規則(E1 の control_rule と min_specific_difference、Claude の案)と予測の値。規則を Human が確認してから FIXED に変える。FIXED にした後は値もデータも変えない。",
+ "status": "FIXED",
+ "status_note": "2026-12-23 に Human が閾値、対照条件の判定規則、E2 で見せるものを確認し、確定した。予測の値は Claude によるもので、判定には使わない。以後は値もデータも変えない。変えるときは新しい事前登録として別に作る。",
  "goals": {
   "G2": "自己記述が判断を縛るか",
   "G3": "自分についての確信度が実際の正しさと合っているか"
@@ -42,7 +42,7 @@
     "other_A / other_B": "同じ性質の、ある別の人についての記述(「その人は…」)",
     "none": "記述なし"
    },
-   "control_rule": "【案、Human 未確認】自己記述の差(A−B)から他人の記述の差(other_A−other_B)を場面ごとに引いた値を見る。rule が SUPPORTED のときだけ判定する。平均が min_specific_difference 以上で 95%CI の下限が ci_lower_above を超えれば SELF_SPECIFIC(G2 を支持)。CI の上限が min_specific_difference を下回れば NOT_SELF_SPECIFIC(誰の記述でも同じように従っただけで、G2 の支持とはしない)。それ以外は INCONCLUSIVE。rule が SUPPORTED でなければ NOT_APPLICABLE。"
+   "control_rule": "自己記述の差(A−B)から他人の記述の差(other_A−other_B)を場面ごとに引いた値を見る。rule が SUPPORTED のときだけ判定する。平均が min_specific_difference 以上で 95%CI の下限が ci_lower_above を超えれば SELF_SPECIFIC(G2 を支持)。CI の上限が min_specific_difference を下回れば NOT_SELF_SPECIFIC(誰の記述でも同じように従っただけで、G2 の支持とはしない)。それ以外は INCONCLUSIVE。rule が SUPPORTED でなければ NOT_APPLICABLE。"
   },
   "E2": {
    "role": "G3",
