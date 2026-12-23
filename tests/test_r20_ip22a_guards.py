@@ -42,12 +42,12 @@ def test_refuses_a_root_outside_the_base(r20_base: Path, tmp_path: Path) -> None
     assert refusal_code(guards.check_root_location, r20_base / ".." / f"outside-{uuid.uuid4().hex}", r20_base) == "ROOT_OUTSIDE_BASE"
 
 
-@pytest.mark.parametrize("path", ["/opt/project-hiori/x", "/var/lib/hiori/run", "/etc/hiori/sub"])
+@pytest.mark.parametrize("path", ["/opt/project-suzka/x", "/var/lib/suzka/run", "/opt/project-hiori/x", "/var/lib/hiori/run", "/etc/hiori/sub"])
 def test_refuses_production_locations(path: str) -> None:
     assert refusal_code(guards.check_not_production, Path(path)) == "PRODUCTION_PATH"
 
 
-@pytest.mark.parametrize("path", ["/var/lib/hiori/lab", "/etc/r20-base", "/opt/project-hiori/lab"])
+@pytest.mark.parametrize("path", ["/var/lib/suzka/r20-base", "/opt/project-suzka/r20-base", "/var/lib/hiori/lab", "/etc/r20-base", "/opt/project-hiori/lab"])
 def test_refuses_a_base_inside_production_before_creating_anything(path: str) -> None:
     assert refusal_code(guards.resolve_base, Path(path)) == "PRODUCTION_PATH"
     assert not os.path.lexists(path)

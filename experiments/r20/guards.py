@@ -18,7 +18,14 @@ from pydantic import BaseModel
 # The ports of the production service, its Caddy front and its neighbour.
 FORBIDDEN_PORTS = frozenset({8000, 8080, 8101})
 # Directories a harness root must never be, or be inside.
-PRODUCTION_ROOTS = (Path("/opt/project-hiori"), Path("/var/lib/hiori"), Path("/etc"))
+# The deployed service still uses the old system names (suzka); the new ones are what a later migration would use.
+PRODUCTION_ROOTS = (
+    Path("/opt/project-suzka"),
+    Path("/var/lib/suzka"),
+    Path("/opt/project-hiori"),
+    Path("/var/lib/hiori"),
+    Path("/etc"),
+)
 MARKER_NAME = ".r20_throwaway"
 BASE_ENV = "HIORI_R20_BASE"
 JOURNAL_NAME = "event_journal.jsonl"
