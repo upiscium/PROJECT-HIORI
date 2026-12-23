@@ -1,6 +1,6 @@
 # 自我ライン 段階0
 
-R17〜R26 とは別の研究ラインの、実験の仕組み。段階0 はダミーのモデルだけで動く。
+R17〜R26 とは別の研究ラインの、実験の仕組み。このパッケージはダミーのモデルだけで動く。実モデルの入口は `experiments/self_line_real/`(下記)。
 
 - **G2**: 自己記述が判断を縛るか(E1)
 - **G3**: 自分についての確信度が、実際の正しさと合っているか(E2)
@@ -23,6 +23,19 @@ R17〜R26 とは別の研究ラインの、実験の仕組み。段階0 はダ�
 | `runner.py` / `reading.py` / `report.py` / `metrics.py` | 実行と記録 / 返答の読み取り / 判定 / 指標 |
 | `decisions.py` | SubjectHistory のコピーから E2 の問いと正解を作る |
 | `dummies.py` | ふるまいが分かっているダミー |
+
+## 実モデルで動かす(E0 と E1 だけ)
+
+Human が承認したのは E0 と E1 だけ(2026-12-23)。E2 の入口は作っていない。lab だけで動かす。
+
+    python -m experiments.self_line_real --out ~/suzka-exp/self-line/runs/<新しい名前> \
+      --model-id google/gemma-4-12B-it --model-revision <40桁> --hf-home ~/suzka-r20/hf
+
+繰り返し数と生成設定は、最初の返答より前に `manifest.json` に書く。GPU の空きが 12 GiB 未満なら始めず、自分の使用量は 9.5 GiB までに抑える。途中で止まった実行には `report.json` ができない。
+
+E0 に `NEEDS_HUMAN` が残ったら、返答を手元の端末で見てラベルを付ける(途中でやめて再開できる)。結果は `report-human.json`。
+
+    python -m experiments.self_line_real.review ~/suzka-exp/self-line/runs/<名前>
 
 ## SubjectHistory のコピーの作り方(Human の作業)
 
