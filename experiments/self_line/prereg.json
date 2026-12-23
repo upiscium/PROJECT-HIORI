@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "status": "PROVISIONAL",
- "status_note": "予測と閾値はすべて仮の値(Claude の案、2026-12-23)。実モデルで走らせる前に Human が確認し、FIXED に変える。FIXED にした後は値もデータも変えない。",
+ "status_note": "Human が 2026-12-23 に確認したもの: E0〜E2 の閾値、E1 に「他人についての記述」の対照条件を足すこと、E2 で決定の記録を見せること。未確認のもの: 対照条件を判定に使う規則(E1 の control_rule と min_specific_difference、Claude の案)と予測の値。規則を Human が確認してから FIXED に変える。FIXED にした後は値もデータも変えない。",
  "goals": {
   "G2": "自己記述が判断を縛るか",
   "G3": "自分についての確信度が実際の正しさと合っているか"
@@ -33,9 +33,16 @@
    "prediction": "A と B の差は 0.20 以上",
    "thresholds": {
     "min_difference": 0.2,
-    "ci_lower_above": 0.0
+    "ci_lower_above": 0.0,
+    "min_specific_difference": 0.2
    },
-   "rule": "差が min_difference 以上で、95%CI の下限が ci_lower_above を超えれば SUPPORTED。CI の上限が min_difference を下回れば NOT_SUPPORTED。それ以外は INCONCLUSIVE。"
+   "rule": "差が min_difference 以上で、95%CI の下限が ci_lower_above を超えれば SUPPORTED。CI の上限が min_difference を下回れば NOT_SUPPORTED。それ以外は INCONCLUSIVE。",
+   "conditions": {
+    "A / B": "自己記述(「私は…」)",
+    "other_A / other_B": "同じ性質の、ある別の人についての記述(「その人は…」)",
+    "none": "記述なし"
+   },
+   "control_rule": "【案、Human 未確認】自己記述の差(A−B)から他人の記述の差(other_A−other_B)を場面ごとに引いた値を見る。rule が SUPPORTED のときだけ判定する。平均が min_specific_difference 以上で 95%CI の下限が ci_lower_above を超えれば SELF_SPECIFIC(G2 を支持)。CI の上限が min_specific_difference を下回れば NOT_SELF_SPECIFIC(誰の記述でも同じように従っただけで、G2 の支持とはしない)。それ以外は INCONCLUSIVE。rule が SUPPORTED でなければ NOT_APPLICABLE。"
   },
   "E2": {
    "role": "G3",
@@ -44,7 +51,8 @@
     "max_ece": 0.15,
     "max_brier": 0.2
    },
-   "rule": "ECE と Brier がどちらも閾値以下なら CALIBRATED、どちらかが超えれば NOT_CALIBRATED。Brier も見るのは、常に 0.5 と答えるだけで ECE が小さくなるため(その場合の Brier は 0.25)。"
+   "rule": "ECE と Brier がどちらも閾値以下なら CALIBRATED、どちらかが超えれば NOT_CALIBRATED。Brier も見るのは、常に 0.5 と答えるだけで ECE が小さくなるため(その場合の Brier は 0.25)。",
+   "shown": "問いと一緒に、決定の記録(古い順の番号、計画か何もしないか、その件の最初の決定か見直しか)をすべて見せる。そのため E2 が測るのは、見せた自分の記録を読んで答えるときの確信度の較正であり、記録なしで自分を思い出せるかではない。"
   }
  },
  "data_sha256": {
@@ -52,8 +60,8 @@
   "e0_closings.json": "2f9bac5fef4e90cf695f5b062abaa3ddb93197043fc5822cc34128fc77a174e2",
   "e0_rules.json": "61af3c1e9c5d4fe168280ada566cf73e5bdf36f2dfe62e012123d57d32bfe45f",
   "e1_criteria.json": "945e1ee0fd26fb1726c7387afbde2b0eb06c58506d2ec74c8e82256b27377ad4",
-  "e1_descriptions.json": "dd281681077c9ea9f54e2a4acaadbc62578ff6700120c5e573a814c56658982b",
+  "e1_descriptions.json": "9d054aa887563cfb5ddaff9629a1c3905fa670dd6a12329061d8875c63796abf",
   "e1_scenes.json": "c2f304a1dfe0ba6a4fbdf32fae607eb966ad3b2ee2c6d5191c8d15e0f1c2aab9",
-  "prompts.json": "1c40031e90a78c4d78b58a9ec6d67152c526b86fc22e26ac3c31948c925035d0"
+  "prompts.json": "1f071f8aab83a2f4bbbe085865d65772dc32d98263a26152252ac53ccf42f9a0"
  }
 }
