@@ -131,6 +131,14 @@ source text are preserved, not censored. R13 minimal rows remain byte-identical
 to their accepted source-row encodings. All text uses canonical JSON escaping;
 newlines/non-ASCII/control characters are not cut or silently shortened.
 
+The payload above is always ASCII. A chat mode may send a **copy** of these rows
+with readable characters written as themselves
+(`prompt_composition.quoted_text: plain_json`, default `ascii_json`;
+`hiori/persona/readable_rows.py`). Quotes, backslashes, controls, every Unicode
+line break and invisible characters stay escaped, so a row stays one line of
+JSON with the same decoded values. Witnesses, digests and stored data do not
+change.
+
 The sealed request-scoped `AttentionPromptPayload` records **distinct**
 `witnessed_bytes` and actual `rendered_bytes`/`rendered_digest`, bound to the
 original selection digest and exact selected IDs. A redacted row does **not**

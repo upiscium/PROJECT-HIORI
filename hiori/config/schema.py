@@ -254,6 +254,10 @@ class PromptCompositionSettings(StrictBaseModel):
     evidence_selection: Literal["attention_order", "turn_hits"] = "attention_order"
     # ``turn_hits`` only: rows kept from earlier turns that may fill places the hits leave free (0: hits only).
     evidence_max_carryover: StrictInt = Field(default=0, ge=0, le=50)
+    # How the quoted rows (memories, motivations, goals, commitments) are written in the model input of a chat mode.
+    # ``ascii_json``: every non-ASCII character as a ``\uXXXX`` escape (unchanged).  ``plain_json``: the same JSON rows
+    # with readable characters as themselves.  Stored data, byte counts and digests are the same in both.
+    quoted_text: Literal["ascii_json", "plain_json"] = "ascii_json"
 
 
 class SleepSettings(StrictBaseModel):
