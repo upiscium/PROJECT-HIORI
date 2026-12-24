@@ -117,6 +117,7 @@ prompt_composition:
   evidence_item_max_chars: 200  # 20..2000, null = no limit
   evidence_selection: attention_order  # attention_order | turn_hits (needs memory_index.enabled)
   evidence_max_carryover: 0  # turn_hits only: rows of earlier turns that may fill free places
+  quoted_text: ascii_json  # ascii_json | plain_json (readable Japanese in the quoted rows of the model input)
 chat_log:
   # Display-only Chat transcript (never read by the runtime).
   path: /var/lib/project-hiori/chat_log/chat_log.sqlite3

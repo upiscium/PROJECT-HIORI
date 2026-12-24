@@ -101,6 +101,7 @@ from hiori.persona.chat_composition import (
 )
 from hiori.persona.evidence_limit import limit_attention_text, limit_sections
 from hiori.persona.evidence_selection import select_evidence_rows
+from hiori.persona.readable_rows import readable_sections
 from hiori.runtime.chat_context import ChatContextSelectors, resolve_chat_context
 from hiori.runtime.agent_runtime import (
     AgentEvent,
@@ -2481,6 +2482,13 @@ class HioriMainLoop:
             settings.evidence_item_max_chars,
             None if row_limit is None or isinstance(row_limit[1], int) else (row_limit[0], row_limit[1]),
         )
+        if settings.quoted_text == "plain_json":
+            readable = readable_sections(limited)
+            if readable is not None:
+                limited = readable
+            elif "quoted_text" not in self._composition_fallbacks_logged:
+                self._composition_fallbacks_logged.add("quoted_text")
+                LOGGER.warning("quoted_text=plain_json: unexpected Attention text, sent as ascii_json (logged once)")
         usable = tuple(
             turn
             for turn in trace_view.readable_turns
