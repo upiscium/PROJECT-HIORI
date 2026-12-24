@@ -194,6 +194,12 @@ class DualMemorySystem:
         if self.memory_index is not None:
             self.memory_index.close()
 
+    def _index_changed(self) -> None:
+        """Called after every write to DB1 / DB2; the index then looks for the difference in the background."""
+
+        if self.memory_index is not None:
+            self.memory_index.notify()
+
     def wait_until_indexed(self, timeout: float) -> bool:
         """For tests and lab runs; True at once without a separate index."""
 
@@ -406,6 +412,7 @@ class DualMemorySystem:
                 documents=[revision.semantic_content],
                 metadatas=[metadata],
             )
+            self._index_changed()
         except Exception as error:
             raise SemanticMemoryReadError(
                 "Semantic DB2 projection is unavailable"
@@ -440,6 +447,7 @@ class DualMemorySystem:
     def _delete_semantic_projection(self, semantic_id: str) -> None:
         try:
             self.db2.delete(ids=[semantic_id])
+            self._index_changed()
         except Exception as error:
             raise SemanticMemoryReadError(
                 "Semantic DB2 projection is unavailable"
@@ -546,8 +554,7 @@ class DualMemorySystem:
             documents=[canonical_episodic_document(user_input, response)],
             metadatas=[record_metadata],
         )
-        if self.memory_index is not None:
-            self.memory_index.notify()
+        self._index_changed()
 
     def save_semantic(
         self,
@@ -583,6 +590,7 @@ class DualMemorySystem:
         if context_id is not None:
             record_metadata["context_id"] = context_id
         self.db2.add(ids=[semantic_id], documents=[text], metadatas=[record_metadata])
+        self._index_changed()
         return semantic_id
 
     def _derive_semantic_context_id(
@@ -627,7 +635,6 @@ class DualMemorySystem:
         back unrelated memories."""
 
         found = index.search(query)
-        index.notify()
         if found is None:
             return MemoryContext(db1_results=[], db2_results=[])
         episodic_ids = [key for key, _score in found[_INDEX_EPISODIC]]
@@ -721,6 +728,7 @@ class DualMemorySystem:
         metadata = dict(metadatas[0])
         metadata["archived"] = True
         self.db1.update(ids=[episode_id], metadatas=[metadata])
+        self._index_changed()
 
     def _scrub_legacy_private_records(self) -> None:
         """One-way sanitize pre-R02 records before they can be retrieved again."""

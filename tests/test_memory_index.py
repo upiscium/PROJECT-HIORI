@@ -259,3 +259,29 @@ def test_model_is_used_once_before_the_first_question(tmp_path, systems) -> None
     assert system.wait_until_indexed(10) and len(asked) == 1
     system.retrieve_context("猫")
     assert asked[1:] == [["猫"]]
+
+
+def test_a_question_alone_does_not_read_the_whole_listing(tmp_path, systems, monkeypatch) -> None:
+    system = systems(_settings(tmp_path))
+    episode = system.save_episodic("猫の話", "はい")
+    assert system.wait_until_indexed(10)
+    wanted = system.memory_index._wanted
+    assert _users(system, "猫") == ["猫の話"] and system.memory_index._wanted == wanted
+    system._archive_episodic(episode)
+    assert system.memory_index._wanted == wanted + 1
+
+
+def test_after_a_failure_the_index_is_complete_again(tmp_path, systems, monkeypatch) -> None:
+    monkeypatch.setattr("hiori.memory.memory_index._RETRY_FIRST_SECONDS", 0.05)
+
+    class FailsOnce(FakeEmbedder):
+        def queries(self, texts):
+            if texts == ["失敗"]:
+                raise RuntimeError
+            return super().queries(texts)
+
+    system = systems(_settings(tmp_path, path=Path("/dev/null/no")), FailsOnce)  # no file: vectors are lost with the loop
+    system.save_episodic("猫の話", "はい")
+    assert system.wait_until_indexed(10)
+    assert _users(system, "失敗") == []
+    assert system.wait_until_indexed(10) and _users(system, "猫") == ["猫の話"]

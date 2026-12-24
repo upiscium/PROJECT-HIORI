@@ -168,6 +168,7 @@ class MemoryIndex:
         self._ready = False  # the model is loaded: questions can be answered from what is indexed so far
         self._wanted = 0  # counts requests to look for new documents
         self._caught_up = 0  # the last request that was fully worked off
+        self._dirty: set[str] = set()  # kinds whose published matrix is behind ``_vectors``
         self._vectors: dict[str, dict[str, tuple[str, Vectors]]] = {kind: {} for kind in self._sources}
         self._matrices: dict[str, tuple[tuple[str, ...], Vectors]] = {}
         self._file: _VectorFile | None = None
@@ -265,6 +266,7 @@ class MemoryIndex:
                 self._open_file()
                 with self._condition:
                     self._ready = True
+                    self._wanted += 1  # after a restart of this loop, compare with the stored memories again
                 self._work(embedder)
                 break
             except Exception as error:  # noqa: BLE001 - an index must never stop Chat
@@ -340,8 +342,9 @@ class MemoryIndex:
                 self._embed(embedder, batch)
             batches += 1
             if not missing or batches % _PUBLISH_EVERY == 0:  # a long first build is usable before it is finished
-                for kind in self._sources:
+                for kind in sorted(self._dirty):
                     self._publish(kind)
+                self._dirty.clear()
             if not missing:
                 with self._condition:
                     self._caught_up = working_on
@@ -357,6 +360,7 @@ class MemoryIndex:
             gone = [key for key in known if key not in current]
             for key in gone:
                 del known[key]
+                self._dirty.add(kind)
             if gone:
                 self._save(lambda file, kind=kind, gone=gone: file.drop(kind, gone))  # type: ignore[misc]
             missing += [(kind, key, version) for key, version in current.items() if key not in known or known[key][0] != version]
@@ -375,6 +379,7 @@ class MemoryIndex:
             rows = [(key, wanted[key], vectors[i]) for i, key in enumerate(keys)]
             for key, version, vector in rows:
                 self._vectors[kind][key] = (version, vector)
+                self._dirty.add(kind)
             self._save(lambda file, kind=kind, rows=rows: file.put(kind, rows))  # type: ignore[misc]
 
     def _save(self, write: Callable[[_VectorFile], None]) -> None:
