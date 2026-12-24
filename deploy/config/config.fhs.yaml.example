@@ -115,6 +115,8 @@ prompt_composition:
   max_state_block_bytes: 32768  # 0..16777216
   evidence_top_k: 3  # 1..50, null = no limit
   evidence_item_max_chars: 200  # 20..2000, null = no limit
+  evidence_selection: attention_order  # attention_order | turn_hits (needs memory_index.enabled)
+  evidence_max_carryover: 1  # turn_hits only: rows of earlier turns that may fill free places
 chat_log:
   # Display-only Chat transcript (never read by the runtime).
   path: /var/lib/project-hiori/chat_log/chat_log.sqlite3

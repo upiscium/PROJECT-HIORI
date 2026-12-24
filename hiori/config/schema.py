@@ -249,6 +249,11 @@ class PromptCompositionSettings(StrictBaseModel):
     max_state_block_bytes: StrictInt = Field(default=32_768, ge=0, le=16_777_216)
     evidence_top_k: StrictInt | None = Field(default=3, ge=1, le=50)
     evidence_item_max_chars: StrictInt | None = Field(default=200, ge=20, le=2000)
+    # ``attention_order``: the first ``evidence_top_k`` rows in Attention's order (unchanged).  ``turn_hits``: only what
+    # this turn's retrieval found, without turns already sent as history; nothing when nothing similar was found.
+    evidence_selection: Literal["attention_order", "turn_hits"] = "attention_order"
+    # ``turn_hits`` only: rows kept from earlier turns that may fill places the hits leave free.
+    evidence_max_carryover: StrictInt = Field(default=1, ge=0, le=50)
 
 
 class SleepSettings(StrictBaseModel):
@@ -915,6 +920,11 @@ class Settings(StrictBaseModel):
                 f"prompt_composition.history_window ({composition.history_window}) "
                 "must not exceed conversation_trace.max_items_per_context "
                 f"({trace.max_items_per_context})"
+            )
+        if composition.evidence_selection == "turn_hits" and not self.memory_index.enabled:
+            raise ValueError(
+                "prompt_composition.evidence_selection='turn_hits' requires memory_index.enabled to be true "
+                "(the built-in ranking always finds something, similar or not)"
             )
         return self
 

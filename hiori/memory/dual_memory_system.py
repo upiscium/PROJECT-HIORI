@@ -1,6 +1,6 @@
 """ChromaDB-backed dual memory implementation."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -617,7 +617,9 @@ class DualMemorySystem:
             return first_context_id
         return None
 
-    def _retrieve_from_index(self, index: MemoryIndex, query: str) -> MemoryContext:
+    def _retrieve_from_index(
+        self, index: MemoryIndex, query: str, known: Collection[str]
+    ) -> MemoryContext:
         """The most similar memories from the separate index, read back from DB1 / DB2 (the only authority).
 
         The index only names ids: a row that is gone or archived by now is left out here, whatever the index says.
@@ -638,13 +640,20 @@ class DualMemorySystem:
         if semantic_ids:
             rows = {r.id: r for r in self._semantic_records_from_query(self.db2.get(ids=semantic_ids))}
             semantic = [rows[key] for key in semantic_ids if key in rows]
+        top_k = self.settings.memory.db1_top_k
         return MemoryContext(
-            db1_results=episodic[: self.settings.memory.db1_top_k], db2_results=semantic
+            db1_results=[record for record in episodic if record.id not in known][:top_k],
+            db2_results=semantic,
+            already_known_ids=frozenset(r.id for r in episodic[:top_k] if r.id in known),
         )
 
-    def retrieve_context(self, query: str) -> MemoryContext:
+    def retrieve_context(
+        self, query: str, *, known_episode_ids: Collection[str] = ()
+    ) -> MemoryContext:
+        """``known_episode_ids`` (separate index only) are episodes the caller shows anyway: they take no place."""
+
         if self.memory_index is not None:
-            return self._retrieve_from_index(self.memory_index, query)
+            return self._retrieve_from_index(self.memory_index, query, known_episode_ids)
         db1_results = self.db1.query(
             query_texts=[query],
             n_results=self.settings.memory.db1_top_k,
