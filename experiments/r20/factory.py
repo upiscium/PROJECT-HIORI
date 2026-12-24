@@ -88,6 +88,7 @@ _PATH_KEYS = (
     ("chat_turns", "path"),
     ("recall_ledger", "path"),
     ("recall_ledger", "shadow_path"),
+    ("memory_index", "path"),
     ("subject_history", "path"),
     ("r18", "target_path"),
     ("delegation", "path"),

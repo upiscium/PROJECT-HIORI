@@ -130,6 +130,16 @@ recall_ledger:
   path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
   shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
+memory_index:
+  # A separate similarity index for retrieving memories.  OFF by default; rebuildable; reads the local model cache only.
+  enabled: false
+  path: /var/lib/project-hiori/memory_index/memory_index.sqlite3
+  model_id: cl-nagoya/ruri-v3-30m
+  revision: 24899e5de370b56d179604a007c0d727bf144504
+  query_prefix: "検索クエリ: "
+  document_prefix: "検索文書: "
+  min_similarity: 0.85
+  query_timeout_ms: 1000
 subject_history:
   # IP-10b (#376 H2, Human-approved 2026-11-14): one-way adoption at the next
   # clean startup.  Rows are never deleted; at max_page_count every later

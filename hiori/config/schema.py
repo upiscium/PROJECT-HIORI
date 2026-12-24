@@ -674,6 +674,25 @@ class RecallLedgerSettings(StrictBaseModel):
     max_page_count: StrictInt = Field(default=65_536, ge=128, le=2_147_483_646)
 
 
+class MemoryIndexSettings(StrictBaseModel):
+    """A separate similarity index used to retrieve memories instead of the built-in 16-number one.
+
+    OFF by default: nothing is created, no model is loaded and retrieval is unchanged.  DB1 / DB2 are only read; the
+    file can be deleted at any time and is built again.  The model must already be in the local Hugging Face cache at
+    ``revision`` (nothing is downloaded).  ``min_similarity`` belongs to the model: change them together.  A memory
+    below it is not retrieved at all, so a question may retrieve nothing."""
+
+    enabled: StrictBool = False
+    path: Path = Path(".suzka/private/memory_index/memory_index.sqlite3")
+    model_id: str = Field(default="cl-nagoya/ruri-v3-30m", min_length=1)
+    revision: str = Field(default="24899e5de370b56d179604a007c0d727bf144504", pattern=r"^[0-9a-f]{40}$")
+    query_prefix: str = "検索クエリ: "
+    document_prefix: str = "検索文書: "
+    min_similarity: float = Field(default=0.85, ge=0.0, le=1.0)
+    # How long one Chat turn may wait for the index; past it the turn goes on without retrieved memories.
+    query_timeout_ms: StrictInt = Field(default=1000, ge=50, le=10_000)
+
+
 class StateWALSettings(StrictBaseModel):
     directory: Path = Path(".suzka/private/state_wal")
 
@@ -856,6 +875,7 @@ class Settings(StrictBaseModel):
     chat_log: ChatLogSettings = Field(default_factory=ChatLogSettings)
     chat_turns: ChatTurnSettings = Field(default_factory=ChatTurnSettings)
     recall_ledger: RecallLedgerSettings = Field(default_factory=RecallLedgerSettings)
+    memory_index: MemoryIndexSettings = Field(default_factory=MemoryIndexSettings)
     conversation_trace: ConversationTraceSettings = Field(
         default_factory=ConversationTraceSettings
     )
