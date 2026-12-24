@@ -285,3 +285,12 @@ def test_after_a_failure_the_index_is_complete_again(tmp_path, systems, monkeypa
     assert system.wait_until_indexed(10)
     assert _users(system, "失敗") == []
     assert system.wait_until_indexed(10) and _users(system, "猫") == ["猫の話"]
+
+
+def test_the_thread_is_listed_while_it_runs_and_gone_after_stop(tmp_path, systems) -> None:
+    system = systems(_settings(tmp_path))
+    assert system.threads_alive() == ()
+    system.start_index()
+    assert system.threads_alive() == ("memory-index",)
+    system.stop()
+    assert system.threads_alive() == ()
