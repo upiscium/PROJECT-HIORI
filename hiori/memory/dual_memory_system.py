@@ -7,11 +7,11 @@ from enum import StrEnum
 import hashlib
 import json
 import math
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import chromadb
-from chromadb.api.types import Metadata
+from chromadb.api.types import Metadata, Where
 
 from hiori.config import Settings
 from hiori.identifiers import validate_identifier
@@ -29,6 +29,7 @@ from hiori.memory.memory_schema import (
     MemoryRecordType,
     SemanticMemoryRecord,
 )
+from hiori.memory.other_speakers import LeftOut, SpeakerLedger
 from hiori.memory.semantic_lifecycle import SemanticLifecycle, SemanticRevision
 from hiori.memory.semantic_store import (
     SemanticStore,
@@ -168,6 +169,7 @@ class DualMemorySystem:
             settings.memory.persist_directory
         )
         self._scrub_legacy_private_records()
+        self._speakers = SpeakerLedger(self.db1, self.db2)
         # Created here, but no thread and no model until ``start_index`` or the first retrieval.
         self.memory_index: MemoryIndex | None = (
             MemoryIndex(
@@ -635,8 +637,13 @@ class DualMemorySystem:
             return first_context_id
         return None
 
+    def left_out(self, allowed_context: Callable[[str], bool]) -> LeftOut:
+        """The stored memories a reply may not use when only ``allowed_context`` conversations may be used."""
+
+        return self._speakers.left_out(allowed_context)
+
     def _retrieve_from_index(
-        self, index: MemoryIndex, query: str, known: Collection[str]
+        self, index: MemoryIndex, query: str, known: Collection[str], left_out: LeftOut
     ) -> MemoryContext:
         """The most similar memories from the separate index, read back from DB1 / DB2 (the only authority).
 
@@ -644,7 +651,11 @@ class DualMemorySystem:
         With no answer from the index nothing is retrieved; the old ranking is not a fallback, because it would bring
         back unrelated memories."""
 
-        found = index.search(query)
+        found = (
+            index.search(query, {_INDEX_EPISODIC: left_out.episodic, _INDEX_SEMANTIC: left_out.semantic})
+            if left_out
+            else index.search(query)
+        )
         if found is None:
             return MemoryContext(db1_results=[], db2_results=[])
         episodic_ids = [key for key, _score in found[_INDEX_EPISODIC]]
@@ -665,24 +676,30 @@ class DualMemorySystem:
         )
 
     def retrieve_context(
-        self, query: str, *, known_episode_ids: Collection[str] = ()
+        self, query: str, *, known_episode_ids: Collection[str] = (), left_out: LeftOut = LeftOut()
     ) -> MemoryContext:
-        """``known_episode_ids`` (separate index only) are episodes the caller shows anyway: they take no place."""
+        """``known_episode_ids`` (separate index only) are episodes the caller shows anyway: they take no place.
+
+        ``left_out`` memories are neither returned nor counted, with either ranking."""
 
         if self.memory_index is not None:
-            return self._retrieve_from_index(self.memory_index, query, known_episode_ids)
+            return self._retrieve_from_index(self.memory_index, query, known_episode_ids, left_out)
+        where: Where = {"archived": False}
+        if left_out.contexts:  # ``$nin`` also matches a row that has no ``context_id``
+            where = cast(Where, {"$and": [where, {"context_id": {"$nin": sorted(left_out.contexts)}}]})
         db1_results = self.db1.query(
             query_texts=[query],
             n_results=self.settings.memory.db1_top_k,
-            where={"archived": False},
+            where=where,
         )
         db2_results = self.db2.query(
             query_texts=[query],
-            n_results=self.settings.memory.db2_top_k,
+            n_results=self.settings.memory.db2_top_k + len(left_out.semantic),
         )
+        semantic = self._semantic_records_from_query(db2_results)
         return MemoryContext(
             db1_results=_episodic_records_from_query(db1_results),
-            db2_results=self._semantic_records_from_query(db2_results),
+            db2_results=[r for r in semantic if r.id not in left_out.semantic][: self.settings.memory.db2_top_k],
         )
 
     def _semantic_records_from_query(

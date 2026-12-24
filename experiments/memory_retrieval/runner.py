@@ -32,6 +32,7 @@ NEUTRAL_TURNS = (
     "窓を開けた",
     "メモ帳を探した",
 )
+GUEST_PREFIX = "(ゲスト)"
 # Appended to every reply in the ``long_replies`` condition: real replies are much longer than the ones in the set.
 LONG_TAIL = "ほかにも気になることがあれば、状況をもう少し詳しく教えてください。一緒に順番に考えていきましょう。" * 18
 
@@ -108,6 +109,9 @@ class CapturingProvider(ScriptedProvider):
         self.messages = messages
         return self.reply
 
+    def generate_chat(self, system_text: str, user_text: str) -> str:
+        return self.reply  # a guest's turn; its input is not looked at
+
     def generate(self, prompt: str) -> str:
         raise RuntimeError("the chat fell back to the legacy prompt")
 
@@ -146,9 +150,14 @@ def run_chat(
     *,
     overrides: Mapping[str, Any] | None = None,
     long_replies: bool = False,
+    guest_talk: bool = False,
     progress: Callable[[str], None] = lambda _line: None,
 ) -> list[Outcome]:
-    """Every question starts from the same stored state: the subject is restored from a copy between questions."""
+    """Every question starts from the same stored state: the subject is restored from a copy between questions.
+
+    With ``guest_talk`` a guest says the same as every stored turn, too.  Rows quoted from them are labelled ``OTHER``,
+    so an owner's answers must come out exactly as without it.
+    """
 
     from chromadb.api.client import SharedSystemClient
 
@@ -164,10 +173,10 @@ def run_chat(
     provider = CapturingProvider()
     runtime = T1Runtime(subject, provider, executor=False, scheduler=False)
 
-    def chat(text: str, session: str) -> float:
+    def chat(text: str, session: str, **who: str) -> float:
         assert runtime.client is not None
         started = time.perf_counter()
-        response = runtime.client.post("/api/chat", json={"message": text, "client_session_id": session})
+        response = runtime.client.post("/api/chat", json={"message": text, "client_session_id": session, **who})
         seconds = time.perf_counter() - started
         if response.status_code != 200:
             raise RuntimeError(f"chat failed: {response.status_code}")
@@ -187,6 +196,9 @@ def run_chat(
             provider.reply = _reply(episode, long_replies)
             _wait_until_indexed(runtime.state.memory_system)  # else the result depends on how fast this machine is
             chat(episode.user, "before")
+            if guest_talk:
+                _wait_until_indexed(runtime.state.memory_system)
+                chat(GUEST_PREFIX + episode.user, "guest", interlocutor_key="discord-1")
         provider.reply = "はい。"
         for text in NEUTRAL_TURNS:
             _wait_until_indexed(runtime.state.memory_system)

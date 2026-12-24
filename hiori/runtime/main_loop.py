@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import inspect
 import logging
-from typing import TYPE_CHECKING, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 from hiori.attention.adapters import (
     project_attention_candidates,
@@ -57,6 +57,7 @@ from hiori.identity import (
 )
 from hiori.memory import DualMemorySystem, MemoryContext, MemoryRecordType
 from hiori.memory.memory_schema import EpisodicMemoryRecord
+from hiori.memory.other_speakers import LeftOut
 from hiori.experience import (
     ExperienceAppraisalEvidence,
     ExperienceEmotionContributions,
@@ -118,6 +119,7 @@ from hiori.runtime.session_participant import (
     SessionTurnOperation,
     SessionTurnParticipant,
 )
+from hiori.runtime.owner_sources import OwnerResolver, make_room, owner_conversations
 from hiori.runtime.recall_ledger import Domain as RecallDomain
 from hiori.runtime.recall_ledger import RecallItem, RecallLedger
 from hiori.runtime.recall_ledger import SourceKind as RecallSourceKind
@@ -1424,11 +1426,18 @@ class HioriMainLoop:
         history_ids = (
             self._history_to_send(event, current_context) if select_hits else frozenset()
         )
-        memory_context = (
-            self.memory_system.retrieve_context(user_input, known_episode_ids=history_ids)
-            if history_ids
-            else self.memory_system.retrieve_context(user_input)
+        # What guests said is left out before anything is ranked, so it takes no place in an owner's turn.
+        left_out = (
+            LeftOut()
+            if participant_turn
+            else self.memory_system.left_out(owner_conversations(context_registry))
         )
+        retrieval_options: dict[str, Any] = {}
+        if history_ids:
+            retrieval_options["known_episode_ids"] = history_ids
+        if left_out:
+            retrieval_options["left_out"] = left_out
+        memory_context = self.memory_system.retrieve_context(user_input, **retrieval_options)
         working_memory.advance()
         candidates = [
             (WorkingMemorySourceKind.EPISODIC, record.id, rank)
@@ -1437,6 +1446,8 @@ class HioriMainLoop:
             (WorkingMemorySourceKind.SEMANTIC, record.id, rank)
             for rank, record in enumerate(memory_context.db2_results)
         ]
+        if left_out:
+            make_room(working_memory, [(kind, source_id) for kind, source_id, _rank in candidates], left_out)
         # Admit larger rank numbers first (lower retrieval priority). Equal-rank
         # references use ascending source kind and source ID as the total tie-break.
         for source_kind, source_id, rank in sorted(
@@ -1450,7 +1461,7 @@ class HioriMainLoop:
                 salience=1.0 / (rank + 1),
             )
         working_memory_view = working_memory.select_contextual(
-            self.working_memory_resolver,
+            OwnerResolver(self.working_memory_resolver, left_out) if left_out else self.working_memory_resolver,
             context_registry,
             current_context.context_id,
         )

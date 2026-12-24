@@ -145,6 +145,15 @@ whose every source is that participant's own Context, at most 2048 UTF-8 bytes o
 text whatever `working_memory.projection_max_bytes` is, and no Motivation, Goal or
 Commitment row. A row or text in doubt is not shown. Owner turns are not touched.
 
+An owner's turn is the other direction: nothing a guest said is used
+(`hiori/memory/other_speakers.py`, `hiori/runtime/owner_sources.py`). Memories of
+a Context with a named participant, or of a Context that is not registered, are
+left out BEFORE retrieval ranks anything, and a WorkingMemory row of one has no
+content, so neither takes a place or a byte. A summary is left out when any of
+its sources is. A memory without a recorded Context is used: it was stored before
+speakers were recorded, so before a guest could exist. Nothing is deleted. With
+nothing to leave out the turn is exactly what it was.
+
 The sealed request-scoped `AttentionPromptPayload` records **distinct**
 `witnessed_bytes` and actual `rendered_bytes`/`rendered_digest`, bound to the
 original selection digest and exact selected IDs. A redacted row does **not**
