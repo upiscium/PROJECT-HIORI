@@ -14,7 +14,7 @@ downloaded here.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 import hashlib
 import json
@@ -196,8 +196,12 @@ class MemoryIndex:
             self._wanted += 1
             self._condition.notify_all()
 
-    def search(self, text: str) -> dict[str, list[tuple[str, float]]] | None:
-        """For each kind the ids at or above the similarity floor, best first; None when there is no answer in time."""
+    def search(
+        self, text: str, left_out: Mapping[str, Collection[str]] | None = None
+    ) -> dict[str, list[tuple[str, float]]] | None:
+        """For each kind the ids at or above the similarity floor, best first; None when there is no answer in time.
+
+        Ids in ``left_out`` are skipped before the best are taken, so they never use up a place."""
 
         self.start()
         question = _Question(text)
@@ -219,7 +223,11 @@ class MemoryIndex:
                 continue
             # Not ``@``: its thread pool and the model's fight over the cores and add about 80 ms.
             scores = np.einsum("ij,j->i", matrix, question.vector)
-            order = np.argsort(-scores, kind="stable")[:_MAX_RESULTS]
+            order = np.argsort(-scores, kind="stable")
+            skipped = (left_out or {}).get(kind)
+            if skipped:
+                order = np.array([i for i in order if keys[i] not in skipped], dtype=order.dtype)
+            order = order[:_MAX_RESULTS]
             found[kind] = [
                 (keys[i], float(scores[i])) for i in order if float(scores[i]) >= self._settings.min_similarity
             ]

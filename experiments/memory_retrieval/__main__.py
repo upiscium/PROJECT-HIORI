@@ -51,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
         run.add_argument("--work", type=Path, help="existing empty directory for the throwaway data")
         if name == "retrieval":
             run.add_argument("--distractors", type=int, default=0)
+        else:
+            run.add_argument("--guest-talk", action="store_true", help="a guest says the same things, too")
     comparing = commands.add_parser("compare")
     comparing.add_argument("before", type=Path)
     comparing.add_argument("after", type=Path)
@@ -68,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             options["distractors"] = args.distractors
             outcomes = run_retrieval(dataset, Path(directory), **options)
         else:
+            options["guest_talk"] = args.guest_talk
             outcomes = run_chat(dataset, Path(directory), progress=lambda s: print(s, file=sys.stderr), **options)
     summary = summarize(outcomes)
     result = {"level": args.command, "dataset": dataset.digest, **options, "summary": summary, "outcomes": record(outcomes)}
