@@ -246,6 +246,10 @@ class MemoryIndex:
         if thread is not None:
             thread.join(timeout)
 
+    def threads_alive(self) -> tuple[str, ...]:
+        thread = self._thread
+        return (thread.name,) if thread is not None and thread.is_alive() else ()
+
     # ---- the worker thread
 
     def _problem(self, label: str | None) -> None:

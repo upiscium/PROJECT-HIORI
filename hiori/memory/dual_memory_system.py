@@ -194,6 +194,16 @@ class DualMemorySystem:
         if self.memory_index is not None:
             self.memory_index.close()
 
+    def stop(self) -> None:
+        """``close`` under the name the supervisor's teardown looks for."""
+
+        self.close()
+
+    def threads_alive(self) -> tuple[str, ...]:
+        """The index thread while it runs; the termination proof reads this from ``app.state.memory_system``."""
+
+        return () if self.memory_index is None else self.memory_index.threads_alive()
+
     def _index_changed(self) -> None:
         """Called after every write to DB1 / DB2; the index then looks for the difference in the background."""
 
