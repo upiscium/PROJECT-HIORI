@@ -243,7 +243,7 @@ def test_real_embedder_loads_the_pinned_local_copy_only(monkeypatch) -> None:
     assert embedder.queries(["猫"]).dtype == np.float32 and calls["texts"] == ["検索クエリ: 猫"]
     embedder.documents(["猫"])
     assert calls["texts"] == ["検索文書: 猫"]
-    assert calls["local_files_only"] is True and calls["device"] == "cpu" and calls["trust_remote_code"] is False
+    assert calls["local_files_only"] is True and calls["device"] == "cpu" and not calls.get("trust_remote_code")
     assert calls["revision"] == settings.revision
 
 

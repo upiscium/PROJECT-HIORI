@@ -71,7 +71,7 @@ class SentenceTransformerEmbedder:
 
         self._settings = settings
         self._model = SentenceTransformer(
-            settings.model_id, revision=settings.revision, device="cpu", local_files_only=True, trust_remote_code=False
+            settings.model_id, revision=settings.revision, device="cpu", local_files_only=True
         )
 
     def _encode(self, prefix: str, texts: Sequence[str]) -> Vectors:
@@ -158,11 +158,14 @@ class MemoryIndex:
         sources: Mapping[str, IndexSource],
         embedder_factory: Callable[[MemoryIndexSettings], Embedder] = SentenceTransformerEmbedder,
     ) -> None:
+        from hiori.runtime.thread_liveness import ThreadLedger  # hiori.runtime imports hiori.memory
+
         self._settings = settings
         self._sources = dict(sources)
         self._embedder_factory = embedder_factory
         self._condition = threading.Condition()
         self._thread: threading.Thread | None = None
+        self._thread_ledger = ThreadLedger()
         self._stopping = False
         self._questions: list[_Question] = []
         self._ready = False  # the model is loaded: questions can be answered from what is indexed so far
@@ -184,6 +187,7 @@ class MemoryIndex:
             self._wanted += 1
             self._thread = threading.Thread(target=self._run, name="memory-index", daemon=True)
             self._thread.start()
+            self._thread_ledger.register(self._thread)
 
     def notify(self) -> None:
         """Something may have been stored or changed.  Never waits."""
@@ -247,8 +251,7 @@ class MemoryIndex:
             thread.join(timeout)
 
     def threads_alive(self) -> tuple[str, ...]:
-        thread = self._thread
-        return (thread.name,) if thread is not None and thread.is_alive() else ()
+        return self._thread_ledger.alive()
 
     # ---- the worker thread
 
