@@ -185,6 +185,7 @@ def run_chat(
     try:
         for episode in dataset.episodes:
             provider.reply = _reply(episode, long_replies)
+            _wait_until_indexed(runtime.state.memory_system)  # else the result depends on how fast this machine is
             chat(episode.user, "before")
         provider.reply = "はい。"
         for text in NEUTRAL_TURNS:
