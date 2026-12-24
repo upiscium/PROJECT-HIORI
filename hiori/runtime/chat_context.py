@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 
 from hiori.identifiers import validate_identifier
@@ -53,9 +53,23 @@ def resolve_chat_context(
         raise TypeError("registry must be ContextRegistry")
     selected = selectors or ChatContextSelectors()
 
+    if (
+        selected.context_id is None
+        and selected.client_session_id is None
+        and selected.interlocutor_key is not None
+    ):
+        # A named participant without a conversation of its own gets one. It never joins the default
+        # Context: that is the owner's conversation, and it could then hold only one participant.
+        selected = replace(selected, client_session_id=selected.interlocutor_key)
+
     if selected.context_id is not None:
         frame = registry.get(selected.context_id)
         _require_active(frame)
+        if (
+            frame.context_id == DEFAULT_CHAT_CONTEXT_ID
+            and selected.interlocutor_key is not None
+        ):
+            raise ContextConflict("the default context takes no participant")
         if (
             selected.client_session_id is not None
             and frame.source_session_id != selected.client_session_id
@@ -68,12 +82,19 @@ def resolve_chat_context(
     if selected.client_session_id is not None:
         return _resolve_session_context(registry, selected)
 
-    return _resolve_default_context(registry, selected.interlocutor_key)
+    return _resolve_default_context(registry)
 
 
-def _resolve_default_context(
-    registry: ContextRegistry, interlocutor_key: str | None
-) -> ContextFrame:
+def is_participant_turn(frame: ContextFrame) -> bool:
+    """Whether this turn is with a named participant (a guest), not with the owner.
+
+    The default Context is always the owner's, even when an older version bound a participant to it.
+    """
+
+    return bool(frame.participant_refs) and frame.context_id != DEFAULT_CHAT_CONTEXT_ID
+
+
+def _resolve_default_context(registry: ContextRegistry) -> ContextFrame:
     try:
         frame = registry.get(DEFAULT_CHAT_CONTEXT_ID)
     except ContextNotFound:
@@ -82,12 +103,10 @@ def _resolve_default_context(
             ContextType.CONVERSATION,
             CHAT_SOURCE_CHANNEL,
             source_session_id=None,
-            participant_refs=(interlocutor_key,) if interlocutor_key else (),
         )
     else:
         _require_default_identity(frame)
         _require_active(frame)
-        frame = _bind_interlocutor(registry, frame, interlocutor_key)
     registry.set_current(frame.context_id)
     return frame
 
