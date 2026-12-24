@@ -46,3 +46,5 @@ class SemanticMemoryRecord:
 class MemoryContext:
     db1_results: list[EpisodicMemoryRecord] = field(default_factory=list)
     db2_results: list[SemanticMemoryRecord] = field(default_factory=list)
+    # Episodes that were found too but left out of ``db1_results`` because the caller already has them (their history).
+    already_known_ids: frozenset[str] = frozenset()

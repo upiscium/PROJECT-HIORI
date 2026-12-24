@@ -118,7 +118,12 @@ def _parse_rows(row_lines: list[str]) -> tuple[list[dict[str, str]], str | None]
     return rows, None
 
 
-def limit_attention_text(text: str, top_k: int | None, item_max_chars: int | None) -> tuple[str, Numbers]:
+def limit_attention_text(
+    text: str,
+    top_k: int | None,
+    item_max_chars: int | None,
+    keep_rows: tuple[int, tuple[int, ...]] | None = None,
+) -> tuple[str, Numbers]:
     """(the rendered Attention text with the WM evidence rows limited, numbers).
 
     ``ValueError`` only for an out-of-range limit; odd text is a skip (unchanged text + a reason label).
@@ -130,13 +135,16 @@ def limit_attention_text(text: str, top_k: int | None, item_max_chars: int | Non
     The limit is on DECODED characters, not an input-size guarantee: output rows are canonical ASCII JSON, so
     the ``…`` marker is written as the 6-byte escape ``\\u2026``.  A row of ``item_max_chars + 1`` ASCII
     characters therefore gets 4 bytes LONGER, and ``chars_after`` can exceed ``chars_before``.
+
+    ``keep_rows`` is ``(row count, indices)`` chosen elsewhere (``evidence_selection``) and takes the place of
+    ``top_k``.  If the text has another row count the choice does not fit it, and no row is kept.
     """
 
     _check_bound("top_k", top_k, EVIDENCE_TOP_K_RANGE)
     _check_bound("item_max_chars", item_max_chars, EVIDENCE_ITEM_CHARS_RANGE)
     if type(text) is not str:
         raise TypeError("text must be a string")
-    if top_k is None and item_max_chars is None:
+    if top_k is None and item_max_chars is None and keep_rows is None:
         return text, _numbers(text, skipped=SKIP_LIMITS_OFF)
     parts = _split(text)
     if isinstance(parts, str):
@@ -145,7 +153,11 @@ def limit_attention_text(text: str, top_k: int | None, item_max_chars: int | Non
     rows, reason = _parse_rows(row_lines)
     if reason is not None:
         return text, _numbers(text, skipped=reason)
-    kept = rows if top_k is None else rows[:top_k]
+    if keep_rows is not None:
+        count, indices = keep_rows
+        kept = [rows[index] for index in indices] if count == len(rows) else []
+    else:
+        kept = rows if top_k is None else rows[:top_k]
     if item_max_chars is not None:
         kept = [
             row if len(row["text"]) <= item_max_chars
@@ -164,13 +176,16 @@ def limit_attention_text(text: str, top_k: int | None, item_max_chars: int | Non
 
 
 def limit_sections(
-    sections: PromptSections, top_k: int | None, item_max_chars: int | None
+    sections: PromptSections,
+    top_k: int | None,
+    item_max_chars: int | None,
+    keep_rows: tuple[int, tuple[int, ...]] | None = None,
 ) -> tuple[PromptSections, Numbers]:
     """``sections`` with ONLY the ``attention`` section's text limited; all else (and every origin) untouched."""
 
     _check_bound("top_k", top_k, EVIDENCE_TOP_K_RANGE)
     _check_bound("item_max_chars", item_max_chars, EVIDENCE_ITEM_CHARS_RANGE)
-    if top_k is None and item_max_chars is None:
+    if top_k is None and item_max_chars is None and keep_rows is None:
         return sections, _numbers("", skipped=SKIP_LIMITS_OFF)  # same priority as limit_attention_text
     names = [section.name for section in sections.sections]
     attention = [index for index, name in enumerate(names) if name == ATTENTION_SECTION_NAME]
@@ -184,7 +199,7 @@ def limit_sections(
         return sections, _numbers("", skipped=reason)
     index = attention[0]
     old = sections.sections[index]
-    new_text, numbers = limit_attention_text(old.text, top_k, item_max_chars)
+    new_text, numbers = limit_attention_text(old.text, top_k, item_max_chars, keep_rows)
     if numbers["skipped"] is not None or new_text == old.text:
         return sections, numbers
     return replace(

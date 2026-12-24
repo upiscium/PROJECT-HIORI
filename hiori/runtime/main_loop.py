@@ -97,8 +97,10 @@ from hiori.persona.chat_composition import (
     HistoryExchange,
     compose_with_report,
     composition_input_from_sections,
+    sent_exchange_count,
 )
 from hiori.persona.evidence_limit import limit_attention_text, limit_sections
+from hiori.persona.evidence_selection import select_evidence_rows
 from hiori.runtime.chat_context import ChatContextSelectors, resolve_chat_context
 from hiori.runtime.agent_runtime import (
     AgentEvent,
@@ -148,6 +150,7 @@ from hiori.runtime.transaction_coordinator import (
 from hiori.runtime.working_memory import (
     WorkingMemory,
     WorkingMemorySourceKind,
+    WorkingMemorySelection,
     WorkingMemoryView,
 )
 from hiori.runtime.r13_codec import (
@@ -210,6 +213,8 @@ class ChatResult:
 
 LOGGER = logging.getLogger(__name__)
 _ROW_MISMATCH_LOGGED: set[str] = set()  # warn-once marker (static method has no instance)
+# (rendered evidence rows, how many of the first ones stay | exactly which ones stay)
+_RowLimit = tuple[int, int | tuple[int, ...]]
 
 @dataclass(frozen=True)
 class ConversationTraceItemDiagnostic:
@@ -1398,7 +1403,15 @@ class HioriMainLoop:
                 emotion_state,
                 None if selectors is None else selectors.interlocutor_key,
             )
-        memory_context = self.memory_system.retrieve_context(user_input)
+        select_hits = self.settings.prompt_composition.evidence_selection == "turn_hits"
+        history_ids = (
+            self._history_to_send(event, current_context) if select_hits else frozenset()
+        )
+        memory_context = (
+            self.memory_system.retrieve_context(user_input, known_episode_ids=history_ids)
+            if history_ids
+            else self.memory_system.retrieve_context(user_input)
+        )
         working_memory.advance()
         candidates = [
             (WorkingMemorySourceKind.EPISODIC, record.id, rank)
@@ -1442,6 +1455,13 @@ class HioriMainLoop:
             attention_payload,
             user_input,
         )
+        row_limit = (
+            self._hit_row_limit(
+                attention_payload, composition, working_memory_view, memory_context, history_ids
+            )
+            if select_hits
+            else self._evidence_row_limit(attention_payload, composition)
+        )
         trace_view = self._conversation_trace_view(
             event,
             current_context,
@@ -1449,7 +1469,7 @@ class HioriMainLoop:
             working_memory_view=working_memory_view,
             attention_payload=attention_payload,
             memory_context=memory_context,
-            wm_row_limit=self._evidence_row_limit(attention_payload, composition),
+            wm_row_limit=row_limit,
         )
         if trace_view is not None and not self._builder_shows_trace(attention_payload):
             # The injected builder drops the block: nothing was shown, so only
@@ -1554,6 +1574,7 @@ class HioriMainLoop:
                     user_input,
                     system_prefix=private_prefix + r15_prefix,
                     memory_context=memory_context,
+                    row_limit=row_limit,
                 )
             except (ValueError, TypeError):
                 self._warn_composition_fallback(composition.mode, "composition_error")
@@ -1567,7 +1588,7 @@ class HioriMainLoop:
             capture_debug=capture_debug,
             working_memory_view=working_memory_view,
             attention_payload=attention_payload,
-            composition=composition if composed_messages is not None else None,
+            row_limit=row_limit if composed_messages is not None else None,
             trace_view=trace_view,
             composed_messages=composed_messages,
             composition_report=composition_report,
@@ -2070,7 +2091,7 @@ class HioriMainLoop:
         working_memory_view: WorkingMemoryView,
         attention_payload: AttentionPromptPayload | None,
         memory_context: MemoryContext,
-        wm_row_limit: tuple[int, int] | None = None,
+        wm_row_limit: _RowLimit | None = None,
     ) -> _TraceTurnView | None:
         """Forget, read and render this Context's trace for one Chat turn (#417 D1 §3-§5).
 
@@ -2089,7 +2110,10 @@ class HioriMainLoop:
                 LOGGER.info(
                     "ConversationTrace forgot %s (%s)", removal.episode_id, removal.reason.value
                 )
-        retrieved_ids = frozenset(record.id for record in memory_context.db1_results)
+        retrieved_ids = (
+            frozenset(record.id for record in memory_context.db1_results)
+            | memory_context.already_known_ids
+        )
         in_working_memory = self._episodes_in_working_memory_prompt(
             working_memory_view, attention_payload, wm_row_limit
         )
@@ -2258,7 +2282,7 @@ class HioriMainLoop:
         capture_debug: bool,
         working_memory_view: WorkingMemoryView,
         attention_payload: AttentionPromptPayload | None,
-        composition: PromptCompositionSettings | None,
+        row_limit: _RowLimit | None,
         trace_view: _TraceTurnView | None,
         composed_messages: tuple[ChatMessage, ...] | None,
         composition_report: CompositionReport | None,
@@ -2287,7 +2311,6 @@ class HioriMainLoop:
                     RecallItem(kind, RecallDomain.EPISODIC, episode_id, rank)
                     for rank, episode_id in enumerate(trace_view.rendered.shown_episode_ids)
                 )
-            row_limit = self._evidence_row_limit(attention_payload, composition)
             shown = {
                 source_kind: self._episodes_in_working_memory_prompt(
                     working_memory_view, attention_payload, row_limit, source_kind
@@ -2354,6 +2377,75 @@ class HioriMainLoop:
             return None
         return before, after
 
+    @staticmethod
+    def _composition_caps(settings: PromptCompositionSettings) -> CompositionCaps:
+        return CompositionCaps(
+            max_exchanges=settings.history_window,
+            max_history_bytes=settings.max_history_bytes,
+            max_state_block_bytes=settings.max_state_block_bytes,
+        )
+
+    def _history_to_send(
+        self, event: AgentEvent | None, current_context: ContextFrame
+    ) -> frozenset[str]:
+        """The episodes this turn will send as history, known before retrieval (``turn_hits`` only).
+
+        Same order, window and byte cap as ``_compose_chat_messages``. Empty when the turn sends no
+        history (legacy, no event, trace off or frozen, participant Context). Reads only.
+        """
+
+        settings = self.settings.prompt_composition
+        trace = self.conversation_trace
+        if (
+            settings.mode == "legacy"
+            or event is None
+            or trace.frozen
+            or not trace.enabled
+            or current_context.participant_refs
+        ):
+            return frozenset()
+        turns = []
+        for item, retention in trace.candidates(current_context.context_id, event.requested_at):
+            _status, record = self._read_trace_episode(item.episode_id)
+            if record is not None and record.user_input.strip() and record.response.strip():
+                turns.append(RecalledTurn(item, retention, record.user_input, record.response))
+        entries = recent_history(turns, settings.history_window)
+        count = sent_exchange_count(
+            tuple(HistoryExchange(e.user_text, e.assistant_text) for e in entries),
+            self._composition_caps(settings),
+        )
+        return frozenset(entry.episode_id for entry in entries[len(entries) - count :])
+
+    def _hit_row_limit(
+        self,
+        attention_payload: AttentionPromptPayload | None,
+        composition: PromptCompositionSettings | None,
+        view: WorkingMemoryView,
+        memory_context: MemoryContext,
+        history_ids: frozenset[str],
+    ) -> _RowLimit | None:
+        """``(rows_before, kept row indices)`` of the ``turn_hits`` choice; None on a legacy turn.
+
+        A choice among the rows Attention already selected and rendered. When the rows cannot be
+        matched to their sources, none is kept.
+        """
+
+        if composition is None or attention_payload is None:
+            return None
+        rows = self._rendered_working_memory_rows(view, attention_payload)
+        if rows is None:
+            return 0, ()
+        episodic, semantic = WorkingMemorySourceKind.EPISODIC.value, WorkingMemorySourceKind.SEMANTIC.value
+        ranked = [(rank, episodic, record.id) for rank, record in enumerate(memory_context.db1_results)]
+        ranked += [(rank, semantic, record.id) for rank, record in enumerate(memory_context.db2_results)]
+        return len(rows), select_evidence_rows(
+            [(row.source_kind.value, row.source_id) for row in rows],
+            [(kind, source_id) for _rank, kind, source_id in sorted(ranked)],
+            {(episodic, episode_id) for episode_id in history_ids},
+            composition.evidence_top_k,
+            composition.evidence_max_carryover,
+        )
+
     def _compose_chat_messages(
         self,
         settings: PromptCompositionSettings,
@@ -2363,6 +2455,7 @@ class HioriMainLoop:
         *,
         system_prefix: str,
         memory_context: MemoryContext,
+        row_limit: _RowLimit | None = None,
     ) -> tuple[
         tuple[ChatMessage, ...],
         CompositionReport,
@@ -2383,7 +2476,10 @@ class HioriMainLoop:
         """
 
         limited, numbers = limit_sections(
-            sections, settings.evidence_top_k, settings.evidence_item_max_chars
+            sections,
+            settings.evidence_top_k,
+            settings.evidence_item_max_chars,
+            None if row_limit is None or isinstance(row_limit[1], int) else (row_limit[0], row_limit[1]),
         )
         usable = tuple(
             turn
@@ -2398,18 +2494,15 @@ class HioriMainLoop:
             system_prefix=system_prefix,
         )
         messages, report = compose_with_report(
-            settings.mode,
-            composition_input,
-            CompositionCaps(
-                max_exchanges=settings.history_window,
-                max_history_bytes=settings.max_history_bytes,
-                max_state_block_bytes=settings.max_state_block_bytes,
-            ),
+            settings.mode, composition_input, self._composition_caps(settings)
         )
         if report.exchanges_used:
             sent = tuple(entry.episode_id for entry in entries[len(entries) - report.exchanges_used :])
             sent_ids = frozenset(sent)
-            retrieved = frozenset(record.id for record in memory_context.db1_results)
+            retrieved = (
+                frozenset(record.id for record in memory_context.db1_results)
+                | memory_context.already_known_ids
+            )
             double = retrieved & (sent_ids | trace_view.in_working_memory_ids)
             items = tuple(
                 replace(
@@ -2451,10 +2544,42 @@ class HioriMainLoop:
         return "resolved", committed.record
 
     @staticmethod
+    def _working_memory_candidate_id(selection: WorkingMemorySelection) -> str:
+        return AttentionTarget(
+            AttentionTargetKind.WORKING_MEMORY,
+            working_memory_item_id(selection.source_kind, selection.source_id),
+        ).candidate_id
+
+    @staticmethod
+    def _rendered_working_memory_rows(
+        view: WorkingMemoryView, payload: AttentionPromptPayload
+    ) -> list[WorkingMemorySelection] | None:
+        """The selections behind the rendered Working Memory rows, in row order; None when they do not match.
+
+        The attention renderer writes the rows in ``included_candidate_ids`` order. Do not trust that: the
+        rendered row lines must equal the rows rebuilt from the selections in this order, as one contiguous run.
+        """
+
+        by_candidate = {
+            HioriMainLoop._working_memory_candidate_id(selection): selection for selection in view.selected
+        }
+        rows = [by_candidate[c] for c in payload.included_candidate_ids if c in by_candidate]
+        expected = [
+            canonical_json({"source_kind": row.source_kind.value, "text": row.rendered_content}).decode("ascii")
+            for row in rows
+        ]
+        lines = payload.validated_copy().rendered_text.split("\n")
+        if expected and not any(
+            lines[i : i + len(expected)] == expected for i in range(len(lines) - len(expected) + 1)
+        ):
+            return None
+        return rows
+
+    @staticmethod
     def _episodes_in_working_memory_prompt(
         view: WorkingMemoryView,
         payload: AttentionPromptPayload | None,
-        row_limit: tuple[int, int] | None = None,
+        row_limit: _RowLimit | None = None,
         source_kind: WorkingMemorySourceKind = WorkingMemorySourceKind.EPISODIC,
     ) -> frozenset[str]:
         """Episodes the prompt already shows through Working Memory (dedupe, D1 §5).
@@ -2477,51 +2602,24 @@ class HioriMainLoop:
             return frozenset(selection.source_id for selection in episodic)
         included = set(payload.included_candidate_ids)
         if row_limit is not None:
-            rows_before, rows_after = row_limit
-            by_candidate = {
-                AttentionTarget(
-                    AttentionTargetKind.WORKING_MEMORY,
-                    working_memory_item_id(selection.source_kind, selection.source_id),
-                ).candidate_id: selection
-                for selection in view.selected
-            }
-            rows = [
-                candidate_id
-                for candidate_id in payload.included_candidate_ids
-                if candidate_id in by_candidate
-            ]
-            # The attention renderer writes the Working Memory rows in ``included_candidate_ids``
-            # order. Do not trust that: the rendered row lines must equal the rows rebuilt from
-            # the selections in this order, as one contiguous run, else fail closed.
-            expected = [
-                canonical_json(
-                    {
-                        "source_kind": by_candidate[c].source_kind.value,
-                        "text": by_candidate[c].rendered_content,
-                    }
-                ).decode("ascii")
-                for c in rows
-            ]
-            lines = payload.validated_copy().rendered_text.split("\n")
-            aligned = len(rows) == rows_before and (
-                not expected
-                or any(
-                    lines[i : i + len(expected)] == expected
-                    for i in range(len(lines) - len(expected) + 1)
-                )
-            )
-            if aligned:
-                included -= set(rows[rows_after:])
+            rows_before, kept = row_limit
+            rows = HioriMainLoop._rendered_working_memory_rows(view, payload)
+            if rows is not None and len(rows) == rows_before:
+                kept_rows = set(range(kept)) if isinstance(kept, int) else set(kept)
+                included -= {
+                    HioriMainLoop._working_memory_candidate_id(row)
+                    for index, row in enumerate(rows)
+                    if index not in kept_rows
+                }
             else:
                 if "evidence_row_mismatch" not in _ROW_MISMATCH_LOGGED:
                     _ROW_MISMATCH_LOGGED.add("evidence_row_mismatch")
                     LOGGER.warning(
-                        "evidence limit rows (%d) do not match the Attention rows (%d); "
+                        "evidence limit rows (%d) do not match the Attention rows; "
                         "no Working Memory row counts as shown (logged once)",
                         rows_before,
-                        len(rows),
                     )
-                included -= set(rows)
+                included -= {HioriMainLoop._working_memory_candidate_id(row) for row in view.selected}
         return frozenset(
             selection.source_id
             for selection in episodic

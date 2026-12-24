@@ -210,6 +210,12 @@ def _window(history: tuple[HistoryExchange, ...], caps: CompositionCaps) -> tupl
     return tuple(kept)
 
 
+def sent_exchange_count(history: tuple[HistoryExchange, ...], caps: CompositionCaps) -> int:
+    """How many of the most recent ``history`` exchanges ``compose`` will send within ``caps``."""
+
+    return len(_window(history, caps))
+
+
 def _block(sections: list[StateSection], caps: CompositionCaps) -> tuple[str, int]:
     """(quoted-data block or "", sections dropped). Empty sections are skipped; whole sections
     are dropped from the end until the block fits."""
