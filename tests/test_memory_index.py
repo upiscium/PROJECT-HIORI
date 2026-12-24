@@ -245,3 +245,17 @@ def test_real_embedder_loads_the_pinned_local_copy_only(monkeypatch) -> None:
     assert calls["texts"] == ["検索文書: 猫"]
     assert calls["local_files_only"] is True and calls["device"] == "cpu" and calls["trust_remote_code"] is False
     assert calls["revision"] == settings.revision
+
+
+def test_model_is_used_once_before_the_first_question(tmp_path, systems) -> None:
+    asked: list[list[str]] = []
+
+    class Recording(FakeEmbedder):
+        def queries(self, texts):
+            asked.append(list(texts))
+            return super().queries(texts)
+
+    system = systems(_settings(tmp_path), Recording)
+    assert system.wait_until_indexed(10) and len(asked) == 1
+    system.retrieve_context("猫")
+    assert asked[1:] == [["猫"]]

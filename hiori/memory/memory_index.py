@@ -261,6 +261,7 @@ class MemoryIndex:
         while True:
             try:
                 embedder = self._embedder_factory(self._settings)
+                embedder.queries(["準備"])  # the first use of a model is slow: not at the cost of a Chat turn
                 self._open_file()
                 with self._condition:
                     self._ready = True
