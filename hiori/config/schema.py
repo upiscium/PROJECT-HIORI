@@ -252,8 +252,8 @@ class PromptCompositionSettings(StrictBaseModel):
     # ``attention_order``: the first ``evidence_top_k`` rows in Attention's order (unchanged).  ``turn_hits``: only what
     # this turn's retrieval found, without turns already sent as history; nothing when nothing similar was found.
     evidence_selection: Literal["attention_order", "turn_hits"] = "attention_order"
-    # ``turn_hits`` only: rows kept from earlier turns that may fill places the hits leave free.
-    evidence_max_carryover: StrictInt = Field(default=1, ge=0, le=50)
+    # ``turn_hits`` only: rows kept from earlier turns that may fill places the hits leave free (0: hits only).
+    evidence_max_carryover: StrictInt = Field(default=0, ge=0, le=50)
 
 
 class SleepSettings(StrictBaseModel):
