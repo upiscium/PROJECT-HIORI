@@ -213,7 +213,8 @@ class MemoryIndex:
             if matrix is None or not keys:
                 found[kind] = []
                 continue
-            scores = matrix @ question.vector
+            # Not ``@``: its thread pool and the model's fight over the cores and add about 80 ms.
+            scores = np.einsum("ij,j->i", matrix, question.vector)
             order = np.argsort(-scores, kind="stable")[:_MAX_RESULTS]
             found[kind] = [
                 (keys[i], float(scores[i])) for i in order if float(scores[i]) >= self._settings.min_similarity
