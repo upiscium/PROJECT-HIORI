@@ -315,7 +315,7 @@ def test_qualified_prompt_retains_safe_context_categories_only(
         )
         prompts: list[str] = []
         builder = owner.main_loop.prompt_builder
-        with patch.object(builder, "build", wraps=builder.build) as build:
+        with patch.object(builder, "build_sections", wraps=builder.build_sections) as build:
             with patch.object(provider, "generate", side_effect=lambda prompt: prompts.append(prompt) or "neutral"):
                 response = client.post("/api/chat", json={
                     "message": "ordinary", "attachments": [],

@@ -139,6 +139,12 @@ line break and invisible characters stay escaped, so a row stays one line of
 JSON with the same decoded values. Witnesses, digests and stored data do not
 change.
 
+A turn with a named participant (`interlocutor_key`, a Discord guest) also gets a
+reduced copy (`hiori/persona/participant_evidence.py`): only WorkingMemory rows
+whose every source is that participant's own Context, at most 2048 UTF-8 bytes of
+text whatever `working_memory.projection_max_bytes` is, and no Motivation, Goal or
+Commitment row. A row or text in doubt is not shown. Owner turns are not touched.
+
 The sealed request-scoped `AttentionPromptPayload` records **distinct**
 `witnessed_bytes` and actual `rendered_bytes`/`rendered_digest`, bound to the
 original selection digest and exact selected IDs. A redacted row does **not**

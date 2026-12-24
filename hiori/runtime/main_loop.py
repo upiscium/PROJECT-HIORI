@@ -101,8 +101,13 @@ from hiori.persona.chat_composition import (
 )
 from hiori.persona.evidence_limit import limit_attention_text, limit_sections
 from hiori.persona.evidence_selection import select_evidence_rows
+from hiori.persona.participant_evidence import own_rows, participant_attention_text
 from hiori.persona.readable_rows import readable_sections
-from hiori.runtime.chat_context import ChatContextSelectors, resolve_chat_context
+from hiori.runtime.chat_context import (
+    ChatContextSelectors,
+    is_participant_turn,
+    resolve_chat_context,
+)
 from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventSource,
@@ -1367,6 +1372,17 @@ class HioriMainLoop:
         )
         context_view = ContextPromptView.from_frame(current_context)
         value_view = self.value_system.prompt_view(current_context.context_id)
+        participant_turn = is_participant_turn(current_context)
+        if participant_turn:
+            # A Value HIORI endorsed itself may have come from the owner's conversations.
+            value_view = replace(
+                value_view,
+                entries=tuple(
+                    entry
+                    for entry in value_view.entries
+                    if entry.authority_class is ValueAdmissionStatus.SYSTEM_AUTHORIZED
+                ),
+            )
         context_text = self.session_state.context_text()
         temporal_update = emotion_engine.advance_to()
         measurement = self.surprisal_calculator.measure(
@@ -1463,6 +1479,10 @@ class HioriMainLoop:
             if select_hits
             else self._evidence_row_limit(attention_payload, composition)
         )
+        if participant_turn:
+            row_limit = self._participant_row_limit(
+                attention_payload, working_memory_view, current_context
+            )
         trace_view = self._conversation_trace_view(
             event,
             current_context,
@@ -1511,6 +1531,17 @@ class HioriMainLoop:
                 conversation_trace_text=trace_view.rendered.text,
             )
             prompt = sections.render()
+        elif participant_turn:
+            composition = None
+            prompt = self._build_participant_prompt(
+                user_input,
+                emotion_state,
+                working_memory_view,
+                prompt_context_view,
+                value_view,
+                attention_payload,
+                row_limit,
+            )
         else:
             composition = None
             prompt = self._build_prompt(
@@ -1589,7 +1620,7 @@ class HioriMainLoop:
             capture_debug=capture_debug,
             working_memory_view=working_memory_view,
             attention_payload=attention_payload,
-            row_limit=row_limit if composed_messages is not None else None,
+            row_limit=row_limit if composed_messages is not None or participant_turn else None,
             trace_view=trace_view,
             composed_messages=composed_messages,
             composition_report=composition_report,
@@ -2070,6 +2101,61 @@ class HioriMainLoop:
             working_memory_view,
             **keyword_arguments,
         )
+
+    def _participant_row_limit(
+        self,
+        payload: AttentionPromptPayload | None,
+        view: WorkingMemoryView,
+        current_context: ContextFrame,
+    ) -> tuple[int, tuple[int, ...]]:
+        """``(rows, the participant's own rows)``; no row at all when the speaker or a row's source is in doubt."""
+
+        rows = None if payload is None else self._rendered_working_memory_rows(view, payload)
+        if rows is None or len(current_context.participant_refs) != 1:
+            return 0, ()
+        return len(rows), own_rows(rows, current_context.context_id)
+
+    def _build_participant_prompt(
+        self,
+        user_input: str,
+        emotion_state: EmotionState,
+        working_memory_view: WorkingMemoryView,
+        context_view: ContextPromptView | None,
+        value_view: ValuePromptView,
+        attention_payload: AttentionPromptPayload | None,
+        row_limit: _RowLimit | None,
+    ) -> str:
+        """The legacy prompt of a turn with a named participant: only that participant's own turns are quoted.
+
+        Nothing stored or selected changes; only the text sent to the model is reduced. Without an
+        Attention payload nothing is quoted.
+        """
+
+        if type(self.prompt_builder) is not PromptBuilder:
+            raise RuntimeError("a turn with a participant requires the exact PromptBuilder")
+        sections = self.prompt_builder.build_sections(
+            user_input,
+            emotion_state,
+            replace(working_memory_view, selected=()),
+            context_view=context_view,
+            value_view=value_view,
+            attention_payload=attention_payload,
+        )
+        count, kept = row_limit if row_limit is not None else (0, ())
+        return replace(
+            sections,
+            sections=tuple(
+                replace(
+                    section,
+                    text=participant_attention_text(
+                        section.text, count, kept if isinstance(kept, tuple) else ()
+                    ),
+                )
+                if section.name == "attention"
+                else section
+                for section in sections.sections
+            ),
+        ).render()
 
     def _conversation_trace_state_label(
         self, event: AgentEvent | None, current_context: ContextFrame

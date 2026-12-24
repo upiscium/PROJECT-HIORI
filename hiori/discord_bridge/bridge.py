@@ -5,7 +5,8 @@ nothing of HIORI's state and writes nothing but chat turns.  Never logs message 
 
 Who: only user ids in ``allowed``, only in a DM (a guild message is ignored silently).  The ``owner`` uses the WebUI's default
 context (no selector), so Discord and the WebUI are one continuing conversation; a ``guest`` gets ``interlocutor_key =
-discord-<id>`` (its own participant).  Both are saved to one transcript session titled ``Discord`` (display only; the WebUI lists it).
+discord-<id>``, for which the API keeps a conversation of its own and quotes only that conversation.  Both are saved to one
+transcript session titled ``Discord`` (display only; the WebUI lists it).
 """
 
 from __future__ import annotations

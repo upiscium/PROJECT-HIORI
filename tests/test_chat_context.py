@@ -26,6 +26,7 @@ from hiori.runtime import (
     WorkingMemorySourceKind,
     resolve_chat_context,
 )
+from hiori.runtime.chat_context import is_participant_turn
 
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -41,31 +42,49 @@ class Clock:
         return NOW
 
 
-def test_default_context_is_created_reused_and_participant_binding_is_bounded() -> None:
+def test_default_context_is_the_owners_and_never_takes_a_participant() -> None:
     clock = Clock()
     registry = ContextRegistry(clock=clock)
 
-    first = resolve_chat_context(
-        registry, ChatContextSelectors(interlocutor_key="interlocutor-a")
-    )
+    first = resolve_chat_context(registry)
     before = registry.state
-    second = resolve_chat_context(
-        registry, ChatContextSelectors(interlocutor_key="interlocutor-a")
-    )
+    second = resolve_chat_context(registry, ChatContextSelectors())
 
     assert first.context_id == second.context_id == "conversation.default"
     assert first.source_channel == second.source_channel == "chat"
     assert first.source_session_id is second.source_session_id is None
-    assert second.participant_refs == ("interlocutor-a",)
-    assert registry.current_context_id == "conversation.default"
+    assert second.participant_refs == ()
     assert registry.state == before
     assert clock.calls == 1
 
-    with pytest.raises(ContextConflict, match="interlocutor"):
+    with pytest.raises(ContextConflict, match="default"):
         resolve_chat_context(
-            registry, ChatContextSelectors(interlocutor_key="interlocutor-b")
+            registry,
+            ChatContextSelectors(
+                context_id="conversation.default", interlocutor_key="interlocutor-a"
+            ),
         )
     assert registry.state == before
+
+
+def test_a_participant_without_a_session_gets_its_own_context() -> None:
+    registry = ContextRegistry(clock=lambda: NOW)
+    owner = resolve_chat_context(registry)
+    guests = [
+        resolve_chat_context(registry, ChatContextSelectors(interlocutor_key=key))
+        for key in ("discord-1", "discord-2", "discord-1")
+    ]
+
+    assert guests[0].context_id == guests[2].context_id != guests[1].context_id
+    assert owner.context_id not in {frame.context_id for frame in guests}
+    assert [frame.participant_refs for frame in guests] == [
+        ("discord-1",), ("discord-2",), ("discord-1",),
+    ]
+    assert all(is_participant_turn(frame) for frame in guests)
+    # The owner's conversation is untouched, and it stays the owner's even if an older version bound a guest to it.
+    assert resolve_chat_context(registry).participant_refs == ()
+    registry.add_participant_ref("conversation.default", "discord-1")
+    assert not is_participant_turn(resolve_chat_context(registry))
 
 
 def test_session_context_id_is_deterministic_and_never_falls_back() -> None:
