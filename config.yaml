@@ -150,6 +150,19 @@ recall_ledger:
   shadow_path: .suzka/private/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
 
+# A separate similarity index for retrieving memories (Japanese embedding model on the CPU).  OFF by default: retrieval
+# is unchanged and no model is loaded.  Rebuildable from the stored memories; the model must already be in the local
+# Hugging Face cache.  min_similarity belongs to the model.
+memory_index:
+  enabled: false
+  path: .suzka/private/memory_index/memory_index.sqlite3
+  model_id: cl-nagoya/ruri-v3-30m
+  revision: 24899e5de370b56d179604a007c0d727bf144504
+  query_prefix: "検索クエリ: "
+  document_prefix: "検索文書: "
+  min_similarity: 0.85
+  query_timeout_ms: 1000
+
 # IP-9 (#376): the subject.history R07 participant. Enabling it adopts a
 # five-participant baseline at the next clean startup; adoption is one-way.
 subject_history:

@@ -1023,6 +1023,9 @@ def test_every_thread_creating_site_has_a_threads_alive_owner() -> None:
         # Delegation S4 (#430): one short-lived thread per running SubAgent job (app.state.delegation_subagent,
         # threads_alive(), stop() sets the cancel flags); only with delegation_subagent.enabled.
         "hiori/delegation/subagent.py": 1,
+        # The separate memory index: one thread (app.state.memory_system, threads_alive(), stop()); only with
+        # memory_index.enabled, and it never calls the conversation model or the Runtime.
+        "hiori/memory/memory_index.py": 1,
     }, (
         "a new thread site needs an owner with threads_alive() that lives in "
         "app.state (the termination proof finds owners by that method)"

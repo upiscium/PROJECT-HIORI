@@ -179,6 +179,17 @@ def _stop_leftover_owners(app: FastAPI) -> None:
             log.warning("leftover stop of %s failed", type(owner).__name__)
 
 
+def _close_memory_index(app: FastAPI) -> None:
+    """Stop the thread of the separate memory index, if there is one.  Never raises."""
+
+    memory = getattr(app.state, "memory_system", None)
+    if isinstance(memory, DualMemorySystem):
+        try:
+            memory.close()
+        except Exception:
+            logging.getLogger(__name__).warning("memory index did not stop cleanly")
+
+
 def _release_cycle_resources(app: FastAPI) -> None:
     """Idempotent failure-path cleanup of a supervised cycle (D1 sec. 5.3
     item 8): close the SubjectHistory store (the cycle body closes it only on
@@ -188,6 +199,7 @@ def _release_cycle_resources(app: FastAPI) -> None:
     reset plus ``gc.collect()``)."""
 
     log = logging.getLogger(__name__)
+    _close_memory_index(app)
     store = getattr(app.state, "subject_history_store", None)
     if store is not None:
         try:
@@ -500,6 +512,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.memory_system = getattr(
                 app.state, "memory_system", None
             ) or DualMemorySystem(app_settings)
+            if isinstance(app.state.memory_system, DualMemorySystem):
+                app.state.memory_system.start_index()
             app.state.semantic_store = app.state.memory_system.semantic_store
             app.state.semantic_receipt_retention = SemanticReceiptRetentionCoordinator(
                 app.state.event_journal, app.state.semantic_store
@@ -1733,6 +1747,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.event_journal.close()
             if getattr(app.state, "subject_history_store", None) is not None:
                 app.state.subject_history_store.close()
+            _close_memory_index(app)
 
     dc_settings = app_settings.degraded_continuation
     supervised = dc_settings.mode == "continue"

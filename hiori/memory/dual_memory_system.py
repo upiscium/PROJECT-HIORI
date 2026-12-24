@@ -1,9 +1,10 @@
 """ChromaDB-backed dual memory implementation."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+import hashlib
 import json
 import math
 from typing import Any
@@ -16,6 +17,12 @@ from hiori.config import Settings
 from hiori.identifiers import validate_identifier
 from hiori.memory.consolidation import build_consolidation_prompt
 from hiori.memory.memory_evaluator import MemoryEvaluator
+from hiori.memory.memory_index import (
+    IndexSource,
+    MemoryIndex,
+    SentenceTransformerEmbedder,
+    episodic_index_text,
+)
 from hiori.memory.memory_schema import (
     EpisodicMemoryRecord,
     MemoryContext,
@@ -91,6 +98,9 @@ class SemanticProjectionStatus(StrEnum):
     DIVERGENT = "DIVERGENT"
 
 
+_INDEX_EPISODIC = "episodic"
+_INDEX_SEMANTIC = "semantic"
+
 SEMANTIC_PROJECTION_SCHEMA = "r12.semantic.v1"
 _R12_PROJECTION_FIELDS = frozenset(
     {
@@ -139,6 +149,8 @@ class DualMemorySystem:
         settings: Settings,
         embedding_function: Any | None = None,
         evaluator: MemoryEvaluator | None = None,
+        *,
+        index_embedder_factory: Callable[[Any], Any] = SentenceTransformerEmbedder,
     ) -> None:
         self.settings = settings
         self.embedding_function = _resolve_embedding_function(embedding_function)
@@ -156,6 +168,74 @@ class DualMemorySystem:
             settings.memory.persist_directory
         )
         self._scrub_legacy_private_records()
+        # Created here, but no thread and no model until ``start_index`` or the first retrieval.
+        self.memory_index: MemoryIndex | None = (
+            MemoryIndex(
+                settings.memory_index,
+                {
+                    _INDEX_EPISODIC: IndexSource(self._episodic_index_versions, self._episodic_index_texts),
+                    _INDEX_SEMANTIC: IndexSource(self._semantic_index_versions, self._semantic_index_texts),
+                },
+                index_embedder_factory,
+            )
+            if settings.memory_index.enabled
+            else None
+        )
+
+    def start_index(self) -> None:
+        """Load the index in the background, so the first Chat turns do not have to go without it."""
+
+        if self.memory_index is not None:
+            self.memory_index.start()
+
+    def close(self) -> None:
+        """Stop the index thread (a later retrieval starts it again).  The collections need no closing."""
+
+        if self.memory_index is not None:
+            self.memory_index.close()
+
+    def stop(self) -> None:
+        """``close`` under the name the supervisor's teardown looks for."""
+
+        self.close()
+
+    def threads_alive(self) -> tuple[str, ...]:
+        """The index thread while it runs; the termination proof reads this from ``app.state.memory_system``."""
+
+        return () if self.memory_index is None else self.memory_index.threads_alive()
+
+    def _index_changed(self) -> None:
+        """Called after every write to DB1 / DB2; the index then looks for the difference in the background."""
+
+        if self.memory_index is not None:
+            self.memory_index.notify()
+
+    def wait_until_indexed(self, timeout: float) -> bool:
+        """For tests and lab runs; True at once without a separate index."""
+
+        return self.memory_index is None or self.memory_index.wait_until_indexed(timeout)
+
+    def _episodic_index_versions(self) -> dict[str, str]:
+        # A stored turn never changes its text, so its id is enough.
+        return dict.fromkeys(self.db1.get(where={"archived": False}, include=[])["ids"], "")
+
+    def _episodic_index_texts(self, ids: Sequence[str]) -> dict[str, str]:
+        found = self.db1.get(ids=list(ids), include=["metadatas"])
+        return {
+            key: episodic_index_text(str(metadata.get("user_input", "")), str(metadata.get("response", "")))
+            for key, metadata in zip(found["ids"], found["metadatas"] or [], strict=True)
+        }
+
+    def _semantic_index_texts(self, ids: Sequence[str] | None = None) -> dict[str, str]:
+        found = self.db2.get(ids=None if ids is None else list(ids), include=["documents"])
+        return dict(zip(found["ids"], found["documents"] or [], strict=True))
+
+    def _semantic_index_versions(self) -> dict[str, str]:
+        # A semantic row can be revised under the same id.
+        return {
+            key: hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+            for key, text in self._semantic_index_texts().items()
+        }
 
     def save_episodic(
         self,
@@ -342,6 +422,7 @@ class DualMemorySystem:
                 documents=[revision.semantic_content],
                 metadatas=[metadata],
             )
+            self._index_changed()
         except Exception as error:
             raise SemanticMemoryReadError(
                 "Semantic DB2 projection is unavailable"
@@ -376,6 +457,7 @@ class DualMemorySystem:
     def _delete_semantic_projection(self, semantic_id: str) -> None:
         try:
             self.db2.delete(ids=[semantic_id])
+            self._index_changed()
         except Exception as error:
             raise SemanticMemoryReadError(
                 "Semantic DB2 projection is unavailable"
@@ -482,6 +564,7 @@ class DualMemorySystem:
             documents=[canonical_episodic_document(user_input, response)],
             metadatas=[record_metadata],
         )
+        self._index_changed()
 
     def save_semantic(
         self,
@@ -517,6 +600,7 @@ class DualMemorySystem:
         if context_id is not None:
             record_metadata["context_id"] = context_id
         self.db2.add(ids=[semantic_id], documents=[text], metadatas=[record_metadata])
+        self._index_changed()
         return semantic_id
 
     def _derive_semantic_context_id(
@@ -551,7 +635,33 @@ class DualMemorySystem:
             return first_context_id
         return None
 
+    def _retrieve_from_index(self, index: MemoryIndex, query: str) -> MemoryContext:
+        """The most similar memories from the separate index, read back from DB1 / DB2 (the only authority).
+
+        The index only names ids: a row that is gone or archived by now is left out here, whatever the index says.
+        With no answer from the index nothing is retrieved; the old ranking is not a fallback, because it would bring
+        back unrelated memories."""
+
+        found = index.search(query)
+        if found is None:
+            return MemoryContext(db1_results=[], db2_results=[])
+        episodic_ids = [key for key, _score in found[_INDEX_EPISODIC]]
+        semantic_ids = [key for key, _score in found[_INDEX_SEMANTIC]][: self.settings.memory.db2_top_k]
+        episodic: list[EpisodicMemoryRecord] = []
+        if episodic_ids:
+            records = {r.id: r for r in _episodic_records_from_get(self.db1.get(ids=episodic_ids))}
+            episodic = [records[key] for key in episodic_ids if key in records and not records[key].archived]
+        semantic: list[SemanticMemoryRecord] = []
+        if semantic_ids:
+            rows = {r.id: r for r in self._semantic_records_from_query(self.db2.get(ids=semantic_ids))}
+            semantic = [rows[key] for key in semantic_ids if key in rows]
+        return MemoryContext(
+            db1_results=episodic[: self.settings.memory.db1_top_k], db2_results=semantic
+        )
+
     def retrieve_context(self, query: str) -> MemoryContext:
+        if self.memory_index is not None:
+            return self._retrieve_from_index(self.memory_index, query)
         db1_results = self.db1.query(
             query_texts=[query],
             n_results=self.settings.memory.db1_top_k,
@@ -619,6 +729,7 @@ class DualMemorySystem:
         metadata = dict(metadatas[0])
         metadata["archived"] = True
         self.db1.update(ids=[episode_id], metadatas=[metadata])
+        self._index_changed()
 
     def _scrub_legacy_private_records(self) -> None:
         """One-way sanitize pre-R02 records before they can be retrieved again."""

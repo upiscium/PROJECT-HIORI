@@ -281,6 +281,7 @@ def test_every_thread_site_is_covered_by_the_termination_proof() -> None:
         "hiori/runtime/hard_band_watcher.py",
         "hiori/delegation/trigger.py",
         "hiori/delegation/subagent.py",
+        "hiori/memory/memory_index.py",
     }, "a new thread owner must be added to the termination proof (and here)"
     for rel, count in sites.items():
         text = (ROOT / rel).read_text()
