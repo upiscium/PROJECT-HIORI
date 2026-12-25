@@ -112,7 +112,7 @@ retained receipts before publishing any transition. Restore never reranks.
 - Unfinished refs: **16**, current eligible identities only. The union with
   the displaced focus can propose up to 32 IDs; above 16 the turn goes on and
   the competition result names every reference it lets go
-  (`released_unfinished_ids`). Kept first: references without current focus,
+  (`released_unfinished_ids`; in memory only, not stored or logged). Kept first: references without current focus,
   Goals and Commitments, higher score, candidate ID. Until 2026-12-25 this was
   an error; it refused every later turn too, because a refused turn leaves the
   prior state unchanged. A released reference changes no source: the

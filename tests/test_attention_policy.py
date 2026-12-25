@@ -701,31 +701,53 @@ def test_unfinished_overflow_keeps_the_bound_and_names_every_released_reference(
     assert result == compete_attention((*high_goals, *old_focuses), prior, event)
 
 
-def test_released_references_prefer_goals_and_commitments_then_score() -> None:
+def _overflow(
+    motivation_strengths: list[float],
+) -> tuple[AttentionCompetitionResult, tuple[AttentionCandidateProjection, ...], tuple[AttentionCandidateProjection, ...]]:
+    """Two Goals, two Commitments and 16 Motivations unfinished at once: the focus moved to 16 strong memories."""
+
     event = _event(sequence=6)
-    weak = AttentionSignalVector(urgency=0.0)
     digits = [f"{index:x}" for index in range(16)]
-    goals = tuple(_goal(digit, event=event, signals=weak) for digit in digits[:4])
+    weak = AttentionSignalVector(urgency=0.0)
+    persistent = (
+        *(_goal(digit, event=event, signals=weak) for digit in digits[:2]),
+        *(_projection(AttentionTargetKind.COMMITMENT, digit * 64, event=event, signals=weak) for digit in digits[:2]),
+    )
     motivations = tuple(
-        _motivation(digit, event=event, signals=AttentionSignalVector(strength=index / 100))
-        for index, digit in enumerate(digits)
+        _motivation(digit, event=event, signals=AttentionSignalVector(strength=strength))
+        for digit, strength in zip(digits, motivation_strengths, strict=True)
     )
     focus = tuple(_wm(digit, event=event, signals=AttentionSignalVector(activation=1.0, salience=1.0)) for digit in digits)
-    everything = (*goals, *motivations, *focus)
+    everything = (*persistent, *motivations, *focus)
     prior = _prior(
         everything,
         event=AttentionEvent("prior-event", 5, NOW),
-        focused_ids=tuple(sorted(item.candidate_id for item in (*goals, *motivations[:12]))),
-        unfinished_ids=tuple(sorted(item.candidate_id for item in (*goals, *motivations[4:]))),
+        focused_ids=tuple(sorted(item.candidate_id for item in motivations)),
+        unfinished_ids=tuple(sorted(item.candidate_id for item in persistent)),
     )
     result = compete_attention(everything, prior, event)
     assert set(result.focused_ids) == {item.candidate_id for item in focus}
-    assert {item.candidate_id for item in goals} <= set(result.unfinished_ids)
+    assert result == compete_attention(everything[::-1], prior, event)
+    return result, persistent, motivations
+
+
+def test_released_references_prefer_goals_and_commitments_then_score() -> None:
+    result, persistent, motivations = _overflow([0.3 + index / 100 for index in range(16)])
     score = {item.candidate_id: item.score_units for item in result.decisions}
     kept = [score[item.candidate_id] for item in motivations if item.candidate_id in result.unfinished_ids]
     gone = [score[item] for item in result.released_unfinished_ids]
     assert (len(kept), len(gone)) == (12, 4)
     assert min(kept) >= max(gone)
+    # Kept although every released Motivation scores higher: the kind decides, not the score.
+    assert {item.candidate_id for item in persistent} <= set(result.unfinished_ids)
+    assert max(score[item.candidate_id] for item in persistent) < min(gone)
+
+
+def test_equal_scores_at_the_unfinished_limit_are_split_by_candidate_id() -> None:
+    result, _persistent, motivations = _overflow([0.3] * 16)
+    score = {item.candidate_id: item.score_units for item in result.decisions}
+    assert len({score[item.candidate_id] for item in motivations}) == 1
+    assert result.released_unfinished_ids == tuple(sorted(item.candidate_id for item in motivations)[-4:])
 
 
 def test_a_result_below_the_unfinished_limit_keeps_its_earlier_bytes() -> None:
@@ -733,13 +755,27 @@ def test_a_result_below_the_unfinished_limit_keeps_its_earlier_bytes() -> None:
     result = compete_attention((_goal(event=event),), AttentionContinuity.bootstrap(), event)
     assert result.released_unfinished_ids == ()
     assert "released_unfinished_ids" not in result.canonical_value()
+    # Computed with the code before the released references existed (724f005).
+    assert result.result_digest == "895bdf79e6c233c63e0bd97632ffcd79e27b8eba4484cc664167cbba8215f40d"
 
 
 def test_released_references_cannot_be_forged() -> None:
     event = _event()
-    result = compete_attention((_goal(event=event),), AttentionContinuity.bootstrap(), event)
+    below = compete_attention((_goal(event=event),), AttentionContinuity.bootstrap(), event)
     with pytest.raises(ValueError, match="released only above"):
-        replace(result, released_unfinished_ids=result.focused_ids)
+        replace(below, released_unfinished_ids=below.focused_ids)
+
+    result, _persistent, _motivations = _overflow([0.3 + index / 100 for index in range(16)])
+    everyone = tuple(sorted(item.candidate_id for item in result.decisions))
+    for forged, message in (
+        (everyone[:17], "maximum bounded union"),
+        (result.unfinished_ids[:1], "cannot remain unfinished"),
+        (("f" * 64,), "current eligible decisions"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            replace(result, released_unfinished_ids=forged)
+    fewer = replace(result, released_unfinished_ids=result.released_unfinished_ids[:3])
+    assert fewer.result_digest != result.result_digest
 
 
 def test_prompt_exact_byte_packing_continues_after_omission_and_covers_every_candidate() -> None:
