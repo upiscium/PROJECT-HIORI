@@ -20,7 +20,7 @@ from hiori.memory import (
     semantic_id_for_batch_entry,
 )
 from hiori.models import ModelProvider
-from hiori.persona import ResponsePostprocessor
+from hiori.persona import ResponsePostprocessor, continues_a_plain_prompt
 from hiori.runtime import (
     AgentEvent,
     AgentEventType,
@@ -246,7 +246,10 @@ class SleepCycleManager:
                 f"Extract one concise semantic memory from this {kind}.\n"
                 f"User: {episode.user_input}\nAssistant: {episode.response}"
             )
-            processed = self.postprocessor.process(semantic_text)
+            processed = self.postprocessor.process(
+                semantic_text,
+                plain_completion=continues_a_plain_prompt(self.model_provider),
+            )
             if is_broken_text(processed.visible_response):
                 skipped.append(episode.id)
                 continue

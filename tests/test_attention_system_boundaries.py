@@ -46,7 +46,6 @@ from hiori.attention.contracts import (
 )
 from hiori.attention.policy import (
     AttentionCompetitionResult,
-    AttentionUnfinishedOverflowError,
 )
 from hiori.attention.system import AttentionReplayConflict, AttentionSystem
 
@@ -676,7 +675,7 @@ def test_full_candidate_universe_fits_and_one_over_bounds_fail_closed() -> None:
         assert fresh.selected_view() == untouched_view
 
 
-def test_unfinished_reference_overflow_is_atomic_without_truncation() -> None:
+def test_unfinished_reference_overflow_publishes_one_bounded_current_state() -> None:
     prior_event = _event(5)
     old_focus_projections = tuple(
         _projection(
@@ -785,13 +784,22 @@ def test_unfinished_reference_overflow_is_atomic_without_truncation() -> None:
         for index in range(16)
     )
     attention = AttentionSystem(prior)
-    before_snapshot = attention.snapshot()
-    before_view = attention.selected_view()
-    with pytest.raises(AttentionUnfinishedOverflowError) as caught:
-        attention.refresh((*old_focus, *incoming_goals), current_event)
-    assert len(caught.value.candidate_ids) == 32
-    assert attention.snapshot() == before_snapshot
-    assert attention.selected_view() == before_view
+    result = attention.refresh((*old_focus, *incoming_goals), current_event)
+    snapshot = attention.snapshot()
+    assert snapshot.revision == prior.revision + 1
+    assert set(snapshot.focused_ids) == {item.candidate_id for item in incoming_goals}
+    assert len(snapshot.unfinished_ids) == 16
+    competition = result.view.competition
+    assert competition is not None
+    assert snapshot.unfinished_ids == competition.unfinished_ids
+    assert set(competition.released_unfinished_ids) == (
+        (set(prior.unfinished_ids) | set(old_focus_ids)) - set(snapshot.unfinished_ids)
+    )
+    # Every source row is still a candidate; only the reference was released.
+    assert len(snapshot.candidates) == 32
+    # A retry of the same event is an exact replay, and a restored state goes on.
+    assert attention.refresh((*old_focus, *incoming_goals), current_event).replayed
+    AttentionSystem(AttentionContinuity.from_json(snapshot.canonical_bytes()))
 
 
 def test_refresh_read_and_restore_are_serialized_as_complete_publications(
