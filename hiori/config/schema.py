@@ -265,6 +265,11 @@ class SleepSettings(StrictBaseModel):
     dream_dataset_path: Path
     min_emotion_score: float = Field(ge=0.0, le=1.0)
     max_episodes_per_cycle: int = Field(gt=0)
+    # Which episodes a sleep summarises (hiori/learning/episode_selection.py).  ``high_emotion``: the fixed rule, which
+    # no ordinary chat reaches.  ``ranked``: the strongest ones not summarised yet, and summaries only: that sleep
+    # writes no dream dataset and registers no adapter candidate.  Neither starts a sleep by itself.
+    selection: Literal["high_emotion", "ranked"] = "high_emotion"
+    ranked_max_episodes: StrictInt = Field(default=8, ge=1, le=128)
 
 
 class QloraSettings(StrictBaseModel):

@@ -11,3 +11,4 @@ class SleepRunResponse(BaseModel):
     adapter_status: str | None
     dry_run: bool | None
     learning_skipped_reason: str | None = None
+    skipped_episode_ids: list[str] = []

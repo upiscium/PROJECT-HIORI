@@ -20,12 +20,16 @@ REVISION = "a" * 40
 class FakeMemory:
     def __init__(self, records: list[EpisodicMemoryRecord]) -> None:
         self.records = records
+        self.done: list[str] = []
 
     def unarchived(self) -> list[EpisodicMemoryRecord]:
         return list(self.records)
 
     def committed(self, episode_id: str) -> EpisodicMemoryRecord | None:
         return next((r for r in self.records if r.id == episode_id), None)
+
+    def summarised(self) -> frozenset[str]:
+        return frozenset(self.done)
 
 
 def episode(index: int, *, arousal: float = 0.1, valence: float = 0.0, user: str | None = None) -> EpisodicMemoryRecord:
@@ -81,6 +85,14 @@ def test_candidates_list_lengths_only_and_mark_the_sleep_rule(tmp_path: Path) ->
     assert any(line.startswith("* ep-001") for line in c.lines)
     assert any(line.startswith("  ep-002") for line in c.lines)
     assert "2 unarchived committed episodes" in text
+
+
+def test_candidates_mark_what_sleep_would_still_summarise(tmp_path: Path) -> None:
+    c = Cli(tmp_path, [episode(i, arousal=i / 100) for i in range(1, 7)])
+    c.settings = c.settings.model_copy(update={"sleep": c.settings.sleep.model_copy(update={"selection": "ranked"})})
+    c.memory.done = ["ep-006"]
+    assert c("candidates", "--limit", "5") == 0  # the marks come from all six, not from the five shown
+    assert {line[2:8] for line in c.lines if line.startswith("* ")} == {"ep-004", "ep-005"}
 
 
 def test_show_prints_one_episode_and_refuses_an_unknown_id(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

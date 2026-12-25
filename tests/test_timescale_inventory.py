@@ -22,7 +22,7 @@ from hiori.experience.records import EXPERIENCE_MAX_REVISIONS
 from hiori.identity import value_system as value_module
 from hiori.identity.value_system import ValueSystem
 from hiori.learning.adapter_evaluation import Thresholds
-from hiori.learning.sleep_consolidation import _is_high_emotion
+from hiori.learning.episode_selection import is_high_emotion
 from hiori.limits import MAX_CALIBRATION_SAMPLE_COUNT
 from hiori.motivation import system as motivation_module
 from hiori.motivation.common import R13_MAX_RECORDS_PER_DOMAIN, R13_MAX_REVISION_HISTORY
@@ -181,9 +181,9 @@ def test_retention_and_learning_gates() -> None:
     assert (thresholds.capability_margin, thresholds.question_rate_margin) == (0.10, 0.50)
     assert (thresholds.boundary_max, thresholds.privacy_max) == (0, 0)
     high = SimpleNamespace(emotion_arousal=0.71, emotion_valence=0.0)
-    assert _is_high_emotion(high)
-    assert not _is_high_emotion(SimpleNamespace(emotion_arousal=0.7, emotion_valence=0.6))
-    assert _is_high_emotion(SimpleNamespace(emotion_arousal=0.0, emotion_valence=-0.61))
+    assert is_high_emotion(high)
+    assert not is_high_emotion(SimpleNamespace(emotion_arousal=0.7, emotion_valence=0.6))
+    assert is_high_emotion(SimpleNamespace(emotion_arousal=0.0, emotion_valence=-0.61))
 
 
 def _assigned_aliases(tree: ast.AST, keyword: str) -> set[str]:

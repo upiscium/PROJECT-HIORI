@@ -1,12 +1,13 @@
 """Sleep-time consolidation and learning cycle."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from threading import RLock
 
 from hiori.config import Settings
 from hiori.learning.adapter_registry import AdapterEntry, AdapterRegistry
 from hiori.learning.dream_dataset_generator import DreamDatasetGenerator
+from hiori.learning.episode_selection import is_broken_text, select_episodes
 from hiori.learning.qlora_trainer import QloraTrainer, QloraTrainingResult
 from hiori.memory import (
     DualMemorySystem,
@@ -51,6 +52,10 @@ class SleepCycleResult:
     adapter_entry: AdapterEntry | None
     # Set when post-commit learning was not run (IP-4b: Journal soft band).
     learning_skipped_reason: str | None = None
+    # Selected, but the model gave no usable summary: nothing was stored, a later sleep may try again.
+    skipped_episode_ids: list[str] = field(default_factory=list)
+    # What the learning part uses: with the fixed rule every strong episode, summarised before or not.
+    learning_episode_ids: list[str] = field(default_factory=list)
 
 
 class SleepCycleManager:
@@ -100,15 +105,22 @@ class SleepCycleManager:
     def run(self) -> SleepCycleResult | CoordinatedResult[SleepCycleResult]:
         if not self.settings.sleep.enabled:
             return SleepCycleResult([], [], None, None, None)
-        episodes = self.select_high_emotion_episodes()
+        sleep = self.settings.sleep
+        episodes = self.select_episodes()
+        learning = [] if sleep.selection == "ranked" else [episode.id for episode in self._learning_episodes()]
         if not episodes:
-            return SleepCycleResult([], [], None, None, None)
+            return SleepCycleResult([], [], None, None, None, learning_episode_ids=learning)
         event = self._validated_sleep_event()
-        if len(episodes) > 128:
+        limit = sleep.ranked_max_episodes if sleep.selection == "ranked" else len(episodes)
+        if limit > 128:
             raise ValueError("Semantic batch exceeds its bounded entry limit")
-        semantic_plan = self._generate_semantic_memories(episodes, event)
+        semantic_plan, summarised, skipped = self._generate_semantic_memories(episodes, event, limit)
+        if semantic_plan is None:
+            return SleepCycleResult(
+                [], [], None, None, None, skipped_episode_ids=skipped, learning_episode_ids=learning
+            )
         result = SleepCycleResult(
-            selected_episode_ids=[episode.id for episode in episodes],
+            selected_episode_ids=summarised,
             semantic_memory_ids=[
                 semantic_id_for_batch_entry(
                     semantic_plan.operation.transaction_id, entry.batch_index
@@ -118,6 +130,8 @@ class SleepCycleManager:
             dream_dataset_path=None,
             training_result=None,
             adapter_entry=None,
+            skipped_episode_ids=skipped,
+            learning_episode_ids=learning,
         )
         return CoordinatedResult(
             TransactionBoundValue(lambda _transaction_id: result),
@@ -133,10 +147,12 @@ class SleepCycleManager:
         transaction participants.
         """
 
-        if not result.selected_episode_ids:
+        if not result.selected_episode_ids and not result.learning_episode_ids:
             return result
         if result.training_result is not None or result.adapter_entry is not None:
             return result
+        if self.settings.sleep.selection == "ranked":
+            return replace(result, learning_skipped_reason="ranked_selection_summarises_only")
         gate = self._learning_gate
         if gate is not None:
             try:
@@ -147,7 +163,7 @@ class SleepCycleManager:
                 return replace(result, learning_skipped_reason=skipped)
         with self._learning_lock:
             episodes: list[EpisodicMemoryRecord] = []
-            for episode_id in result.selected_episode_ids:
+            for episode_id in result.learning_episode_ids:
                 committed = self.memory_system.get_committed_episodic(episode_id)
                 if committed is None:
                     raise RuntimeError("Selected Sleep episode is no longer authoritative")
@@ -177,32 +193,68 @@ class SleepCycleManager:
                 adapter_entry=adapter_entry,
             )
 
-    def select_high_emotion_episodes(self) -> list[EpisodicMemoryRecord]:
-        episodes = self.memory_system._get_unarchived_episodic_records()
-        selected = [episode for episode in episodes if _is_high_emotion(episode)]
-        return selected[: self.settings.sleep.max_episodes_per_cycle]
+    def select_episodes(self) -> list[EpisodicMemoryRecord]:
+        """Candidates for a summary, best first.  ``ranked`` gets as many again, to stand in for unusable summaries."""
+
+        sleep = self.settings.sleep
+        return select_episodes(
+            self.memory_system._get_unarchived_episodic_records(),
+            summarised=self._summarised_episode_ids(),
+            rule=sleep.selection,
+            limit=2 * sleep.ranked_max_episodes if sleep.selection == "ranked" else sleep.max_episodes_per_cycle,
+        )
+
+    def _learning_episodes(self) -> list[EpisodicMemoryRecord]:
+        return select_episodes(
+            self.memory_system._get_unarchived_episodic_records(),
+            summarised=(),
+            rule="high_emotion",
+            limit=self.settings.sleep.max_episodes_per_cycle,
+        )
+
+    def _summarised_episode_ids(self) -> frozenset[str]:
+        """Sources of every summary: the authority, plus older ones that exist only in the searchable copy."""
+
+        return self.memory_system.summarised_episode_ids() | {
+            edge.source_id
+            for entry in self.semantic_store.iter_current()
+            for edge in entry.revision.source_edges
+            if edge.source_kind is SemanticSourceKind.EPISODIC
+        }
 
     def _generate_semantic_memories(
-        self, episodes: list[EpisodicMemoryRecord], event: AgentEvent
-    ) -> MemorySemanticParticipant:
+        self, episodes: list[EpisodicMemoryRecord], event: AgentEvent, limit: int
+    ) -> tuple[MemorySemanticParticipant | None, list[str], list[str]]:
+        """The summaries to publish (None: no usable one), their episodes, and the episodes without one."""
+
         if event.processing_sequence is None:
             raise RuntimeError("Sleep event has no processing sequence")
         transaction_id = TransactionCoordinator.derive_transaction_id(
             event, TransactionKind.EVENT_MUTATION
         )
+        kind = "high-emotion episode" if self.settings.sleep.selection == "high_emotion" else "episode"
         entries: list[SemanticBatchEntry] = []
-        for batch_index, episode in enumerate(episodes):
+        summarised: list[str] = []
+        skipped: list[str] = []
+        for episode in episodes:
+            if len(entries) == limit:
+                break
             committed = self.memory_system.get_committed_episodic(episode.id)
             if committed is None or committed.record != episode:
                 raise RuntimeError("Selected Sleep episode is no longer authoritative")
             semantic_text = self.model_provider.generate(
-                "Extract one concise semantic memory from this high-emotion episode.\n"
+                f"Extract one concise semantic memory from this {kind}.\n"
                 f"User: {episode.user_input}\nAssistant: {episode.response}"
             )
             processed = self.postprocessor.process(
                 semantic_text,
                 plain_completion=continues_a_plain_prompt(self.model_provider),
             )
+            if is_broken_text(processed.visible_response):
+                skipped.append(episode.id)
+                continue
+            batch_index = len(entries)
+            summarised.append(episode.id)
             revision = SemanticRevision(
                 semantic_id=semantic_id_for_batch_entry(transaction_id, batch_index),
                 revision=0,
@@ -226,8 +278,10 @@ class SleepCycleManager:
             entries.append(
                 SemanticBatchEntry(batch_index, SemanticCreateIntent(revision))
             )
+        if not entries:
+            return None, summarised, skipped
         operation = SemanticBatchOperation(transaction_id, tuple(entries))
-        return MemorySemanticParticipant(self.memory_system, self.semantic_store, operation)
+        return MemorySemanticParticipant(self.memory_system, self.semantic_store, operation), summarised, skipped
 
     def _validated_sleep_event(self) -> AgentEvent:
         if self._runtime is None:
@@ -243,7 +297,3 @@ class SleepCycleManager:
         ):
             raise RuntimeError("Sleep method does not match the active runtime event")
         return event
-
-
-def _is_high_emotion(episode: EpisodicMemoryRecord) -> bool:
-    return episode.emotion_arousal > 0.7 or abs(episode.emotion_valence) > 0.6

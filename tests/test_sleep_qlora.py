@@ -46,7 +46,7 @@ def test_high_emotion_episode_selection_follows_threshold_rules(tmp_path: Path) 
         settings, memory, DummyProvider(), AdapterRegistry(settings)
     )
 
-    selected = manager.select_high_emotion_episodes()
+    selected = manager.select_episodes()
 
     assert {episode.id for episode in selected} == {high_arousal, high_valence}
 
