@@ -6,7 +6,11 @@ from hiori.persona.attention_prompt import (
     build_attention_prompt_payload,
 )
 from hiori.persona.prompt_builder import ContextPromptView, PromptBuilder
-from hiori.persona.response_postprocessor import ProcessedResponse, ResponsePostprocessor
+from hiori.persona.response_postprocessor import (
+    ProcessedResponse,
+    ResponsePostprocessor,
+    continues_a_plain_prompt,
+)
 
 __all__ = [
     "ConsciousAgent",
@@ -16,4 +20,5 @@ __all__ = [
     "ProcessedResponse",
     "PromptBuilder",
     "ResponsePostprocessor",
+    "continues_a_plain_prompt",
 ]

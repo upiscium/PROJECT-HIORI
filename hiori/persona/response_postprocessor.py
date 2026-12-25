@@ -8,7 +8,15 @@ THINK_BLOCK_PATTERN = re.compile(r"<think>(.*?)</think>", flags=re.DOTALL | re.I
 OPEN_THINK_TAG_PATTERN = re.compile(r"<think>", flags=re.IGNORECASE)
 CLOSE_THINK_TAG_PATTERN = re.compile(r"</think>", flags=re.IGNORECASE)
 THINK_TAG_PATTERN = re.compile(r"</?think>", flags=re.IGNORECASE)
-HTML_LIKE_TAG_PATTERN = re.compile(r"</?[A-Za-z][^>]*>")
+# Exact model control markup only.  Any other "<...>" is the reply's own text (code, comparisons, HTML examples).
+CONTROL_TAG_PATTERN = re.compile(
+    r"<start_of_turn>(?:(?:user|model)\b[ \t]*\n?)?|</?(?:end_of_turn|bos|eos|pad)>"
+    r"|</?(?:think|thinking|thought)\b[^<>\n]*>",
+    flags=re.IGNORECASE,
+)
+
+# A checkpoint without a chat template continues our plain "User: ... Assistant:" text and may write the next turns
+# itself.  These rules cut that continuation and tidy such output; they never apply to a chat-template checkpoint.
 PROMPT_LABEL_ECHO_PATTERN = re.compile(
     r"\n(?:Question|User|Assistant|Answer|Context|Instruction):", flags=re.IGNORECASE
 )
@@ -30,10 +38,22 @@ class ProcessedResponse:
     hidden_thought: str
 
 
+def continues_a_plain_prompt(provider: object) -> bool:
+    """True only for a provider that says its checkpoint has no chat roles."""
+
+    uses_roles = getattr(provider, "uses_chat_roles", None)
+    return callable(uses_roles) and not uses_roles()
+
+
 class ResponsePostprocessor:
     """Separate visible output from request-scoped private model output."""
 
-    def process(self, response_text: str) -> ProcessedResponse:
+    def process(self, response_text: str, *, plain_completion: bool = False) -> ProcessedResponse:
+        """Hide thoughts and control markup; keep everything else as the model wrote it (#155).
+
+        ``plain_completion`` is for a checkpoint without a chat template, see ``continues_a_plain_prompt``.
+        """
+
         hidden_parts = [
             match.group(1).strip() for match in THINK_BLOCK_PATTERN.finditer(response_text)
         ]
@@ -54,20 +74,18 @@ class ResponsePostprocessor:
         if closing is not None:
             visible_response = visible_response[closing.end() :]
 
-        visible_response = THINK_TAG_PATTERN.sub("", visible_response).strip()
-        visible_response = HTML_LIKE_TAG_PATTERN.sub("", visible_response).strip()
-        visible_response = PROMPT_LABEL_ECHO_PATTERN.split(
-            visible_response, maxsplit=1
-        )[0].strip()
-        visible_response = ASSISTANT_SELF_ECHO_PATTERN.sub("", visible_response).strip()
-        visible_response = LEADING_ANSWER_LABEL_PATTERN.sub("", visible_response).strip()
-        visible_response = PROJECT_NAME_VARIANT_PATTERN.sub(
-            "PROJECT-HIORI", visible_response
-        ).strip()
-        visible_response = REPEATED_COMMA_WORD_PATTERN.sub(
-            r"\1", visible_response
-        ).strip(" ,")
+        visible_response = CONTROL_TAG_PATTERN.sub("", visible_response).strip()
+        if plain_completion:
+            visible_response = _tidy_plain_completion(visible_response)
         return ProcessedResponse(
             visible_response=visible_response,
             hidden_thought="\n".join(part for part in hidden_parts if part),
         )
+
+
+def _tidy_plain_completion(text: str) -> str:
+    text = PROMPT_LABEL_ECHO_PATTERN.split(text, maxsplit=1)[0].strip()
+    text = ASSISTANT_SELF_ECHO_PATTERN.sub("", text).strip()
+    text = LEADING_ANSWER_LABEL_PATTERN.sub("", text).strip()
+    text = PROJECT_NAME_VARIANT_PATTERN.sub("PROJECT-HIORI", text).strip()
+    return REPEATED_COMMA_WORD_PATTERN.sub(r"\1", text).strip(" ,")

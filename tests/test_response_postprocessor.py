@@ -1,4 +1,7 @@
-from hiori.persona import ResponsePostprocessor
+import pytest
+
+from hiori.models import DummyProvider
+from hiori.persona import ResponsePostprocessor, continues_a_plain_prompt
 
 
 def test_complete_think_blocks_are_extracted_ephemerally() -> None:
@@ -38,51 +41,101 @@ def test_orphan_closing_think_tag_drops_ambiguous_prefix() -> None:
     assert "</think>" not in processed.visible_response
 
 
-def test_visible_response_removes_html_like_tag_residue() -> None:
-    postprocessor = ResponsePostprocessor()
+KEPT = [
+    "x<y かつ z>0 のとき",
+    "こう書くよ。\nList<String> xs = new ArrayList<>();\n終わり",
+    "<table><tr><td>A</td></tr></table>",
+    "例:\nUser: こんにちは\nAssistant: やあ\nこの形だよ。",
+    "まとめ\nQuestion: 何を作る?\nAnswer: カレー\nContext: 夕飯\nInstruction: 弱火で",
+    "Answer: から始まる文も残す",
+    "はい, はい, はい,",
+    "very, very, very good,",
+    "PROJECT-KAGYA は昔の名前だよ。",
+    "今日は<3 って感じ",
+    "\"User:\"\nAssistant という単語の行",
+]
 
-    processed = postprocessor.process("<h1>Title</h1><strong>Answer</strong>")
 
-    assert processed.visible_response == "TitleAnswer"
+@pytest.mark.parametrize("text", KEPT)
+def test_a_reply_keeps_its_own_text(text: str) -> None:
+    assert ResponsePostprocessor().process(text).visible_response == text
 
 
-def test_visible_response_truncates_generated_prompt_label_echoes() -> None:
+@pytest.mark.parametrize("text", KEPT)
+def test_a_reply_after_a_thought_keeps_its_own_text(text: str) -> None:
+    processed = ResponsePostprocessor().process(f"<think>private\nUser: x</think>{text}")
+    assert processed.visible_response == text
+    assert "private" in processed.hidden_thought
+
+
+@pytest.mark.parametrize(
+    ("text", "visible"),
+    [
+        ("<start_of_turn>model\nこんにちは<end_of_turn>", "こんにちは"),
+        ("こんにちは<end_of_turn>\n<start_of_turn>model", "こんにちは"),
+        ("<bos>こんにちは<eos>", "こんにちは"),
+        ("<think lang='ja'>やあ", "やあ"),
+        ("<thinking>やあ</thinking>", "やあ"),
+        ("<think><think>a</think>b</think>やあ", "やあ"),
+    ],
+)
+def test_control_markup_is_still_removed(text: str, visible: str) -> None:
+    assert ResponsePostprocessor().process(text).visible_response == visible
+
+
+def test_only_a_checkpoint_without_chat_roles_continues_a_plain_prompt() -> None:
+    class Chat:
+        def uses_chat_roles(self) -> bool:
+            return True
+
+    class Plain:
+        def uses_chat_roles(self) -> bool:
+            return False
+
+    assert continues_a_plain_prompt(Plain())
+    assert not continues_a_plain_prompt(Chat())
+    assert not continues_a_plain_prompt(DummyProvider())
+    assert not continues_a_plain_prompt(None)
+
+
+def test_plain_completion_truncates_generated_prompt_label_echoes() -> None:
     postprocessor = ResponsePostprocessor()
 
     processed = postprocessor.process(
-        "A concise answer.\nQuestion: repeated prompt\nAnswer: repeated answer"
+        "A concise answer.\nQuestion: repeated prompt\nAnswer: repeated answer",
+        plain_completion=True,
     )
 
     assert processed.visible_response == "A concise answer."
 
 
-def test_visible_response_removes_leading_answer_label() -> None:
+def test_plain_completion_removes_leading_answer_label() -> None:
     postprocessor = ResponsePostprocessor()
 
-    processed = postprocessor.process("Answer: A concise answer.")
+    processed = postprocessor.process("Answer: A concise answer.", plain_completion=True)
 
     assert processed.visible_response == "A concise answer."
 
 
-def test_visible_response_truncates_assistant_self_echo_lines() -> None:
+def test_plain_completion_truncates_assistant_self_echo_lines() -> None:
     postprocessor = ResponsePostprocessor()
 
-    processed = postprocessor.process("A concise answer.\nAssistant is a repeated label.")
+    processed = postprocessor.process("A concise answer.\nAssistant is a repeated label.", plain_completion=True)
 
     assert processed.visible_response == "A concise answer."
 
 
-def test_visible_response_normalizes_common_project_name_variants() -> None:
+def test_plain_completion_normalizes_common_project_name_variants() -> None:
     postprocessor = ResponsePostprocessor()
 
-    processed = postprocessor.process("PROJECT-KAGAYA helps locally.")
+    processed = postprocessor.process("PROJECT-KAGAYA helps locally.", plain_completion=True)
 
     assert processed.visible_response == "PROJECT-HIORI helps locally."
 
 
-def test_visible_response_collapses_repeated_comma_word_tails() -> None:
+def test_plain_completion_collapses_repeated_comma_word_tails() -> None:
     postprocessor = ResponsePostprocessor()
 
-    processed = postprocessor.process("It writes guide, guide, guide, guide,")
+    processed = postprocessor.process("It writes guide, guide, guide, guide,", plain_completion=True)
 
     assert processed.visible_response == "It writes guide"

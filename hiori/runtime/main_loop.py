@@ -85,6 +85,7 @@ from hiori.persona import (
     ContextPromptView,
     PromptBuilder,
     ResponsePostprocessor,
+    continues_a_plain_prompt,
 )
 from hiori.persona.prompt_builder import PromptSections
 from hiori.persona.attention_prompt import (
@@ -1677,7 +1678,10 @@ class HioriMainLoop:
                 raise RuntimeError(
                     "private interpretation became unavailable during Chat"
                 )
-        processed_response = self.postprocessor.process(raw_response)
+        processed_response = self.postprocessor.process(
+            raw_response,
+            plain_completion=continues_a_plain_prompt(getattr(self.agent, "provider", None)),
+        )
         memory_participant = MemoryEpisodicParticipant(
             self.memory_system,
             EpisodicWrite(
