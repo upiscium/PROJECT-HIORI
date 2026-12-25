@@ -120,11 +120,11 @@ R14_F_MATRIX: tuple[
         "DIRECT_R14_EVIDENCE",
         "—",
         "Unfinished evidence and switch cost are bounded and explicit.",
-        "A displaced focused item can remain unfinished only while current and eligible. Its union with prior unfinished IDs is bounded at 16; overflow rejects with explicit evidence rather than truncation. Switching has a fixed cost, not an absolute veto.",
+        "A displaced focused item can remain unfinished only while current and eligible. Its union with prior unfinished IDs is bounded at 16; above the bound the turn goes on and the result names every released reference; no source changes. Switching has a fixed cost, not an absolute veto.",
         (
             "tests/test_attention_policy.py::test_continuity_bonus_switch_cost_hysteresis_and_displaced_unfinished",
-            "tests/test_attention_policy.py::test_unfinished_overflow_returns_bounded_fail_closed_evidence_without_slicing",
-            "tests/test_attention_system_boundaries.py::test_unfinished_reference_overflow_is_atomic_without_truncation",
+            "tests/test_attention_policy.py::test_unfinished_overflow_keeps_the_bound_and_names_every_released_reference",
+            "tests/test_attention_system_boundaries.py::test_unfinished_reference_overflow_publishes_one_bounded_current_state",
         ),
     ),
     (
