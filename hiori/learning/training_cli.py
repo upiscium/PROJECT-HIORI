@@ -89,6 +89,7 @@ class _Memory:
         return None if found is None else found.record
 
     def summarised(self) -> frozenset[str]:
+        # The searchable copy only: opening the authority may repair its files, and this command changes nothing.
         return self.system.summarised_episode_ids()
 
 
@@ -162,7 +163,7 @@ def cmd_candidates(args: argparse.Namespace, settings: Settings, memory: MemoryR
         mark = "*" if record.id in marked else " "
         out(f"{mark} {record.id:<42} {record.created_at[:19]:<21} {record.emotion_arousal:7.2f} {record.emotion_valence:7.2f}  "
             f"{len(record.user_input)}/{len(record.response)}")
-    out(f"{len(records)} unarchived committed episodes; * = SLEEP would still summarise it (sleep.selection: {sleep.selection})")
+    out(f"{len(records)} unarchived committed episodes; * = SLEEP may still summarise it (sleep.selection: {sleep.selection})")
     return 0
 
 

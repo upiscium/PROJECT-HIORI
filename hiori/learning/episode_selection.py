@@ -19,10 +19,9 @@ SelectionRule = Literal["high_emotion", "ranked"]
 HIGH_AROUSAL: Final[float] = 0.7
 HIGH_VALENCE: Final[float] = 0.6
 
-_UNIT_END: Final = re.compile(r"[\n。！？!?]+")
-# The same short piece at least six times in a row, for a loop without punctuation.
-_LOOP: Final = re.compile(r"(.{1,40}?)\1{5,}", flags=re.DOTALL)
-_LOOP_MIN_CHARS: Final[int] = 30
+# The same piece at least five times in a row (white space made equal first).
+_LOOP: Final = re.compile(r"(.{1,200}?)\1{4,}")
+_SENTENCE_END: Final = re.compile(r"[\s。.!?！？…]")
 
 
 class Episode(Protocol):
@@ -46,17 +45,24 @@ def is_high_emotion(episode: Episode) -> bool:
 
 
 def is_broken_text(text: str) -> bool:
-    """Empty, or mostly the same sentence, line or piece over and over."""
+    """Empty, or at least half of it is one piece said over and over.
 
-    stripped = text.strip()
-    if not stripped:
-        return True
-    units = [unit.strip() for unit in _UNIT_END.split(stripped) if unit.strip()]
-    if len(units) - len(set(units)) >= max(2, len(units) / 2):
-        return True
-    return any(
-        len(loop.group(0)) >= max(_LOOP_MIN_CHARS, len(stripped) / 2) for loop in _LOOP.finditer(stripped)
+    Not broken: a word of joy said three times, a long laugh, a ruler of signs, a list whose items differ.
+    """
+
+    flat = " ".join(text.split()) + " "
+    return flat == " " or any(
+        len(loop.group(0)) >= len(flat) / 2 and _is_stuck(loop.group(1), len(loop.group(0)))
+        for loop in _LOOP.finditer(flat)
     )
+
+
+def _is_stuck(piece: str, length: int) -> bool:
+    if not any(char.isalpha() for char in piece):
+        return False
+    if len(set(piece)) < 3 and not _SENTENCE_END.search(piece):
+        return False
+    return length >= 30 or length // len(piece) >= 8
 
 
 def select_episodes(

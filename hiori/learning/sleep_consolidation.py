@@ -54,6 +54,8 @@ class SleepCycleResult:
     learning_skipped_reason: str | None = None
     # Selected, but the model gave no usable summary: nothing was stored, a later sleep may try again.
     skipped_episode_ids: list[str] = field(default_factory=list)
+    # What the learning part uses: with the fixed rule every strong episode, summarised before or not.
+    learning_episode_ids: list[str] = field(default_factory=list)
 
 
 class SleepCycleManager:
@@ -103,15 +105,20 @@ class SleepCycleManager:
     def run(self) -> SleepCycleResult | CoordinatedResult[SleepCycleResult]:
         if not self.settings.sleep.enabled:
             return SleepCycleResult([], [], None, None, None)
+        sleep = self.settings.sleep
         episodes = self.select_episodes()
+        learning = [] if sleep.selection == "ranked" else [episode.id for episode in self._learning_episodes()]
         if not episodes:
-            return SleepCycleResult([], [], None, None, None)
+            return SleepCycleResult([], [], None, None, None, learning_episode_ids=learning)
         event = self._validated_sleep_event()
-        if len(episodes) > 128:
+        limit = sleep.ranked_max_episodes if sleep.selection == "ranked" else len(episodes)
+        if limit > 128:
             raise ValueError("Semantic batch exceeds its bounded entry limit")
-        semantic_plan, summarised, skipped = self._generate_semantic_memories(episodes, event)
+        semantic_plan, summarised, skipped = self._generate_semantic_memories(episodes, event, limit)
         if semantic_plan is None:
-            return SleepCycleResult([], [], None, None, None, skipped_episode_ids=skipped)
+            return SleepCycleResult(
+                [], [], None, None, None, skipped_episode_ids=skipped, learning_episode_ids=learning
+            )
         result = SleepCycleResult(
             selected_episode_ids=summarised,
             semantic_memory_ids=[
@@ -124,6 +131,7 @@ class SleepCycleManager:
             training_result=None,
             adapter_entry=None,
             skipped_episode_ids=skipped,
+            learning_episode_ids=learning,
         )
         return CoordinatedResult(
             TransactionBoundValue(lambda _transaction_id: result),
@@ -139,7 +147,7 @@ class SleepCycleManager:
         transaction participants.
         """
 
-        if not result.selected_episode_ids:
+        if not result.selected_episode_ids and not result.learning_episode_ids:
             return result
         if result.training_result is not None or result.adapter_entry is not None:
             return result
@@ -155,7 +163,7 @@ class SleepCycleManager:
                 return replace(result, learning_skipped_reason=skipped)
         with self._learning_lock:
             episodes: list[EpisodicMemoryRecord] = []
-            for episode_id in result.selected_episode_ids:
+            for episode_id in result.learning_episode_ids:
                 committed = self.memory_system.get_committed_episodic(episode_id)
                 if committed is None:
                     raise RuntimeError("Selected Sleep episode is no longer authoritative")
@@ -186,12 +194,22 @@ class SleepCycleManager:
             )
 
     def select_episodes(self) -> list[EpisodicMemoryRecord]:
+        """Candidates for a summary, best first.  ``ranked`` gets as many again, to stand in for unusable summaries."""
+
         sleep = self.settings.sleep
         return select_episodes(
             self.memory_system._get_unarchived_episodic_records(),
             summarised=self._summarised_episode_ids(),
             rule=sleep.selection,
-            limit=sleep.ranked_max_episodes if sleep.selection == "ranked" else sleep.max_episodes_per_cycle,
+            limit=2 * sleep.ranked_max_episodes if sleep.selection == "ranked" else sleep.max_episodes_per_cycle,
+        )
+
+    def _learning_episodes(self) -> list[EpisodicMemoryRecord]:
+        return select_episodes(
+            self.memory_system._get_unarchived_episodic_records(),
+            summarised=(),
+            rule="high_emotion",
+            limit=self.settings.sleep.max_episodes_per_cycle,
         )
 
     def _summarised_episode_ids(self) -> frozenset[str]:
@@ -205,7 +223,7 @@ class SleepCycleManager:
         }
 
     def _generate_semantic_memories(
-        self, episodes: list[EpisodicMemoryRecord], event: AgentEvent
+        self, episodes: list[EpisodicMemoryRecord], event: AgentEvent, limit: int
     ) -> tuple[MemorySemanticParticipant | None, list[str], list[str]]:
         """The summaries to publish (None: no usable one), their episodes, and the episodes without one."""
 
@@ -219,6 +237,8 @@ class SleepCycleManager:
         summarised: list[str] = []
         skipped: list[str] = []
         for episode in episodes:
+            if len(entries) == limit:
+                break
             committed = self.memory_system.get_committed_episodic(episode.id)
             if committed is None or committed.record != episode:
                 raise RuntimeError("Selected Sleep episode is no longer authoritative")
