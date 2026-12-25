@@ -109,9 +109,14 @@ retained receipts before publishing any transition. Restore never reranks.
 - Focus capacity: **16**; exact global arousal at/above **0.75** reduces it to
   **8**. Absent Emotion keeps the default 16 with explicit missingness, not an
   invented observed arousal of zero.
-- Unfinished refs: **16**, current eligible identities only. Overflow returns a
-  bounded fail-closed error carrying the proposed union (at most 32 IDs), never
-  silently evicting unfinished evidence.
+- Unfinished refs: **16**, current eligible identities only. The union with
+  the displaced focus can propose up to 32 IDs; above 16 the turn goes on and
+  the competition result names every reference it lets go
+  (`released_unfinished_ids`). Kept first: references without current focus,
+  Goals and Commitments, higher score, candidate ID. Until 2026-12-25 this was
+  an error; it refused every later turn too, because a refused turn leaves the
+  prior state unchanged. A released reference changes no source: the
+  Motivation, Goal, Commitment or memory stays a candidate.
 - Final Attention-selected projection budget: **131072 bytes**.
 - Fixed ASCII framing: **241 bytes**, derived from the exact authority intro
   and four headings in `policy.py`; one additional newline per included row.

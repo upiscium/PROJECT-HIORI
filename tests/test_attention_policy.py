@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
@@ -60,7 +61,6 @@ from hiori.attention.policy import (
     AttentionFallbackReason,
     AttentionPromptReason,
     AttentionSignalDimension,
-    AttentionUnfinishedOverflowError,
     compete_attention,
     next_habituation_units,
     next_inhibition_units,
@@ -657,7 +657,7 @@ def test_per_kind_source_authority_bound_is_derived_not_clipped() -> None:
         compete_attention(too_many_working_memory, AttentionContinuity.bootstrap(), event)
 
 
-def test_unfinished_overflow_returns_bounded_fail_closed_evidence_without_slicing() -> None:
+def test_unfinished_overflow_keeps_the_bound_and_names_every_released_reference() -> None:
     event = _event(sequence=6)
     old_focuses = tuple(
         _wm(
@@ -682,7 +682,7 @@ def test_unfinished_overflow_returns_bounded_fail_closed_evidence_without_slicin
         unfinished_ids=unfinished_ids,
     )
     # Old focused Working Memory rows lose to the urgency-maximized Goals.  The
-    # result may not discard either old unfinished evidence or displaced focus.
+    # turn must go on, and every reference it lets go must be named.
     high_goals = tuple(
         _goal(
             f"{index + 1:064x}"[-1],
@@ -691,11 +691,55 @@ def test_unfinished_overflow_returns_bounded_fail_closed_evidence_without_slicin
         )
         for index in range(16)
     )
-    with pytest.raises(AttentionUnfinishedOverflowError) as caught:
-        compete_attention((*old_focuses, *high_goals), prior, event)
-    assert len(caught.value.candidate_ids) == 32
-    assert caught.value.candidate_ids == tuple(sorted(set(caught.value.candidate_ids)))
-    assert len(caught.value.decisions) == 32
+    result = compete_attention((*old_focuses, *high_goals), prior, event)
+    assert result.outcome is AttentionCompetitionOutcome.FOCUS_ASSIGNED
+    assert len(result.decisions) == 32
+    # The Goals are focused again now, so the displaced memories keep the places.
+    assert set(result.focused_ids) == set(unfinished_ids)
+    assert set(result.unfinished_ids) == set(old_focus_ids)
+    assert result.released_unfinished_ids == tuple(sorted(unfinished_ids))
+    assert result == compete_attention((*high_goals, *old_focuses), prior, event)
+
+
+def test_released_references_prefer_goals_and_commitments_then_score() -> None:
+    event = _event(sequence=6)
+    weak = AttentionSignalVector(urgency=0.0)
+    digits = [f"{index:x}" for index in range(16)]
+    goals = tuple(_goal(digit, event=event, signals=weak) for digit in digits[:4])
+    motivations = tuple(
+        _motivation(digit, event=event, signals=AttentionSignalVector(strength=index / 100))
+        for index, digit in enumerate(digits)
+    )
+    focus = tuple(_wm(digit, event=event, signals=AttentionSignalVector(activation=1.0, salience=1.0)) for digit in digits)
+    everything = (*goals, *motivations, *focus)
+    prior = _prior(
+        everything,
+        event=AttentionEvent("prior-event", 5, NOW),
+        focused_ids=tuple(sorted(item.candidate_id for item in (*goals, *motivations[:12]))),
+        unfinished_ids=tuple(sorted(item.candidate_id for item in (*goals, *motivations[4:]))),
+    )
+    result = compete_attention(everything, prior, event)
+    assert set(result.focused_ids) == {item.candidate_id for item in focus}
+    assert {item.candidate_id for item in goals} <= set(result.unfinished_ids)
+    score = {item.candidate_id: item.score_units for item in result.decisions}
+    kept = [score[item.candidate_id] for item in motivations if item.candidate_id in result.unfinished_ids]
+    gone = [score[item] for item in result.released_unfinished_ids]
+    assert (len(kept), len(gone)) == (12, 4)
+    assert min(kept) >= max(gone)
+
+
+def test_a_result_below_the_unfinished_limit_keeps_its_earlier_bytes() -> None:
+    event = _event()
+    result = compete_attention((_goal(event=event),), AttentionContinuity.bootstrap(), event)
+    assert result.released_unfinished_ids == ()
+    assert "released_unfinished_ids" not in result.canonical_value()
+
+
+def test_released_references_cannot_be_forged() -> None:
+    event = _event()
+    result = compete_attention((_goal(event=event),), AttentionContinuity.bootstrap(), event)
+    with pytest.raises(ValueError, match="released only above"):
+        replace(result, released_unfinished_ids=result.focused_ids)
 
 
 def test_prompt_exact_byte_packing_continues_after_omission_and_covers_every_candidate() -> None:

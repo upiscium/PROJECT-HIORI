@@ -162,38 +162,6 @@ _SIGNAL_DIMENSION_ORDER: Final[dict[str, int]] = {
 }
 
 
-class AttentionUnfinishedOverflowError(ValueError):
-    """Fail-closed bounded proposal when unfinished evidence exceeds its cap.
-
-    No identities are silently evicted.  The proposed union is bounded by the
-    previous 16 unfinished and 16 focused references, and all candidate
-    decisions are retained on the exception for the caller's explicit handling.
-    """
-
-    def __init__(
-        self,
-        *,
-        candidate_ids: tuple[str, ...],
-        focused_ids: tuple[str, ...],
-        decisions: tuple[AttentionCandidateDecision, ...],
-        input_digest: str,
-    ) -> None:
-        if type(candidate_ids) is not tuple or candidate_ids != tuple(sorted(set(candidate_ids))):
-            raise ValueError("overflow candidate IDs must be sorted and unique")
-        if len(candidate_ids) <= ATTENTION_POLICY_MAX_UNFINISHED:
-            raise ValueError("unfinished overflow must exceed its declared bound")
-        if len(candidate_ids) > 2 * ATTENTION_MAX_FOCUS:
-            raise ValueError("unfinished overflow evidence exceeds its maximum bounded union")
-        self.candidate_ids = candidate_ids
-        self.focused_ids = focused_ids
-        self.decisions = decisions
-        self.input_digest = validate_digest(input_digest, "input_digest")
-        super().__init__(
-            "proposed unfinished references exceed the bounded Attention limit "
-            f"of {ATTENTION_POLICY_MAX_UNFINISHED}; no references were dropped"
-        )
-
-
 def _fixed_point_units(value: object, name: str) -> int:
     if type(value) is not int or not 0 <= value <= ATTENTION_POLICY_SCALE:
         raise ValueError(
@@ -616,6 +584,8 @@ class AttentionCompetitionResult:
     unfinished_ids: tuple[str, ...]
     decisions: tuple[AttentionCandidateDecision, ...]
     policy_version: int = ATTENTION_POLICY_VERSION
+    # Eligible references over the unfinished cap, let go by this competition.
+    released_unfinished_ids: tuple[str, ...] = ()
     result_digest: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -653,7 +623,13 @@ class AttentionCompetitionResult:
             raise TypeError("same_event_evaluation must be an exact bool")
         if type(self.policy_version) is not int or self.policy_version != ATTENTION_POLICY_VERSION:
             raise ValueError("unsupported Attention policy version")
-        for name in ("focused_ids", "focus_order", "unfinished_ids", "decisions"):
+        for name in (
+            "focused_ids",
+            "focus_order",
+            "unfinished_ids",
+            "decisions",
+            "released_unfinished_ids",
+        ):
             if type(getattr(self, name)) is not tuple:
                 raise TypeError(f"{name} must be an exact tuple")
         decisions = self.decisions
@@ -664,7 +640,7 @@ class AttentionCompetitionResult:
         decision_ids = tuple(item.candidate_id for item in decisions)
         if decision_ids != tuple(sorted(set(decision_ids))):
             raise ValueError("candidate decisions must cover unique IDs in canonical order")
-        for name in ("focused_ids", "unfinished_ids"):
+        for name in ("focused_ids", "unfinished_ids", "released_unfinished_ids"):
             values = getattr(self, name)
             if values != tuple(sorted(set(values))):
                 raise ValueError(f"{name} must be sorted and unique")
@@ -700,6 +676,19 @@ class AttentionCompetitionResult:
             for candidate_id in self.unfinished_ids
         ):
             raise ValueError("unfinished references must remain source-eligible")
+        if self.released_unfinished_ids:
+            if len(self.unfinished_ids) != ATTENTION_POLICY_MAX_UNFINISHED:
+                raise ValueError("unfinished references are released only above their bounded limit")
+            if len(self.released_unfinished_ids) > ATTENTION_MAX_FOCUS:
+                raise ValueError("released unfinished references exceed their maximum bounded union")
+            if not set(self.released_unfinished_ids).isdisjoint(self.unfinished_ids):
+                raise ValueError("a released reference cannot remain unfinished")
+            if any(
+                candidate_id not in by_id
+                or by_id[candidate_id].availability is not CandidateAvailability.ELIGIBLE
+                for candidate_id in self.released_unfinished_ids
+            ):
+                raise ValueError("released references must resolve to current eligible decisions")
         if not self.focused_ids and self.outcome is AttentionCompetitionOutcome.FOCUS_ASSIGNED:
             raise ValueError("focus-assigned outcome requires at least one focused candidate")
         if self.focused_ids and self.outcome is not AttentionCompetitionOutcome.FOCUS_ASSIGNED:
@@ -713,7 +702,14 @@ class AttentionCompetitionResult:
             object.__setattr__(self, "result_digest", expected_digest)
 
     def _payload(self) -> dict[str, object]:
+        # The key is absent when nothing was released, so every result below the cap keeps its earlier bytes.
+        released = (
+            {"released_unfinished_ids": list(self.released_unfinished_ids)}
+            if self.released_unfinished_ids
+            else {}
+        )
         return {
+            **released,
             "decisions": [item.canonical_value() for item in self.decisions],
             "event": self.event.canonical_value(),
             "focus_capacity": self.focus_capacity,
@@ -901,14 +897,10 @@ def compete_attention(
         and candidate_id in projection_by_id
         and projection_by_id[candidate_id].availability is CandidateAvailability.ELIGIBLE
     )
-    proposed_unfinished = tuple(sorted(unfinished_set))
-    if len(proposed_unfinished) > ATTENTION_POLICY_MAX_UNFINISHED:
-        raise AttentionUnfinishedOverflowError(
-            candidate_ids=proposed_unfinished,
-            focused_ids=focused_ids,
-            decisions=canonical_decisions,
-            input_digest=input_digest,
-        )
+    proposed_unfinished, released_unfinished = _bound_unfinished(
+        frozenset(unfinished_set), focused=frozenset(selected_set), decisions=canonical_decisions,
+        projection_by_id=projection_by_id,
+    )
 
     if focused_ids:
         outcome = AttentionCompetitionOutcome.FOCUS_ASSIGNED
@@ -933,6 +925,43 @@ def compete_attention(
         focus_order=focus_order,
         unfinished_ids=proposed_unfinished,
         decisions=canonical_decisions,
+        released_unfinished_ids=released_unfinished,
+    )
+
+
+def _bound_unfinished(
+    candidate_ids: frozenset[str],
+    *,
+    focused: frozenset[str],
+    decisions: tuple[AttentionCandidateDecision, ...],
+    projection_by_id: dict[str, AttentionCandidateProjection],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Split unfinished references into those kept (at most the cap) and those released.
+
+    Refusing the whole turn here would be permanent: the refused turn does not
+    change the prior continuity, so the next turn meets the same overflow.
+    Releasing a reference touches no source: the Motivation, Goal, Commitment
+    or memory stays, keeps its candidate continuity and competes again.  Kept
+    first: references without current focus, then Goals and Commitments, then
+    the higher score, then the candidate ID.
+    """
+
+    if len(candidate_ids) <= ATTENTION_POLICY_MAX_UNFINISHED:
+        return tuple(sorted(candidate_ids)), ()
+    persistent = (AttentionTargetKind.GOAL, AttentionTargetKind.COMMITMENT)
+    score = {item.candidate_id: item.score_units for item in decisions}
+    ranked = sorted(
+        candidate_ids,
+        key=lambda item: (
+            item in focused,
+            projection_by_id[item].target.kind not in persistent,
+            -score[item],
+            item,
+        ),
+    )
+    return (
+        tuple(sorted(ranked[:ATTENTION_POLICY_MAX_UNFINISHED])),
+        tuple(sorted(ranked[ATTENTION_POLICY_MAX_UNFINISHED:])),
     )
 
 
@@ -1198,7 +1227,6 @@ __all__ = [
     "AttentionPromptReason",
     "AttentionPromptSelection",
     "AttentionSignalDimension",
-    "AttentionUnfinishedOverflowError",
     "compete_attention",
     "next_habituation_units",
     "next_inhibition_units",
