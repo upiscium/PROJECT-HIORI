@@ -43,4 +43,5 @@ def run_sleep(
         if result.training_result is None
         else result.training_result.dry_run,
         learning_skipped_reason=result.learning_skipped_reason,
+        skipped_episode_ids=result.skipped_episode_ids,
     )

@@ -45,6 +45,7 @@ from typing import Any, Final, Protocol
 from hiori.config.settings import config_path_from_env
 from hiori.config import Settings, load_settings
 from hiori.learning.adapter_registry import AdapterRegistry
+from hiori.learning.episode_selection import select_episodes
 from hiori.learning.qlora_command import training_command
 from hiori.learning.qlora_worker import check_environment
 from hiori.learning.training_bundle import BundleRefusal, BundleSpec, build_bundle, verify_bundle, write_bundle
@@ -57,8 +58,6 @@ from hiori.learning.training_result import ResultRefusal, validate_result
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TRAINING_ROOT: Final = ".suzka/training"
 PROGRESS_SECONDS: Final = 5.0
-SOFT_RULE_AROUSAL: Final = 0.7  # the SLEEP selection rule (hiori/learning/sleep_consolidation.py), for the marker only
-SOFT_RULE_VALENCE: Final = 0.6
 _REVISION: Final = re.compile(r"[0-9a-f]{40}")
 
 
@@ -70,6 +69,8 @@ class MemoryReader(Protocol):
     def unarchived(self) -> list[Any]: ...
 
     def committed(self, episode_id: str) -> Any | None: ...
+
+    def summarised(self) -> frozenset[str]: ...
 
 
 class _Memory:
@@ -86,6 +87,9 @@ class _Memory:
     def committed(self, episode_id: str) -> Any | None:
         found = self.system.get_committed_episodic(episode_id)
         return None if found is None else found.record
+
+    def summarised(self) -> frozenset[str]:
+        return self.system.summarised_episode_ids()
 
 
 def default_memory(settings: Settings) -> MemoryReader:
@@ -134,10 +138,6 @@ def admission_gate(settings: Settings) -> Callable[[], bool]:
     return admits
 
 
-def _is_soft_rule(record: Any) -> bool:
-    return bool(record.emotion_arousal > SOFT_RULE_AROUSAL or abs(record.emotion_valence) > SOFT_RULE_VALENCE)
-
-
 def _candidate(record: Any) -> CandidateRecord:
     return CandidateRecord(
         episode_id=record.id, context_id=record.context_id, user_input=record.user_input, response=record.response,
@@ -148,16 +148,21 @@ def _candidate(record: Any) -> CandidateRecord:
 # ------------------------------------------------------------------------------------------- commands
 
 
-def cmd_candidates(args: argparse.Namespace, memory: MemoryReader, out: Callable[[str], None]) -> int:
+def cmd_candidates(args: argparse.Namespace, settings: Settings, memory: MemoryReader, out: Callable[[str], None]) -> int:
     records = sorted(memory.unarchived(), key=lambda r: (r.created_at, r.id))
+    sleep = settings.sleep
+    marked = {
+        record.id
+        for record in select_episodes(records, summarised=memory.summarised(), rule=sleep.selection, limit=len(records))
+    }
     if args.limit:
         records = records[-args.limit:]
     out("  id                                         created (UTC)         arousal valence  in/out chars")
     for record in records:
-        mark = "*" if _is_soft_rule(record) else " "
+        mark = "*" if record.id in marked else " "
         out(f"{mark} {record.id:<42} {record.created_at[:19]:<21} {record.emotion_arousal:7.2f} {record.emotion_valence:7.2f}  "
             f"{len(record.user_input)}/{len(record.response)}")
-    out(f"{len(records)} unarchived committed episodes; * = the SLEEP rule would select it (arousal > {SOFT_RULE_AROUSAL} or |valence| > {SOFT_RULE_VALENCE})")
+    out(f"{len(records)} unarchived committed episodes; * = SLEEP would still summarise it (sleep.selection: {sleep.selection})")
     return 0
 
 
@@ -431,7 +436,7 @@ def main(argv: Sequence[str] | None = None, *, memory_factory: Callable[[Setting
         if args.command in ("candidates", "show", "build-bundle"):
             memory = memory_factory(settings)
             if args.command == "candidates":
-                return cmd_candidates(args, memory, out)
+                return cmd_candidates(args, settings, memory, out)
             if args.command == "show":
                 return cmd_show(args, memory, out)
             return cmd_build_bundle(args, settings, paths, memory, out)

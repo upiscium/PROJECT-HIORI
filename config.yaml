@@ -39,6 +39,8 @@ sleep:
   dream_dataset_path: .suzka/dreams/dream_dataset.jsonl
   min_emotion_score: 0.75
   max_episodes_per_cycle: 100
+  selection: high_emotion  # high_emotion | ranked (the strongest chats not summarised yet; summaries only)
+  ranked_max_episodes: 8  # ranked only: at most this many per sleep (one model call each)
 
 qlora:
   output_dir: .suzka/adapters

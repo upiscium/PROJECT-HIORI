@@ -747,6 +747,19 @@ class DualMemorySystem:
         result = self.db1.get(where={"archived": False})
         return _episodic_records_from_get(result)
 
+    def summarised_episode_ids(self) -> frozenset[str]:
+        """Episodes named as a source by any stored summary, read from its searchable copy.  Read-only."""
+
+        found: set[str] = set()
+        for metadata in self.db2.get(include=["metadatas"]).get("metadatas") or []:
+            try:
+                sources = json.loads(str((metadata or {}).get("source_episode_ids", "[]")))
+            except ValueError:
+                continue
+            if isinstance(sources, list):
+                found.update(source for source in sources if isinstance(source, str))
+        return frozenset(found)
+
     def _archive_episodic(self, episode_id: str) -> None:
         result = self.db1.get(ids=[episode_id], include=["metadatas"])
         metadatas = result.get("metadatas") or []
