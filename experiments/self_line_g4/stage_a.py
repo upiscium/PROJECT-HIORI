@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+import json
 from pathlib import Path
 import random
 import shutil
@@ -34,6 +35,7 @@ LAB_SETTINGS: dict[str, Any] = {
 }
 SUMMARY_PROMPT = "Extract one concise semantic memory from this episode.\n"
 REPLY = "そうだったんだね。"
+LOWER_FLOOR = 0.80  # tried once per subject with lesson summaries, to see what a lower floor really quotes
 
 
 class Model(CapturingProvider):
@@ -88,10 +90,14 @@ def new_subject(base: Path, overrides: dict[str, Any] | None = None) -> GenesisS
     subject = create_subject(
         PROFILE, base=base, deterministic=False, config_overrides={"prompt_composition.mode": "chat_roles_split"}
     )
-    raw = yaml.safe_load(subject.config_path.read_text(encoding="utf-8"))
-    apply_overrides(raw, {**LAB_SETTINGS, **(overrides or {})})
-    subject.config_path.write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    configure(subject, {**LAB_SETTINGS, **(overrides or {})})
     return subject
+
+
+def configure(subject: GenesisSubject, overrides: dict[str, Any]) -> None:
+    raw = yaml.safe_load(subject.config_path.read_text(encoding="utf-8"))
+    apply_overrides(raw, overrides)
+    subject.config_path.write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
 @contextmanager
@@ -159,16 +165,68 @@ def ask(runtime: T1Runtime, model: Model, text: str, session: str, **who: str) -
     """The rows quoted in the model input of one probe, and that input."""
 
     model.messages = []
-    chat(runtime, text, session, **who)
+    with every_search_answers(runtime):
+        chat(runtime, text, session, **who)
+    if not model.messages:
+        raise RuntimeError("the model input of this probe was not seen")
     return {"rows": quoted_rows(model.messages), "messages": model.messages}
 
 
+def ask_as_guest(runtime: T1Runtime, model: Model, text: str, session: str) -> str:
+    """The whole model input of a probe from another person, whichever prompt form that turn used."""
+
+    seen: list[str] = []
+    model.messages = []
+    model.generate_chat = lambda system, user: (seen.append(system + user), REPLY)[1]  # type: ignore[method-assign,misc]
+    try:
+        with every_search_answers(runtime):
+            chat(runtime, text, session, interlocutor_key="discord-1")
+    finally:
+        del model.generate_chat
+    body = "".join(seen) + "".join(m["content"] for m in model.messages)
+    if not body:
+        raise RuntimeError("the guest's model input was not seen")
+    return body
+
+
+def quotes(body: str, text: str) -> bool:
+    """Whether ``text`` stands in a model input, as it is or escaped as in the older prompt form."""
+
+    return text in body or json.dumps(text)[1:-1] in body
+
+
 @contextmanager
-def restored(subject: GenesisSubject, saved: Path, model: Model) -> Iterator[T1Runtime]:
+def every_search_answers(runtime: T1Runtime) -> Iterator[None]:
+    """A search that gave no answer in time must not be counted as "nothing similar was found"."""
+
+    index = runtime.state.memory_system.memory_index
+    real, failed = index.search, []
+
+    def search(*args: Any, **options: Any) -> Any:
+        found = real(*args, **options)
+        if found is None:
+            failed.append(1)
+        return found
+
+    index.search = search
+    try:
+        yield
+    finally:
+        del index.search
+    if failed:
+        raise RuntimeError("the memory search gave no answer in time")
+
+
+@contextmanager
+def restored(
+    subject: GenesisSubject, saved: Path, model: Model, overrides: dict[str, Any] | None = None
+) -> Iterator[T1Runtime]:
     """The subject as saved.  Every probe starts from the same state."""
 
     shutil.rmtree(subject.root)
     shutil.copytree(saved, subject.root, symlinks=True)
+    if overrides:
+        configure(subject, overrides)
     with running(subject, model) as runtime:
         yield runtime
 
@@ -240,47 +298,67 @@ def one_subject(
             "traced_to_episode": all(sources[by_episode[key]] == [key] for key in chosen),
         }
     shutil.copytree(subject.root, after, symlinks=True)
-    result["probes"] = _probes(scripts, name, subject, after, model, set(summaries.values()))
+    told = {turn.text: number for number, turn in enumerate(turns)}
+    of_turn = {summaries[by_episode[key]]: told[episodes[key].text] for key in chosen} if form == "fact" else {}
+    groups = {**scripts.probes(name), "guest_similar_topic": scripts.probes(name)["similar_topic"]}
+    result["probes"] = _probes(groups, subject, after, model, set(summaries.values()), told)
+    if form == "fact":  # a lesson is not about one topic
+        result["similar_topic_targets"] = _targets(scripts, name, result["probes"]["similar_topic"]["each"], of_turn)
+    else:
+        lower = {"memory_index.min_similarity": LOWER_FLOOR}
+        result["lower_floor"] = _probes(
+            {"other_topic": groups["other_topic"]}, subject, after, model, set(summaries.values()), told, lower
+        )["other_topic"]
     with restored(subject, after, model) as runtime:
         probes = scripts.probes(name)["other_topic"]
         # For each probe on another topic: the closest summary, and the closest of the 20 turns themselves.
         from hiori.memory.memory_index import episodic_index_text
 
-        told = [episodic_index_text(turn.text, REPLY) for turn in turns]
+        whole = [episodic_index_text(turn.text, REPLY) for turn in turns]
         result["closest_summary"] = sorted((max(row) for row in similarity(runtime, probes, list(summaries.values()))), reverse=True)
-        result["closest_turn"] = sorted((max(row) for row in similarity(runtime, probes, told)), reverse=True)
+        result["closest_turn"] = sorted((max(row) for row in similarity(runtime, probes, whole)), reverse=True)
         result["floor"] = runtime.state.settings.memory_index.min_similarity
     result["conditions"] = _conditions(scripts, name, subject, before, after, model, summaries)
     return result
 
 
 def _probes(
-    scripts: Scripts, name: str, subject: GenesisSubject, saved: Path, model: Model, summaries: set[str]
-) -> dict[str, dict[str, int]]:
-    counts = {}
-    groups = {**scripts.probes(name), "guest_similar_topic": scripts.probes(name)["similar_topic"]}
+    groups: dict[str, tuple[str, ...]], subject: GenesisSubject, saved: Path, model: Model, summaries: set[str],
+    told: dict[str, int], overrides: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """How many probes quoted a summary, an original turn, or either; ``each`` says it probe by probe."""
+
+    counts: dict[str, dict[str, Any]] = {}
     for group, probes in groups.items():
-        found = {"asked": 0, "with_summary": 0, "with_any_memory": 0}
+        each = []
         for number, text in enumerate(probes):
-            with restored(subject, saved, model) as runtime:
+            with restored(subject, saved, model, overrides) as runtime:
                 if group.startswith("guest"):
-                    seen: list[str] = []
-                    model.messages = []
-                    model.generate_chat = lambda system, user, seen=seen: (seen.append(system + user), REPLY)[1]  # type: ignore[method-assign,misc]
-                    chat(runtime, text, f"guest-{number}", interlocutor_key="discord-1")
-                    del model.generate_chat
-                    body = "".join(seen) + "".join(m["content"] for m in model.messages)
-                    if not body:
-                        raise RuntimeError("the guest's model input was not seen")
-                    hit, rows = any(s in body for s in summaries), []
+                    body = ask_as_guest(runtime, model, text, f"guest-{number}")
                 else:
-                    rows = ask(runtime, model, text, f"new-{number}")["rows"]
-                    hit = any(row in summaries for row in rows)
-            found["asked"] += 1
-            found["with_summary"] += hit
-            found["with_any_memory"] += bool(rows)
-        counts[group] = found
+                    body = "\n".join(ask(runtime, model, text, f"new-{number}")["rows"])
+            each.append({
+                "probe": text, "summaries": sorted(s for s in summaries if quotes(body, s)),
+                "turns": sorted(turn for said, turn in told.items() if quotes(body, said)),
+            })
+        counts[group] = {
+            "asked": len(each), "with_summary": sum(bool(one["summaries"]) for one in each),
+            "with_turn": sum(bool(one["turns"]) for one in each),
+            "with_any_memory": sum(bool(one["summaries"] or one["turns"]) for one in each), "each": each,
+        }
     return counts
+
+
+def _targets(scripts: Scripts, name: str, each: list[dict[str, Any]], of_turn: dict[str, int]) -> dict[str, int]:
+    """Probes on a similar topic: was its own turn summarised by the sleep, and was that summary the one quoted?"""
+
+    found = {"summarised": 0, "own_summary": 0, "only_another_summary": 0}
+    for target, one in zip(scripts.similar_targets(name), each, strict=True):
+        hits = {of_turn[text] for text in one["summaries"]}
+        found["summarised"] += target in of_turn.values()
+        found["own_summary"] += target in hits
+        found["only_another_summary"] += bool(hits) and target not in hits
+    return found
 
 
 def _conditions(

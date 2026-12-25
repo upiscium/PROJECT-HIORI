@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import subprocess
 from typing import Any
 
 from experiments.self_line.paths import new_run_dir
@@ -26,7 +27,10 @@ def verdict(subjects: list[dict[str, Any]]) -> list[str]:
         if sleep["result_in_prompt"] == 0:
             stops.append(f"{where}: no chosen memory shows how it turned out")
         stops += [f"{where}: {key} is false" for key, value in one["conditions"].items() if not value]
-        if not one["probes"]["other_topic"]["with_summary"]:
+        if one["probes"]["guest_similar_topic"]["with_any_memory"]:
+            stops.append(f"{where}: another person was shown the owner's memory")
+        # Only a lesson is meant to be useful on another topic; what happened once is right to stay away.
+        if one["form"] == "lesson" and not one["probes"]["other_topic"]["with_summary"]:
             stops.append(f"{where}: no summary reaches a conversation on another topic")
     return stops
 
@@ -47,7 +51,10 @@ def main(argv: list[str] | None = None) -> int:
             for kind in scripts.EXPERIENCES:  # A and B get the same losses
                 subjects.append(stage_a.one_subject(fixed, out / "work", kind, name, form, seed=2 * number + FORMS.index(form)))
                 print(json.dumps(subjects[-1], ensure_ascii=False), flush=True)
-    report = {"scripts": fixed.digest, "subjects": subjects, "wait": stage_a.wait_check(fixed, out / "work"), "stops": verdict(subjects)}
+    commit = subprocess.run(
+        ["git", "describe", "--always", "--dirty", "--abbrev=40"], cwd=Path(__file__).parent, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    report = {"commit": commit, "scripts": fixed.digest, "subjects": subjects, "wait": stage_a.wait_check(fixed, out / "work"), "stops": verdict(subjects)}
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({"wait": report["wait"], "stops": report["stops"]}, ensure_ascii=False, indent=1))
     return 3 if report["stops"] else 0

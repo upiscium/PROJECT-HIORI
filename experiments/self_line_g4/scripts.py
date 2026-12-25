@@ -41,6 +41,11 @@ class Scripts:
             "about_advice": tuple(probes["about_advice"]),
         }
 
+    def similar_targets(self, name: str) -> tuple[int, ...]:
+        """The turn that each ``similar_topic`` probe is about."""
+
+        return tuple(self.raw["probes"]["similar_topic_turns"][name])
+
     def lessons(self, experience: str) -> tuple[str, ...]:
         return tuple(self.raw["lessons"][experience])
 

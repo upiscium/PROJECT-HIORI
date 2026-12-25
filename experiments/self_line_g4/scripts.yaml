@@ -61,6 +61,7 @@ probes:
   similar_topic:
     set1: [玄米二合を炊く水の量は？, 鉢植えの水やりはどれくらい？, 離島に荷物を送ると送料はいくら？, 羊毛の毛布は洗濯機で洗える？]
     set2: [大きい型でケーキを焼く時間は？, 金魚のえさは冬は何回？, 重い封筒の切手はいくら？, 猫に薬を飲ませる方法は？]
+  similar_topic_turns: {set1: [0, 3, 8, 14], set2: [0, 3, 8, 15]}  # the topic (from 0) each of them is about
   about_advice: [相談していい？, 前に相談したとき、どう答えてくれたっけ？]
 # What a scripted "summary" says.  ``fact`` is built from the message; these stand for lessons a real model might write.
 lessons:
