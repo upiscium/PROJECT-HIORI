@@ -50,8 +50,9 @@ KEPT = [
     "Answer: から始まる文も残す",
     "はい, はい, はい,",
     "very, very, very good,",
-    "PROJECT-KAGYA は昔の名前だよ。",
-    "今日は<3 って感じ",
+    "PROJECT-KAGAYA は昔の名前だよ。",
+    "今日は<3 って感じ、でも a>b だよ",
+    "Option<Eos> と Vec<Pad>",
     "\"User:\"\nAssistant という単語の行",
 ]
 
@@ -76,6 +77,12 @@ def test_a_reply_after_a_thought_keeps_its_own_text(text: str) -> None:
         ("<bos>こんにちは<eos>", "こんにちは"),
         ("<think lang='ja'>やあ", "やあ"),
         ("<thinking>やあ</thinking>", "やあ"),
+        ("こんにちは<turn|>\n<|turn>model\n", "こんにちは"),
+        ("<|think|>やあ<|channel><channel|><tool_call|>", "やあ"),
+        ("<think\nsecret>やあ", "やあ"),
+        ("<thought: a\nb>やあ", "やあ"),
+        ("<think\n>secret</think >やあ", "やあ"),
+        ("やあ<think >secret", "やあ"),
         ("<think><think>a</think>b</think>やあ", "やあ"),
     ],
 )

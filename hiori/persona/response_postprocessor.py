@@ -4,14 +4,17 @@ from dataclasses import dataclass
 import re
 
 
-THINK_BLOCK_PATTERN = re.compile(r"<think>(.*?)</think>", flags=re.DOTALL | re.IGNORECASE)
-OPEN_THINK_TAG_PATTERN = re.compile(r"<think>", flags=re.IGNORECASE)
-CLOSE_THINK_TAG_PATTERN = re.compile(r"</think>", flags=re.IGNORECASE)
-THINK_TAG_PATTERN = re.compile(r"</?think>", flags=re.IGNORECASE)
-# Exact model control markup only.  Any other "<...>" is the reply's own text (code, comparisons, HTML examples).
+THINK_BLOCK_PATTERN = re.compile(r"<think\s*>(.*?)</think\s*>", flags=re.DOTALL | re.IGNORECASE)
+OPEN_THINK_TAG_PATTERN = re.compile(r"<think\s*>", flags=re.IGNORECASE)
+CLOSE_THINK_TAG_PATTERN = re.compile(r"</think\s*>", flags=re.IGNORECASE)
+THINK_TAG_PATTERN = re.compile(r"</?think\s*>", flags=re.IGNORECASE)
+# Model control markup only (Gemma 3 and Gemma 4), spelled out in the text.  Left in a stored reply it would become a
+# real turn or channel boundary when the history goes through the chat template again.  Any other "<...>" is the reply's
+# own text (code, comparisons, HTML examples).
 CONTROL_TAG_PATTERN = re.compile(
-    r"<start_of_turn>(?:(?:user|model)\b[ \t]*\n?)?|</?(?:end_of_turn|bos|eos|pad)>"
-    r"|</?(?:think|thinking|thought)\b[^<>\n]*>",
+    r"(?:<start_of_turn>|<\|turn>)(?:(?:user|model)[ \t]*(?:\n|$))?|</?end_of_turn>|</?(?-i:bos|eos|pad)>"
+    r"|<\|(?:turn|channel|think|tool|tool_call|tool_response)\|?>|<(?:turn|channel|tool|tool_call|tool_response)\|>"
+    r"|</?(?:think|thinking|thought)\b[^<>]*>",
     flags=re.IGNORECASE,
 )
 

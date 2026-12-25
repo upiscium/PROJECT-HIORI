@@ -328,6 +328,26 @@ def test_thought_channel_never_reaches_visible_response() -> None:
     assert processed.hidden_thought == "pondering"
 
 
+@pytest.mark.parametrize(
+    ("new_tokens", "visible"),
+    [
+        ([100, 7, 8, 101, 9, 100, 7, 8, 101, 9], "hellohello"),  # a second channel
+        ([9, 100, 7, 8, 100, 8, 101, 9], "hellohello"),  # opened twice
+        ([9, 100, 8, 101, 100, 8], "hello"),  # the second one never closes
+        ([7, 8, 101, 9], "hello"),  # closed, never opened
+        ([9, 101], "hello"),  # a close that only ends the reply
+    ],
+)
+def test_no_thought_channel_of_any_shape_is_visible(new_tokens: list[int], visible: str) -> None:
+    from hiori.persona.response_postprocessor import ResponsePostprocessor
+
+    provider = TransformersProvider(
+        load_settings(CONFIG_PATH), model=FakeChannelModel(new_tokens), processor=FakeChannelProcessor()
+    )
+
+    assert ResponsePostprocessor().process(provider.generate("hi")).visible_response == visible
+
+
 class FakeEchoProcessor(FakeChatProcessor):
     def decode(self, output_ids: torch.Tensor, skip_special_tokens: bool) -> str:
         return "thought\nhello there"

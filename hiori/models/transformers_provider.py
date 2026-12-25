@@ -233,26 +233,38 @@ class TransformersProvider:
         <think> contract that ResponsePostprocessor keeps private. With the chat
         template the generation prompt already closes an empty thought channel,
         yet the model sometimes still writes the channel name as plain text;
-        that leading "thought" line is dropped.
+        that leading "thought" line is dropped. Every channel is mapped, not only
+        the first one.
         """
 
         open_id = self._special_token_id(THOUGHT_CHANNEL_OPEN)
         close_id = self._special_token_id(THOUGHT_CHANNEL_CLOSE)
         ids = generated_ids.tolist()
-        if open_id is None or close_id is None or open_id not in ids:
-            text = self.processor.decode(generated_ids, skip_special_tokens=True)
-            if chat and text.startswith(PLAIN_THOUGHT_ECHO):
-                return text.removeprefix(PLAIN_THOUGHT_ECHO).lstrip()
-            return text
-        start = ids.index(open_id) + 1
-        prefix = self.processor.decode(generated_ids[: start - 1], skip_special_tokens=True)
-        if close_id not in ids[start:]:
-            thought = self.processor.decode(generated_ids[start:], skip_special_tokens=True)
-            return f"{prefix}<think>{_strip_channel_name(thought)}"
-        end = ids.index(close_id, start)
-        thought = self.processor.decode(generated_ids[start:end], skip_special_tokens=True)
-        answer = self.processor.decode(generated_ids[end + 1 :], skip_special_tokens=True)
-        return f"{prefix}<think>{_strip_channel_name(thought)}</think>{answer}"
+        marks = [] if open_id is None or close_id is None else [i for i, token in enumerate(ids) if token in (open_id, close_id)]
+        text = ""
+        inside = False
+        start = 0
+        for mark in marks:
+            part = self.processor.decode(generated_ids[start:mark], skip_special_tokens=True)
+            start = mark + 1
+            text += _strip_channel_name(part) if inside else part
+            if ids[mark] == open_id:
+                text += "" if inside else "<think>"
+                inside = True
+            elif inside:
+                text += "</think>"
+                inside = False
+            elif text.startswith(PLAIN_THOUGHT_ECHO) or self._has_text(generated_ids[start:]):
+                # A close without an open: what came before it may be a thought.  Not when it only ends the reply.
+                text += "</think>"
+        tail = self.processor.decode(generated_ids[start:], skip_special_tokens=True)
+        text += _strip_channel_name(tail) if inside else tail
+        if chat and text.startswith(PLAIN_THOUGHT_ECHO):
+            return text.removeprefix(PLAIN_THOUGHT_ECHO).lstrip()
+        return text
+
+    def _has_text(self, ids: torch.Tensor) -> bool:
+        return bool(self.processor.decode(ids, skip_special_tokens=True).strip())
 
     def _uses_chat_template(self) -> bool:
         return bool(getattr(self.processor, "chat_template", None))
