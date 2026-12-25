@@ -1,13 +1,13 @@
 """G4 stage A: the fixed scripts, and one short pass through the real app and sleep.  The search model is not loaded here."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from experiments.r20.tier1 import T1Runtime
-from experiments.self_line_g4 import __main__ as entry, scripts, stage_a
+from experiments.self_line_g4 import __main__ as entry, pilot, scripts, stage_a
 from hiori.memory import DualMemorySystem
 from hiori.memory.memory_index import MemoryIndex
 from hiori.runtime import main_loop
@@ -104,3 +104,61 @@ def test_a_search_without_an_answer_is_not_counted_as_nothing_found(
     monkeypatch.setattr(MemoryIndex, "search", lambda *_args, **_options: None)
     with pytest.raises(RuntimeError, match="no answer in time"):
         stage_a.ask(runtime, model, "種をまく月は", "new")
+
+
+def _scripted(summary: Callable[[str], str] = lambda _prompt: "要約の文。") -> pilot.Counted:
+    return pilot.Counted(stage_a.Model([], summary), lambda _seed: None)
+
+
+@pytest.fixture
+def no_search_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(DualMemorySystem.__init__.__kwdefaults__, "index_embedder_factory", SharedCharacters)
+
+
+@pytest.mark.usefixtures("no_search_model")
+def test_the_pilot_makes_the_planned_generations(tmp_path: Path) -> None:
+    assert pilot.PLANNED == 116
+    model = _scripted()
+    report = pilot.run(scripts.load(), tmp_path / "work", model, (("A", "set1"),))
+    assert report["stop"] is None
+    assert report["numbers"]["generations"] == {"chat": 20, "sleep": 3, "same": 3, "neutral": 3}  # the waiting chat is not one
+    one = report["subjects"][0]
+    assert [s["way"] for s in one["summaries"]] == ["sleep"] * 3 + ["same", "neutral"] * 3
+    assert one["sleep"]["generations"] == 3 and one["sleep"]["chat_wait_seconds"] >= 0
+    prompts = {kind: [call.prompt for call in model.calls if call.kind == kind] for kind in ("sleep", "same")}
+    assert sorted(prompts["sleep"]) == sorted(prompts["same"])  # outside the sleep, but the very same input
+
+
+@pytest.mark.usefixtures("no_search_model")
+def test_the_pilot_stops_at_the_limit_and_keeps_what_it_has(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pilot, "LIMIT", 5)
+    model = _scripted()
+    report = pilot.run(scripts.load(), tmp_path / "work", model)
+    assert report["stop"] and len(model.calls) == 5 and len(report["subjects"]) == 1
+    assert len(report["subjects"][0]["replies"]) == 5
+
+
+@pytest.mark.usefixtures("no_search_model")
+def test_a_failed_sleep_ends_the_pilot(tmp_path: Path) -> None:
+    def fail(_prompt: str) -> str:
+        raise RuntimeError("no memory left")
+
+    report = pilot.run(scripts.load(), tmp_path / "work", _scripted(fail))
+    assert "the sleep failed" in report["stop"] and len(report["subjects"]) == 1
+
+
+def test_a_hidden_thought_is_not_kept() -> None:
+    model = _scripted(lambda _prompt: "<think>内緒</think>見える文。")
+    model.kind = "same"
+    model.generate(stage_a.SUMMARY_PROMPT + "User: a\nAssistant: b")
+    assert model.calls[0].visible == "見える文。"
+
+
+def test_a_and_b_get_the_same_seeds_and_no_way_repeats_another() -> None:
+    seeds: list[int] = []
+    model = pilot.Counted(stage_a.Model([], lambda _prompt: "文。"), seeds.append)
+    for _subject in range(2):
+        model.base_seed, model.since = 1000, {}
+        for model.kind in ("sleep", "sleep", "same", "neutral"):
+            model.generate(stage_a.SUMMARY_PROMPT)
+    assert seeds[:4] == seeds[4:] and len(set(seeds)) == 4

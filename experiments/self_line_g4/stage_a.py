@@ -58,7 +58,7 @@ class Model(CapturingProvider):
         return super().generate_messages(messages)
 
     def generate(self, prompt: str) -> str:
-        if not prompt.startswith(SUMMARY_PROMPT):
+        if not prompt.startswith((SUMMARY_PROMPT, "起きたことを要約してください。\n")):
             raise RuntimeError("a generation that is neither a chat nor a summary")
         self.summary_prompts.append(prompt)
         time.sleep(self.delay)
