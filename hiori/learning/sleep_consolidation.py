@@ -214,6 +214,7 @@ class SleepCycleManager:
         transaction_id = TransactionCoordinator.derive_transaction_id(
             event, TransactionKind.EVENT_MUTATION
         )
+        kind = "high-emotion episode" if self.settings.sleep.selection == "high_emotion" else "episode"
         entries: list[SemanticBatchEntry] = []
         summarised: list[str] = []
         skipped: list[str] = []
@@ -222,7 +223,7 @@ class SleepCycleManager:
             if committed is None or committed.record != episode:
                 raise RuntimeError("Selected Sleep episode is no longer authoritative")
             semantic_text = self.model_provider.generate(
-                "Extract one concise semantic memory from this high-emotion episode.\n"
+                f"Extract one concise semantic memory from this {kind}.\n"
                 f"User: {episode.user_input}\nAssistant: {episode.response}"
             )
             processed = self.postprocessor.process(semantic_text)
