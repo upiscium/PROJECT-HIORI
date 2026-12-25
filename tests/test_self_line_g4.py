@@ -54,6 +54,7 @@ def test_one_subject_through_the_real_sleep(tmp_path: Path, monkeypatch: pytest.
     assert (sleep["chosen"], sleep["result_in_prompt"], sleep["chosen_again"], sleep["broken_chosen"]) == (8, 8, 0, 0)
     assert sleep["traced_to_episode"] and all(result["conditions"].values())
     assert result["probes"]["similar_topic"]["with_turn"] == 1
+    assert sleep["second_sleep"] > 0  # its summaries can be quoted too
     assert result["similar_topic_targets"] == {"summarised": 1, "own_summary": 1, "only_another_summary": 0}
     assert result["probes"]["guest_similar_topic"]["with_any_memory"] == 0
     assert entry.verdict([result]) == []
@@ -63,6 +64,13 @@ def test_one_subject_through_the_real_sleep(tmp_path: Path, monkeypatch: pytest.
     assert entry.verdict([result]) == ["A/set1/lesson: no summary reaches a conversation on another topic"]
     result["probes"]["other_topic"]["with_summary"] = result["probes"]["guest_similar_topic"]["with_any_memory"] = 1
     assert entry.verdict([result]) == ["A/set1/lesson: another person was shown the owner's memory"]
+
+
+def test_similar_probes_are_split_by_whether_their_own_turn_was_summarised() -> None:
+    fixed = scripts.load()
+    each = [{"summaries": found} for found in (["zero"], ["eight"], [], ["fifteen", "eight"])]
+    of_turn = {"zero": 0, "eight": 8, "fifteen": 15}
+    assert stage_a._targets(fixed, "set2", each, of_turn) == {"summarised": 3, "own_summary": 2, "only_another_summary": 1}
 
 
 @pytest.fixture

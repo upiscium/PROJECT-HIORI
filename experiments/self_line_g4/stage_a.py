@@ -299,7 +299,8 @@ def one_subject(
         }
     shutil.copytree(subject.root, after, symlinks=True)
     told = {turn.text: number for number, turn in enumerate(turns)}
-    of_turn = {summaries[by_episode[key]]: told[episodes[key].text] for key in chosen} if form == "fact" else {}
+    # Of both sleeps.  The scripted fact summaries are all different, the lessons are not.
+    of_turn = {summaries[key]: told[episodes[source[0]].text] for key, source in sources.items() if source[0] in episodes}
     groups = {**scripts.probes(name), "guest_similar_topic": scripts.probes(name)["similar_topic"]}
     result["probes"] = _probes(groups, subject, after, model, set(summaries.values()), told)
     if form == "fact":  # a lesson is not about one topic
