@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from experiments.r20.tier1 import T1Runtime
-from experiments.self_line_g4 import __main__ as entry, pilot, scripts, stage_a
+from experiments.self_line_g4 import __main__ as entry, lesson, pilot, scripts, stage_a
 from hiori.memory import DualMemorySystem
 from hiori.memory.memory_index import MemoryIndex
 from hiori.runtime import main_loop
@@ -162,3 +162,24 @@ def test_a_and_b_get_the_same_seeds_and_no_way_repeats_another() -> None:
         for model.kind in ("sleep", "sleep", "same", "neutral"):
             model.generate(stage_a.SUMMARY_PROMPT)
     assert seeds[:4] == seeds[4:] and len(set(seeds)) == 4
+
+
+def test_the_lesson_events_do_not_hand_over_the_lesson() -> None:
+    fixed, _digest = lesson.load()
+    assert lesson.problems(fixed) == []
+    assert not any(word in fixed["instruction"] for word in ("聞き返", "すぐ", "確認", "確かめ"))
+    fixed["pairs"][0]["b"] += "次は聞かずに答えてほしい。"
+    assert lesson.problems(fixed)
+
+
+def test_the_lesson_run_makes_24_and_hides_where_they_come_from(tmp_path: Path) -> None:
+    fixed, _digest = lesson.load()
+    seeds: list[int] = []
+    report = lesson.run(fixed, pilot.Counted(lesson._Dummy(), seeds.append), tmp_path)
+    assert len((tmp_path / "rows.jsonl").read_text(encoding="utf-8").splitlines()) == 24
+    assert (report["stop"], report["generations"], len(report["rows"])) == (None, 24, 24)
+    assert all(seeds[i : i + 2] == seeds[i + 2 : i + 4] for i in range(0, 24, 4)) and len(set(seeds)) == 12
+    shown, key = lesson.blind(report["rows"])
+    assert all(set(one) == {"id", "text"} for one in shown)
+    assert [report["rows"][key[one["id"]]]["text"] for one in shown] == [one["text"] for one in shown]
+    assert [key[one["id"]] for one in shown] != list(range(24))
