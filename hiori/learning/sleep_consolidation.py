@@ -19,7 +19,7 @@ from hiori.memory import (
     semantic_id_for_batch_entry,
 )
 from hiori.models import ModelProvider
-from hiori.persona import ResponsePostprocessor
+from hiori.persona import ResponsePostprocessor, continues_a_plain_prompt
 from hiori.runtime import (
     AgentEvent,
     AgentEventType,
@@ -199,7 +199,10 @@ class SleepCycleManager:
                 "Extract one concise semantic memory from this high-emotion episode.\n"
                 f"User: {episode.user_input}\nAssistant: {episode.response}"
             )
-            processed = self.postprocessor.process(semantic_text)
+            processed = self.postprocessor.process(
+                semantic_text,
+                plain_completion=continues_a_plain_prompt(self.model_provider),
+            )
             revision = SemanticRevision(
                 semantic_id=semantic_id_for_batch_entry(transaction_id, batch_index),
                 revision=0,
