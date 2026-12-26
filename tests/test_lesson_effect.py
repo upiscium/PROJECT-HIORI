@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from experiments.lesson_effect import extra, judge_qwen, plan, run, score
+from experiments.lesson_effect import extra, judge_qwen, plan, prefer, run, score
 from hiori.memory import DualMemorySystem
 from tests.test_self_line_g4 import SharedCharacters
 
@@ -245,3 +245,36 @@ def test_the_second_check_of_the_user(tmp_path: Path, monkeypatch: pytest.Monkey
     extra.allowed(tmp_path)
     assert {one["agree"] for one in json.loads((tmp_path / "decision-human-2.json").read_text())["human"].values()} == {10}
     assert '"labels"' not in capsys.readouterr().out
+
+
+def test_the_comparison_of_two_replies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    rows = [{"key": t.key, "scene": t.scene, "arm": t.arm, "time": t.time, "reply": f"返事{t.scene}/{'x' if t.arm == 2 else 'o'}"}
+            for t in plan.main_trials(["ask"])]
+    seen = {f"missing-{s:02d}-1-{t}" for s in range(5) for t in (10, 11)} | {"missing-07-2-10"}
+    pairs = prefer.choose(rows, range(43), seen)
+    assert len({pair["scene"] for pair in pairs}) == 20 and Counter(pair["with_is"] for pair in pairs) == {"A": 10, "B": 10}
+    assert not seen & {pair[side] for pair in pairs for side in ("with", "without")}
+    assert all(pair["with"].replace("-2-", "-1-") == pair["without"] for pair in pairs)
+
+    def said(count: int, rest: str = "same") -> str:
+        return str(prefer.result(pairs, {str(n): pair["with_is"] if n < count else rest for n, pair in enumerate(pairs)})["verdict"])
+
+    assert [said(n) for n in (15, 14, 11, 10)] == ["liked better", "not certain", "not certain", "not shown to be liked better"]
+
+    (tmp_path / "prefer-pairs.json").write_text(json.dumps(pairs))
+    (tmp_path / "main.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+
+    def type_in(*typed: str) -> None:
+        left = iter(typed)
+        monkeypatch.setattr("builtins.input", lambda _text: next(left))
+        assert prefer.human(tmp_path) == 0
+
+    right = [pair["with_is"].lower() for pair in pairs]
+    type_in("s", "z", right[0], *right[1:7], "q")
+    out = capsys.readouterr().out
+    assert out.index("――― A") < out.index("――― B") and "missing-" not in out
+    for number, pair in enumerate(pairs[:7]):  # the reply shown as A is the one the record says
+        first = out.split(f"\n{number + 1}/20")[1].split("――― A ―――\n")[1].split("\n")[0]
+        assert first.endswith("x") == (pair["with_is"] == "A")
+    type_in("?", *right[7:], "ok")
+    assert json.loads((tmp_path / "decision-prefer.json").read_text())["with"] == 20
