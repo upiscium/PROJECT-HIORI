@@ -257,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "calibrate":
         if not (work / "shown-calibration.json").exists():
             write_private(work / "shown-calibration.json", calibration()[0])
+        if read(work / "shown-calibration.json") != calibration()[0]:
+            raise ValueError("shown-calibration.json is from another version of calibration.yaml")
         paths = {judge: work / f"judge-calibration-{judge}.json" for judge in JUDGES}
         found = {judge: try_judge(read(path)) for judge, path in paths.items() if path.exists()}
         print(json.dumps(found, ensure_ascii=False, indent=1))

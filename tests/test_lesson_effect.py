@@ -158,6 +158,9 @@ def test_a_judge_that_did_not_pass_is_refused(tmp_path: Path) -> None:
     (tmp_path / "judge-calibration-qwen.json").write_text(json.dumps(dict(list(good.items())[:15]) | settings))  # the rest is missing
     with pytest.raises(ValueError, match="did not pass"):
         score.refuse_untried(tmp_path)
+    (tmp_path / "shown-calibration.json").write_text("[]")
+    with pytest.raises(ValueError, match="another version"):
+        score.main(["calibrate", "--work", str(tmp_path)])
 
 
 def test_a_missing_failure_mark_is_an_error() -> None:
