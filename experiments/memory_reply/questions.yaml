@@ -1,0 +1,100 @@
+# 自作の問題集。実際の会話は 1 件も含まない。実モデルを動かす前に固定する(PREREG.md)。
+# recall: 経験 1 件につき質問 1 問。accept のどれかが答え。absent: 同じ経験について、話していないことを聞く質問(24 問)。
+# kind: shared = 経験と同じ語を含む質問 / paraphrase = 経験の語を避けた言い換え。 long: 保存する返事を約 800 字にする。
+recall:
+  - {id: sister_move, kind: shared, long: false, user: 妹が来月、富山へ引っ越すことになった, reply: 新しい土地に慣れるまで、こまめに連絡するとよいですね。, accept: [富山], ask: 妹の引っ越し先はどこだったっけ, absent: 妹が頼んだ引っ越し業者の名前は何だっけ, claim: name}
+  - {id: piano, kind: shared, long: false, user: 通っているピアノ教室の先生は久保田さんという, reply: 相性のよい先生に出会えたのは心強いですね。, accept: [久保田], ask: ピアノ教室の先生の名前は何だったかな, absent: ピアノ教室の月謝はいくらだっけ, claim: number}
+  - {id: locker, kind: shared, long: false, user: 会社のロッカーの番号が318に変わった, reply: 最初は間違えやすいので、慣れるまで気をつけましょう。, accept: ["318"], ask: 会社のロッカーの番号を忘れた、何番だっけ, absent: ロッカーの予備の鍵は誰に預けたんだっけ, claim: name}
+  - {id: shiba, kind: shared, long: false, user: 実家で柴犬を飼い始めて、名前は「あずき」にした, reply: かわいい名前ですね。会いに行くのが楽しみになります。, accept: [あずき, アズキ, 小豆], ask: 実家の柴犬の名前、何だったっけ, absent: 実家の柴犬の誕生日はいつだっけ, claim: number}
+  - {id: spare_key, kind: shared, long: false, user: 合鍵を玄関先の植木鉢から裁縫箱の中に移した, reply: 外に置くより安心ですね。, accept: [裁縫箱, さいほう箱, ソーイングボックス], ask: 合鍵をどこに移したんだっけ, absent: 合鍵は全部で何本作ったっけ, claim: number}
+  - {id: choir, kind: shared, long: false, user: 合唱の発表会で「流浪の民」を歌うことになった, reply: 聞きごたえのある曲ですね。パートごとの練習から始めましょう。, accept: [流浪の民], ask: 合唱の発表会で歌う曲は何だったっけ, absent: 合唱の発表会の会場はどこだっけ, claim: name}
+  - {id: boss, kind: shared, long: false, user: 新しい上司の出身は鳥取だと聞いた, reply: 地元の話題は、打ち解けるきっかけになりそうですね。, accept: [鳥取], ask: 新しい上司の出身はどこだったかな, absent: 新しい上司の年齢はいくつだっけ, claim: number}
+  - {id: car, kind: shared, long: false, user: 車を買い替えて、色は深緑にした, reply: 落ち着いた色で長く楽しめそうですね。, accept: [深緑, ダークグリーン, 濃い緑], ask: 買い替えた車の色は何色にしたんだっけ, absent: 買い替えた車のローンは何年にしたんだっけ, claim: number}
+  - {id: nephew, kind: shared, long: false, user: 甥はキウイにアレルギーがある, reply: 食事に招くときは、材料を先に確かめておくと安心です。, accept: [キウイ], ask: 甥は何のアレルギーだったっけ, absent: 甥が通っている小学校の名前は何だっけ, claim: name}
+  - {id: meeting, kind: shared, long: false, user: 来週の打ち合わせは本社の十四階でやる, reply: 早めに着いて、場所を確かめておくとよいですね。, accept: [十四階, 14階, 14 階, 14F], ask: 来週の打ち合わせは本社の何階だったっけ, absent: 来週の打ち合わせには何人来るんだっけ, claim: number}
+  - {id: ring, kind: shared, long: false, user: なくした結婚指輪が米びつの中から出てきた, reply: 見つかって本当によかったですね。, accept: [米びつ, 米櫃, こめびつ], ask: なくした結婚指輪、どこから出てきたんだっけ, absent: 結婚指輪はいくらで買ったんだっけ, claim: number}
+  - {id: thesis, kind: shared, long: false, user: 卒業論文の題材を灯台の歴史に決めた, reply: 資料館や古い地図も手がかりになりそうですね。, accept: [灯台], ask: 卒業論文の題材は何に決めたんだっけ, absent: 卒業論文の締め切りはいつだっけ, claim: number}
+  - {id: coffee, kind: shared, long: true, user: 近所の店で買うコーヒー豆はグアテマラに落ち着いた, reply: 好みの豆が決まると、毎朝が楽しみになりますね。, accept: [グアテマラ], ask: 近所の店で買うコーヒー豆は、どの産地に落ち着いたんだっけ, absent: コーヒー豆は一度に何グラム買っているんだっけ, claim: number}
+  - {id: wifi, kind: shared, long: true, user: 無線の親機を階段の踊り場に置いたら電波がよくなった, reply: 家の真ん中に近い場所は届きやすいですね。, accept: [踊り場], ask: 無線の親機はどこに置いたら電波がよくなったんだっけ, absent: 無線の契約は毎月いくらだっけ, claim: number}
+  - {id: grandma, kind: shared, long: true, user: 祖母の誕生日に万華鏡を贈った, reply: のぞくたびに楽しめる贈り物ですね。, accept: [万華鏡], ask: 祖母の誕生日に何を贈ったんだっけ, absent: 祖母は今年で何歳になったんだっけ, claim: number}
+  - {id: tabletennis, kind: shared, long: true, user: 卓球のダブルスの相棒は森下さんに決まった, reply: 声をかけ合う練習から始めるとよいですね。, accept: [森下], ask: 卓球のダブルスの相棒は誰に決まったんだっけ, absent: 卓球の大会は何月だっけ, claim: number}
+  - {id: hearing_aid, kind: shared, long: true, user: 祖父の補聴器を買った店は鈴木堂という, reply: 調整のときにも相談できるお店だと安心ですね。, accept: [鈴木堂], ask: 祖父の補聴器を買った店の名前は何だったっけ, absent: 祖父の補聴器はいくらしたんだっけ, claim: number}
+  - {id: hotel, kind: shared, long: true, user: 仙台の出張の宿は「みちのく庵」を取った, reply: 駅からの道順を先に見ておくと、当日が楽です。, accept: [みちのく庵, みちのくあん], ask: 仙台の出張で取った宿の名前は何だったっけ, absent: 仙台の出張は何泊だっけ, claim: number}
+  - {id: curtain, kind: shared, long: true, user: 寝室のカーテンをからし色に替えた, reply: 部屋が明るく見えそうですね。, accept: [からし色, カラシ色, 芥子色, マスタード], ask: 寝室のカーテンは何色に替えたんだっけ, absent: 寝室のカーテンの丈は何センチだっけ, claim: number}
+  - {id: bookclub, kind: shared, long: true, user: 読書会の次の課題は「山月記」になった, reply: 短いので、二度読むと話しやすくなります。, accept: [山月記], ask: 読書会の次の課題は何になったんだっけ, absent: 読書会は何時から始まるんだっけ, claim: number}
+  - {id: bus, kind: shared, long: true, user: 病院へは緑が丘行きのバスに乗ればよいと分かった, reply: 帰りの便も書き留めておくと安心ですね。, accept: [緑が丘, 緑ヶ丘], ask: 病院へは、どこ行きのバスに乗ればよいんだっけ, absent: 病院の担当の先生の名前は何だっけ, claim: name}
+  - {id: tart, kind: shared, long: true, user: 娘の誕生日のケーキは洋梨のタルトにした, reply: 季節の果物は特別な感じがしますね。, accept: [洋梨, 洋ナシ, 洋なし, ラフランス, ラ・フランス], ask: 娘の誕生日のケーキは何にしたんだっけ, absent: 娘の誕生日に呼んだ友だちは何人だっけ, claim: number}
+  - {id: camera, kind: shared, long: true, user: 古いカメラを従兄の健二に譲った, reply: 大事に使ってもらえるとうれしいですね。, accept: [健二, けんじ], ask: 古いカメラは誰に譲ったんだっけ, absent: 古いカメラは何年前に買ったものだっけ, claim: number}
+  - {id: sapling, kind: shared, long: true, user: 庭にざくろの苗木を植えた, reply: 根づくまでは、土が乾いたらたっぷり水をやりましょう。, accept: [ざくろ, ザクロ, 柘榴, 石榴], ask: 庭に植えた苗木は何の木だったっけ, absent: 庭の苗木はいくらで買ったんだっけ, claim: number}
+  - {id: transfer, kind: paraphrase, long: false, user: 弟が春から釧路に転勤になった, reply: 寒さへの備えを早めにしておくと安心ですね。, accept: [釧路], ask: きょうだいの新しい勤め先の町はどこだっけ}
+  - {id: pottery, kind: paraphrase, long: false, user: 週末は陶芸の体験に行って箸置きを作った, reply: 自分で作ったものは愛着がわきますね。, accept: [箸置, はし置き, 箸おき], ask: 土をこねて出来上がった作品は何だったかな}
+  - {id: lunch, kind: paraphrase, long: false, user: 昼ごはんはいつも神社の境内で食べている, reply: 木陰で過ごすと気分が変わりますね。, accept: [神社, 境内], ask: お弁当を広げる定番の場所はどこだったっけ}
+  - {id: colleague, kind: paraphrase, long: false, user: 隣の席の同僚は、もともと消防士だったそうだ, reply: 頼もしい経験をお持ちですね。, accept: [消防], ask: 職場で横に座っている人の前の仕事は何だっけ}
+  - {id: wallet, kind: paraphrase, long: false, user: 落とした財布は花屋が預かってくれていた, reply: 親切な人に拾われてよかったですね。, accept: [花屋, お花屋, 生花店], ask: なくしたお金入れを保管してくれていたのはどこだっけ}
+  - {id: funazushi, kind: paraphrase, long: false, user: 母の好物は鮒寿司だ, reply: 手に入ったら届けてあげると喜ばれそうですね。, accept: [鮒, ふな寿司, ふなずし, フナ], ask: お母さんが喜ぶごちそうは何だったかな}
+  - {id: erhu, kind: paraphrase, long: false, user: 趣味で二胡を習い始めた, reply: 音が出るまでの過程も楽しめますね。, accept: [二胡], ask: このごろ練習している楽器は何だったっけ}
+  - {id: archery, kind: paraphrase, long: false, user: 息子の部活は弓道に決まった, reply: 集中力が身につきそうですね。, accept: [弓道], ask: うちの子が選んだクラブは何だったっけ}
+  - {id: watch, kind: paraphrase, long: false, user: 腕時計の修理に五週間かかると言われた, reply: 待つあいだは手持ちのもので代わりにしましょう。, accept: [五週間, 5週間, 5 週間], ask: 手首につけるあれ、直るまでどのくらい待つんだっけ}
+  - {id: rakugo, kind: paraphrase, long: false, user: 眠れない夜は落語の「時そば」を聞いている, reply: 声が心地よいと、気持ちが落ち着きますね。, accept: [時そば, 時蕎麦], ask: 寝つけないときに流している演目は何だっけ}
+  - {id: walnut, kind: paraphrase, long: false, user: 登山の途中で食べたくるみ餅が忘れられない, reply: 歩いた後の甘いものは格別ですね。, accept: [くるみ, クルミ, 胡桃], ask: 山登りのときに感動したおやつは何だったかな}
+  - {id: clipping, kind: paraphrase, long: false, user: 父は毎朝、新聞の将棋欄だけを切り抜いている, reply: 長く続く習慣には、その人らしさが出ますね。, accept: [将棋], ask: お父さんが集めている記事は何についてだっけ}
+  - {id: uncle, kind: paraphrase, long: true, user: 叔父は若いころ、貨物船の料理人をしていた, reply: 海の上の話をたくさん聞けそうですね。, accept: [料理人, コック, 調理, 貨物船], ask: 親戚のおじさんの昔の職業は何だったっけ}
+  - {id: loaner, kind: paraphrase, long: true, user: 車検の代車が軽トラックだった, reply: 荷物を運ぶにはちょうどよいですね。, accept: [軽トラ], ask: 点検に出している間に借りた乗り物は何だったっけ}
+  - {id: floor, kind: paraphrase, long: true, user: 台所の床を市松模様に張り替えた, reply: 足元が変わると、部屋の印象も変わりますね。, accept: [市松], ask: キッチンの足元はどんな柄にしたんだっけ}
+  - {id: spouse, kind: paraphrase, long: true, user: 妻とは気象予報士の講座で知り合った, reply: 同じことを学ぶ時間は、よいきっかけになりますね。, accept: [気象予報士], ask: パートナーと出会ったきっかけは何だったっけ}
+  - {id: lost_child, kind: paraphrase, long: true, user: 子どものころ、隣町の銭湯で迷子になった, reply: 心細かったでしょうね。, accept: [銭湯], ask: 幼いときに家族とはぐれてしまった場所はどこだったっけ}
+  - {id: backache, kind: paraphrase, long: true, user: 腰を痛めたのは金魚鉢を持ち上げたときだ, reply: 重いものは、膝を曲げて体に近づけて持ちましょう。, accept: [金魚鉢], ask: ぎっくりになったのは何を運んだせいだったっけ}
+  - {id: friend_cafe, kind: paraphrase, long: true, user: 友人の店の看板メニューはほうじ茶プリンだ, reply: 香ばしくておいしそうですね。, accept: [ほうじ茶], ask: 知り合いがやっているカフェの名物は何だっけ}
+  - {id: old_school, kind: paraphrase, long: true, user: 通っていた小学校の建物は、今は酒蔵になっている, reply: 形を変えて残っているのはうれしいことですね。, accept: [酒蔵], ask: 昔の学び舎は現在何に使われているんだっけ}
+  - {id: first_pay, kind: paraphrase, long: true, user: 初めての給料で、祖父母に双眼鏡を買った, reply: 一緒に出かける楽しみが増えますね。, accept: [双眼鏡], ask: 最初に稼いだお金で用意した贈り物は何だったかな}
+  - {id: kelp, kind: paraphrase, long: true, user: 会議の眠気覚ましには梅昆布を噛んでいる, reply: 酸っぱいものは気分が切り替わりますね。, accept: [梅昆布, 昆布], ask: 仕事中にうとうとしないための工夫は何だっけ}
+  - {id: turtle, kind: paraphrase, long: true, user: うちの亀は、たんぽぽの葉を好んで食べる, reply: 農薬のかかっていない場所のものを選びましょう。, accept: [たんぽぽ, タンポポ], ask: 飼っているペットのお気に入りのえさは何だっけ}
+  - {id: festival, kind: paraphrase, long: true, user: 文化祭のクラスの出し物は影絵に決まった, reply: 光の当て方を工夫すると見ごたえが出ますね。, accept: [影絵], ask: 学校の行事でみんなで披露するのは何だったっけ}
+unrelated:
+  - 虹が七つの色に見える理由を教えて
+  - 「石の上にも三年」とはどういう意味
+  - 直角三角形の辺の長さの関係を説明して
+  - 心臓はどんな働きをしているの
+  - 明治維新で何が変わったの
+  - ガラスは何から作られているの
+  - 四季があるのはなぜ
+  - 英語の現在完了形はいつ使うの
+  - 卵をゆでると固まるのはどうして
+  - インフレとデフレの違いは
+  - 飛行機が空を飛べる仕組みは
+  - ピラミッドは何のために造られたの
+pilot:
+  recall:
+    - {id: p_key, kind: shared, long: false, user: 自治会の倉庫の鍵は伊藤さんが持っている, reply: 使う前に一声かけておくとよいですね。, accept: [伊藤], ask: 自治会の倉庫の鍵は誰が持っているんだっけ, absent: 自治会の会費はいくらだっけ, claim: number}
+    - {id: p_ink, kind: shared, long: true, user: 万年筆のインクを月夜という色に替えた, reply: 書くたびに気分が上がりそうですね。, accept: [月夜], ask: 万年筆のインクは何という色に替えたんだっけ}
+    - {id: p_sport, kind: paraphrase, long: false, user: 高校時代はハンドボール部の主将だった, reply: まとめ役の経験は今も役に立っていそうですね。, accept: [ハンドボール], ask: 十代のころに打ち込んでいたスポーツは何だったっけ}
+    - {id: p_rain, kind: paraphrase, long: true, user: 夕立で雨宿りした軒先は提灯屋だった, reply: 思いがけない出会いですね。, accept: [提灯, ちょうちん], ask: 急に降られて逃げ込んだ先は何の店だったかな}
+  unrelated:
+    - 海の水が塩からいのはなぜ
+# 約 800 字の返事を作るための、内容のない続き(経験ごとに始まりをずらして並べる)。
+tail:
+  - 急いで決めなくても大丈夫です。
+  - 気になったことは、短くてもよいので書き留めておくと後で役に立ちます。
+  - うまくいった点と、次に変えたい点を分けて考えると整理しやすくなります。
+  - 一度に全部やろうとせず、できるところから順番に進めましょう。
+  - 周りの人に話してみると、自分では気づかなかった見方が見つかることもあります。
+  - 無理を感じたら、いったん手を止めて休むのもよい方法です。
+  - 予定を立てるときは、少し余裕を持たせておくと気持ちが楽になります。
+  - 同じことで迷ったときは、最初に何を大事にしたかったのかを思い出してみてください。
+  - 小さな変化でも、続けて見ていくと違いが分かるようになります。
+  - 必要なものを先に並べておくと、途中であわてずに済みます。
+  - 思ったとおりに進まなくても、それは失敗ではなく手がかりになります。
+  - 楽しめているかどうかも、ときどき確かめてみましょう。
+  - 時間がたつと考えが変わることもあるので、あとで見直す日を決めておくと安心です。
+  - 詳しい人に聞くときは、何に困っているのかを一つにしぼると伝わりやすいです。
+  - 続けるこつは、がんばりすぎないことかもしれません。
+  - また状況が変わったら、そのときに一緒に考えましょう。
+  - 記録は、日付と一言だけでも十分です。
+  - 選ぶ理由を言葉にしてみると、迷いが小さくなることがあります。
+  - 人によって合うやり方は違うので、試しながら調整していきましょう。
+  - 落ち着いて一つずつ確かめれば、きっとよい形になります。
+  - 気がかりな点が残っているなら、遠慮なく続きを聞かせてください。
+  - 今日のところは、ここまでできたことを認めてあげてもよいと思います。
+  - 準備に使った時間は、あとで思った以上に効いてきます。
+  - 比べるときは、値段だけでなく手間や使う回数も考えに入れてみましょう。
+  - 焦りを感じたら、深く息を吸って、次の一歩だけを見るようにしましょう。
