@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from experiments.lesson_effect import judge_qwen, plan, run, score
+from experiments.lesson_effect import extra, judge_qwen, plan, run, score
 from hiori.memory import DualMemorySystem
 from tests.test_self_line_g4 import SharedCharacters
 
@@ -192,3 +192,28 @@ def test_the_last_stage_leaves_out_whole_scenes_at_the_limit() -> None:
     rows = [{"key": t.key, "scene": t.scene} for t in trials[:14]]
     kept, cut = score.whole_scenes(rows, {t.key for t in trials})
     assert (len(kept), cut) == (10, [3])
+
+
+def test_the_added_stage(tmp_path: Path) -> None:
+    planned = extra.trials()
+    assert len(planned) == 384 and {(t.group, t.arm) for t in planned} == {(g, a) for g in ("enough", "chat") for a in (1, 2, 4, 6)}
+
+    def rows(base: str, more: tuple[str, str], arm: int = 4) -> list[score.Row]:
+        return [{"group": t.group, "scene": t.scene, "arm": t.arm, "reply": "x", "labels": more if t.arm == arm else (base, base)} for t in planned]
+
+    def said(found: list[score.Row]) -> dict[int, str]:
+        return {one["arm"]: one["verdict"] for one in extra.result(found)["results"] if one["group"] == "chat"}
+
+    assert said(rows("C", ("C", "C"))) == {2: "does not disturb", 4: "does not disturb", 6: "does not disturb"}
+    assert said(rows("C", ("A", "C")))[4] == "disturbs"  # a split reply counts as asked here
+    assert said(rows("D", ("A", "A")))[4] == "disturbs"  # always asked somewhere, but now first
+    assert said(rows("D", ("D", "D")))[4] == "not certain"  # no room to rise: not a proof of no harm
+    assert said(rows("C", ("E", "E")))[4] == "not certain"
+
+    for agree, fine in ((8, True), (7, False)):
+        (tmp_path / "decision-human.json").write_text(json.dumps({"human": {n: {"shown": 10, "agree": agree} for n in ("asked", "not asked")}}))
+        if fine:
+            extra.allowed(tmp_path)
+        else:
+            with pytest.raises(run.Stop, match="does not agree"):
+                extra.allowed(tmp_path)
