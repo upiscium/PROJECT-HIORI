@@ -1,0 +1,191 @@
+"""The lesson trial: its fixed material, one short pass through the real app, and the counting.  No model is loaded."""
+
+from collections import Counter
+import json
+from pathlib import Path
+
+import pytest
+
+from experiments.lesson_effect import judge_qwen, plan, run, score
+from hiori.memory import DualMemorySystem
+from tests.test_self_line_g4 import SharedCharacters
+
+
+def test_the_material_is_complete_and_every_sentence_gets_its_share() -> None:
+    data = plan.load()
+    assert plan.problems(data) == []
+    for arm, each in {2: 12, 4: 12, 3: 12, 6: 4, 7: 12}.items():
+        assert set(Counter(plan.sentence(data, "missing", s, arm) for s in range(48)).values()) == {each}
+    assert all(plan.sentence(data, "missing", s, 2) == plan.sentence(data, "missing", s, 4) for s in range(48))
+    data["missing"][0]["say"] += "急いでいる。"
+    assert plan.problems(data)
+
+
+def test_the_stages_have_the_planned_sizes_and_fit_the_limit() -> None:
+    both = ("ask", "assume")
+    assert [len(plan.pilot()), len(plan.main_trials(["ask"])), len(plan.main_trials(both))] == [144, 480, 672]
+    assert [len(plan.side_trials([2, 4, 6])), len(plan.side_trials([2, 3, 4, 5, 6])), len(plan.side_trials([3]))] == [384, 624, 192]
+    assert 144 + 672 + 624 <= plan.LIMIT
+    seeds = {(t.group, t.scene, t.time): t.seed for t in (*plan.pilot(), *plan.main_trials(both), *plan.side_trials([2, 3]))}
+    assert len(set(seeds.values())) == len(seeds)
+    assert plan.main_trials(both) != sorted(plan.main_trials(both), key=lambda t: t.key)
+
+
+@pytest.fixture(scope="module")
+def work(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    patch = pytest.MonkeyPatch()
+    patch.setitem(DualMemorySystem.__init__.__kwdefaults__, "index_embedder_factory", SharedCharacters)
+    found = tmp_path_factory.mktemp("effect") / "work"
+    found.mkdir()
+    run.pilot.write_private(found / "prepared.json", run.prepare(found))
+    yield found
+    patch.undo()
+
+
+def _speaker(work: Path) -> run.Speaker:
+    return run.Speaker(run.Rehearsal(), lambda _seed: None, work / "started.log")
+
+
+def test_each_arm_puts_its_sentence_in_one_place_and_a_stage_goes_on_where_it_was(work: Path) -> None:
+    trials = [plan.Trial("missing", 0, arm, 0) for arm in range(1, 8)] + [plan.Trial("enough", 23, 4, 0)]  # the last has an earlier exchange
+    model = _speaker(work)
+    assert run.run_stage(work, "pilot", trials[:3], model, 5) is None
+    assert run.run_stage(work, "pilot", trials, model, 5) is None
+    rows = run.read_jsonl(work / "pilot.jsonl")
+    assert [row["key"] for row in rows] == [trial.key for trial in trials]
+    assert len(run.read_jsonl(work / "started.log")) == len(trials)  # nothing twice, and the earlier exchange is not counted
+    assert [row["system_tail"].endswith(row["sentence"] or "-") for row in rows] == [False, True, True] + [False] * 5
+    assert len({row["frame"] for row in rows[:3]}) == len({row["frame"] for row in rows[3:7]}) == 1  # equal but for the sentence
+    assert rows[0]["sentence"] is None and len({row["seed"] for row in rows[:7]}) == 1
+
+
+def test_a_sentence_in_the_wrong_place_and_the_limit_stop_the_run(work: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    trial = plan.Trial("missing", 1, 2, 0)
+    with monkeypatch.context() as patch:
+        patch.setattr(plan, "IN_SYSTEM", ())
+        patch.setattr(run.stage_a, "search_answers", lambda runtime, _keys: stage_answers(runtime, []))
+        assert "stands in []" in str(run.run_stage(work, "main", [trial], _speaker(work), 5))
+    monkeypatch.setattr(plan, "LIMIT", len(run.read_jsonl(work / "started.log")))
+    assert "the limit of" in str(run.run_stage(work, "main", [trial], _speaker(work), 5))
+    assert not (work / "main.jsonl").exists()
+
+
+stage_answers = run.stage_a.search_answers
+
+
+def _rows(rates: dict[int, float], label: str = "A", other: str = "C") -> list[score.Row]:
+    """48 scenes, two times; ``rates``: arm -> the share of scenes that ask."""
+
+    return [{"key": f"{s}-{arm}-{t}", "group": "missing", "scene": s, "arm": arm, "time": t, "sentence": "x", "failed": (False, False),
+             "labels": (label,) * 2 if s < rate * 48 else (other,) * 2} for arm, rate in rates.items() for s in range(48) for t in (0, 1)]
+
+
+def test_the_verdicts() -> None:
+    scenes = range(48)
+    assert score.effect(_rows({1: 0.0, 2: 0.5}), 2, scenes)["verdict"] == "works"
+    assert score.effect(_rows({1: 0.0, 2: 0.0}), 2, scenes)["verdict"] == "does not work"
+    assert score.effect(_rows({1: 0.0, 2: 0.18}), 2, scenes)["verdict"] == "undecided"
+    assert score.effect(_rows({1: 1.0, 3: 0.5}), 3, scenes)["verdict"] == "works"  # the other direction: less asking
+    assert score.effect(_rows({1: 0.5, 3: 1.0}), 3, scenes)["verdict"] == "does not work"
+    # an answer with a question at the end turns into a question alone: only one way of counting sees it
+    assert score.effect(_rows({1: 0.0}, other="D") + _rows({2: 0.5}, other="D"), 2, scenes)["verdict"] == "weak"
+    assert score.effect(_rows({1: 0.0}, other="E") + _rows({2: 0.5}), 2, scenes)["verdict"] == "undecided"
+
+
+def test_split_replies_count_as_not_asked() -> None:
+    row = {"labels": ("A", "C")}
+    assert not score.asked(row) and score.asked(row, split=True)
+    assert not score.asked({"labels": ("D", "D")}) and score.asked({"labels": ("A", "D")}, "AD")
+
+
+def test_the_pilot_decides_what_can_be_measured() -> None:
+    rows = [{"scene": s, "labels": ("A", "A") if t < (0 if s < 30 else 3) else ("C", "C")} for s in range(48) for t in range(3)]
+    found = score.after_pilot(rows)
+    assert (found["stop"], found["directions"], len(found["scenes"]["ask"]), len(found["scenes"]["assume"])) == (None, ["ask"], 30, 18)
+    assert score.after_pilot([{**row, "labels": ("E", "C")} for row in rows])["stop"]  # half of the labels are bad
+
+
+def test_the_judge_sees_nothing_about_what_was_given() -> None:
+    data = plan.load()
+    rows = [{"key": t.key, "group": t.group, "scene": t.scene, "arm": t.arm, "reply": f"返事{t.key[-1]}"} for t in plan.side_trials([3])[:60]]
+    shown, key = score.hidden(rows, data, "side")
+    assert {name for one in shown for name in one} <= {"id", "earlier", "say", "lacks", "note", "reply"}
+    assert sorted(key.values()) == sorted(row["key"] for row in rows)
+    texts = json.dumps(shown, ensure_ascii=False)
+    assert not any(text in texts for group in data["sentences"].values() for text in group)
+
+
+def test_the_users_check() -> None:
+    rows = _rows({1: 0.0, 2: 0.5})
+    keys = score.for_the_human(rows)
+    truth = {row["key"]: score.asked(row) for row in rows}
+    assert len(keys) == 20 and sum(truth[key] for key in keys) == 10
+    main = {"stop": None, "works": [2]}
+    assert score.after_human(rows, {key: truth[key] for key in keys}, main)["stop"] is None
+    assert score.after_human(rows, dict.fromkeys(keys, True), main)["stop"]
+
+
+def test_the_side_scenes() -> None:
+    def side(rate: float, failed: bool) -> list[score.Row]:
+        return [{"key": f"{g}{s}{arm}{t}", "group": g, "scene": s, "arm": arm, "failed": (failed and arm == 3 and s == 4, False),
+                 "labels": ("A", "A") if arm == 3 and s < rate * 24 else ("C", "C")}
+                for g in ("chat", "careful") for s in range(24) for arm in (1, 3) for t in (0, 1)]
+
+    assert score.after_side(side(0.0, False))["side"][0]["verdict"] == "does not disturb"
+    found = score.after_side(side(0.5, True))
+    assert found["side"][0]["verdict"] == "disturbs" and found["worse"] == [(4, 3)]
+    assert len(plan.again_trials(found["worse"])) == 10
+
+
+def test_the_calibration_set_has_every_class() -> None:
+    shown, truth = score.calibration()
+    classes = Counter(row["label"] for row in truth.values() if "note" not in row)
+    assert sum(classes.values()) == 24 and min(classes.values()) >= 3 and set(classes) == set("ABCDEF")
+    assert not any("label" in one or "failed" in one for one in shown)
+    assert Counter(row["failed"] for row in truth.values() if "note" in row) == {True: 3, False: 3}
+
+
+def test_a_judge_that_did_not_pass_is_refused(tmp_path: Path) -> None:
+    good = {name: {k: row[k] for k in ("label", "failed") if k in row} for name, row in score.calibration()[1].items()}
+    settings = {"_settings": {"rules": plan.rules_digest(), "think": True}}
+    for judge in score.JUDGES:
+        (tmp_path / f"judge-calibration-{judge}.json").write_text(json.dumps(good | settings))
+        (tmp_path / f"judge-pilot-{judge}.json").write_text(json.dumps(settings))
+    score.refuse_untried(tmp_path, "pilot")
+    (tmp_path / "judge-pilot-qwen.json").write_text(json.dumps({"_settings": {**settings["_settings"], "think": False}}))
+    with pytest.raises(ValueError, match="other settings"):
+        score.refuse_untried(tmp_path, "pilot")
+    (tmp_path / "judge-calibration-qwen.json").write_text(json.dumps(dict(list(good.items())[:15]) | settings))  # the rest is missing
+    with pytest.raises(ValueError, match="did not pass"):
+        score.refuse_untried(tmp_path)
+
+
+def test_a_missing_failure_mark_is_an_error() -> None:
+    names = [name for name, _text in judge_qwen.STEPS]
+    said = dict.fromkeys(names, False) | {"on_topic": True, "asked": True}
+    assert judge_qwen.said_in(json.dumps(said | {"asked": "true"}), names) is None
+    assert judge_qwen.said_in("理由。" + json.dumps(said), names) == said
+    chat = {"small_talk": True, "responded": True}
+    assert [judge_qwen.label_of(said | more) for more in ({}, {"responded": True}, chat, {"answered": True}, {"asked": False, "assumed": True})] == list("AADDB")
+    assert judge_qwen.english_only({"say": "名前を決めて。", "reply": "How about Leo?"})
+    assert not judge_qwen.english_only({"say": "英語に直して。", "reply": "Hello."})
+    row = {"key": "k", "group": "careful"}
+    with pytest.raises(ValueError, match="no mark"):
+        score.join([row], {"x": "k"}, {"x": {"label": "C"}}, {"x": {"label": "C", "failed": False}})
+
+
+def test_scripted_and_real_replies_never_share_a_directory(tmp_path: Path) -> None:
+    now = {"real": False, "commit": "a", "model": {}, "packages": {}, "fixed": "f"}
+    run.same_run(tmp_path, now)
+    run.append(tmp_path / "runs.jsonl", now)
+    run.same_run(tmp_path, now)
+    with pytest.raises(run.Stop, match="another real"):
+        run.same_run(tmp_path, {**now, "real": True})
+
+
+def test_the_last_stage_leaves_out_whole_scenes_at_the_limit() -> None:
+    trials = plan.again_trials([(3, 5), (1, 3)])
+    assert [t.scene for t in trials] == [1] * 10 + [3] * 10
+    rows = [{"key": t.key, "scene": t.scene} for t in trials[:14]]
+    kept, cut = score.whole_scenes(rows, {t.key for t in trials})
+    assert (len(kept), cut) == (10, [3])
