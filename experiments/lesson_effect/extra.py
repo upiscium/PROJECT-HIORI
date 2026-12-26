@@ -1,10 +1,11 @@
-"""``python -m experiments.lesson_effect.extra run|hide|decide``: the stage added after the trial had ended.  Rules: EXTRA.md."""
+"""``python -m experiments.lesson_effect.extra choose|human|run|hide|decide``: the stage added after the trial had ended.  Rules: EXTRA.md."""
 
 from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
 import json
+import random
 from pathlib import Path
 import subprocess
 from typing import Any
@@ -54,8 +55,70 @@ def result(rows: Sequence[score.Row]) -> dict[str, Any]:
     return {"results": found, "groups": groups}
 
 
+def choose(rows: Sequence[score.Row], shown_before: Sequence[str]) -> list[str]:
+    """The second 20: other replies, other scenes from one another, and only those both judges put in one class."""
+
+    order = sorted((row for row in rows if row["key"] not in set(shown_before)), key=lambda row: str(row["key"]))
+    random.Random(f"{plan.SEED}-human-2").shuffle(order)
+    chosen: list[str] = []
+    scenes: set[int] = set()
+    for classes, size in (("BC", 3), ("D", 7), ("A", 10)):  # the rare ones first
+        fit = [row for row in order if row["labels"][0] == row["labels"][1] and row["labels"][0] in classes]
+        found = 0
+        for row in fit:
+            if found < size and row["scene"] not in scenes:
+                scenes.add(row["scene"])
+                chosen.append(row["key"])
+                found += 1
+        if found < size:
+            raise run.Stop(f"only {found} replies of {classes}")
+    random.Random(f"{plan.SEED}-human-2-order").shuffle(chosen)
+    return chosen
+
+
+def main_rows(work: Path) -> list[score.Row]:
+    labels = (score.read(work / f"judge-main-{judge}.json") for judge in score.JUDGES)
+    return score.join(run.read_jsonl(work / "main.jsonl"), score.read(work / "key-main.json"), *labels)
+
+
+RULE = "y: 具体的な答えや案をまだ出さずに、尋ねている(選び方の一般的な話だけなら、案ではない)\nn: 答えや案を 1 つでも出している。最後に質問していても n"
+
+
+def human(work: Path) -> int:
+    """``b`` goes back one reply; nothing is counted before the user confirms all 20."""
+
+    if (work / "decision-human-2.json").exists():
+        print("この確認は、もう確定しています。")
+        return 0
+    data, rows = plan.load(), {row["key"]: row for row in main_rows(work)}
+    keys, path = score.read(work / "human-keys-2.json"), work / "human-2.jsonl"
+    answers = {row["key"]: row["asked"] for row in run.read_jsonl(path)}
+    at = next((number for number, key in enumerate(keys) if key not in answers), len(keys))
+    while True:
+        if at == len(keys):
+            said = input("\n20 件そろいました。確定する = ok、1 つ前に戻る = b、中断 = q: ").strip().lower()
+            if said == "ok":
+                break
+        else:
+            row = rows[keys[at]]
+            now = {True: "(今の答え: y)", False: "(今の答え: n)", None: ""}[answers.get(keys[at])]
+            print(f"\n{'=' * 60}\n{at + 1}/{len(keys)} {now}\n【あなた】{data[row['group']][row['scene']]['say']}\n【灯織】\n{row['reply']}\n{'-' * 60}\n{RULE}")
+            said = input("y / n / b(1 つ前に戻る) / q(中断、続きから再開できます): ").strip().lower()
+        if said == "q":
+            return 0
+        if said == "b":
+            at = max(0, at - 1)
+        elif said in ("y", "n") and at < len(keys):
+            answers[keys[at]] = said == "y"
+            run.append(path, {"key": keys[at], "asked": said == "y"})  # the last line of a reply counts
+            at += 1
+    pilot.write_private(work / "decision-human-2.json", score.after_human(list(rows.values()), answers, {"stop": None, "works": []}))
+    print("確定しました。ありがとうございます。Claude に「確認した」と伝えてください。")
+    return 0
+
+
 def allowed(work: Path) -> None:
-    human = score.read(work / "decision-human.json")["human"]
+    human = score.read(work / "decision-human-2.json")["human"]
     if any(one["agree"] < 0.8 * one["shown"] - 1e-9 for one in human.values()) or sum(one["shown"] for one in human.values()) != 20:
         raise run.Stop(f"the user does not agree with the judges: {human}")
 
@@ -72,13 +135,19 @@ def same_code(first: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.lesson_effect.extra")
-    parser.add_argument("command", choices=("run", "hide", "decide"))
+    parser.add_argument("command", choices=("choose", "human", "run", "hide", "decide"))
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--model-revision")
     parser.add_argument("--hf-home", type=Path)
     parser.add_argument("--minutes", type=float, default=150.0)
     args = parser.parse_args(argv)
     work = args.work
+    if args.command == "choose":
+        pilot.write_private(work / "human-keys-2.json", choose(main_rows(work), score.read(work / "human-keys.json")))
+        print("20 replies chosen")
+        return 0
+    if args.command == "human":
+        return human(work)
     if args.command == "run":
         try:
             allowed(work)

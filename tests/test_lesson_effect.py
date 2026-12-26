@@ -211,9 +211,37 @@ def test_the_added_stage(tmp_path: Path) -> None:
     assert said(rows("C", ("E", "E")))[4] == "not certain"
 
     for agree, fine in ((8, True), (7, False)):
-        (tmp_path / "decision-human.json").write_text(json.dumps({"human": {n: {"shown": 10, "agree": agree} for n in ("asked", "not asked")}}))
+        (tmp_path / "decision-human-2.json").write_text(json.dumps({"human": {n: {"shown": 10, "agree": agree} for n in ("asked", "not asked")}}))
         if fine:
             extra.allowed(tmp_path)
         else:
             with pytest.raises(run.Stop, match="does not agree"):
                 extra.allowed(tmp_path)
+
+
+def test_the_second_check_of_the_user(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    labels = ["A", "A", "D", "D", "C"]
+    rows = [{"key": f"k{s}-{n}", "group": "missing", "scene": s, "reply": f"返事{s}-{n}", "labels": (one, one)} for s in range(48) for n, one in enumerate(labels)]
+    rows += [{"key": f"split{s}", "group": "missing", "scene": s, "reply": "x", "labels": ("A", "D")} for s in range(48)]
+    before = [row["key"] for row in rows[:100]]
+    keys = extra.choose(rows, before)
+    by_key = {row["key"]: row for row in rows}
+    assert Counter(by_key[key]["labels"][0] for key in keys) == {"A": 10, "D": 7, "C": 3}
+    assert not set(keys) & set(before) and len({by_key[key]["scene"] for key in keys}) == 20
+
+    monkeypatch.setattr(extra, "main_rows", lambda _work: rows)
+    (tmp_path / "human-keys-2.json").write_text(json.dumps(keys))
+    right = ["y" if by_key[key]["labels"][0] == "A" else "n" for key in keys]
+    wrong = "n" if right[0] == "y" else "y"
+
+    def type_in(*said: str) -> None:
+        left = iter(said)
+        monkeypatch.setattr("builtins.input", lambda _text: next(left))
+        assert extra.human(tmp_path) == 0
+
+    type_in(wrong, "b", right[0], *right[1:5], "q")  # a slip put right, then a break
+    assert not (tmp_path / "decision-human-2.json").exists()
+    type_in("?", *right[5:], "ok")
+    extra.allowed(tmp_path)
+    assert {one["agree"] for one in json.loads((tmp_path / "decision-human-2.json").read_text())["human"].values()} == {10}
+    assert '"labels"' not in capsys.readouterr().out
