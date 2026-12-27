@@ -18,6 +18,10 @@ generation:
   top_p: 0.95
   do_sample: true
 emotion:
+  # false: no surprise is calculated; arousal only decays and chat raises no new interest.  Then also set
+  # conversation_trace.base_stability_hours to 2.0, or recent turns are forgotten in half the usual time.
+  # Go back with this switch, not with an older programme: that one cannot read the records written meanwhile.
+  surprise_enabled: true
   baseline_surprisal: 1.0
   high_emotion_threshold: 0.75
   decay_rate: 0.05
@@ -37,7 +41,7 @@ sleep:
   dream_dataset_path: /var/lib/project-hiori/dreams/dream_dataset.jsonl
   min_emotion_score: 0.75
   max_episodes_per_cycle: 100
-  selection: high_emotion  # high_emotion | ranked (the strongest chats not summarised yet; summaries only)
+  selection: high_emotion  # high_emotion | ranked (the strongest chats not summarised yet, the newest while surprise is off; summaries only)
   ranked_max_episodes: 8  # ranked only: at most this many per sleep (one model call each)
 qlora:
   output_dir: /var/lib/project-hiori/adapters

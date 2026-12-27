@@ -33,6 +33,7 @@ from hiori.cognition import (
     LossCalibration,
     LossMeasurement,
     SurprisalCalculator,
+    loss_not_measured,
     model_key,
     model_key_aliases,
 )
@@ -1386,13 +1387,16 @@ class HioriMainLoop:
                     if entry.authority_class is ValueAdmissionStatus.SYSTEM_AUTHORIZED
                 ),
             )
-        context_text = self.session_state.context_text()
         temporal_update = emotion_engine.advance_to()
-        measurement = self.surprisal_calculator.measure(
-            context_text,
-            user_input,
-            model_key=self.primary_model_key,
-            calibration=self.loss_calibration,
+        measurement = (
+            self.surprisal_calculator.measure(
+                self.session_state.context_text(),
+                user_input,
+                model_key=self.primary_model_key,
+                calibration=self.loss_calibration,
+            )
+            if self.settings.emotion.surprise_enabled
+            else loss_not_measured(self.primary_model_key)
         )
         appraisal = self.appraiser.appraise(measurement, AppraisalSignals())
         emotion_update = emotion_engine.update_from_appraisal(

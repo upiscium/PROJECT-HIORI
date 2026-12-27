@@ -13,6 +13,7 @@ from hiori.cognition.surprisal_calculator import (
     LossInvalidReason,
     LossMeasurement,
     SurprisalCalculator,
+    loss_not_measured,
     model_key,
     model_key_aliases,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "LossInvalidReason",
     "LossMeasurement",
     "SurprisalCalculator",
+    "loss_not_measured",
     "model_key",
     "model_key_aliases",
 ]
