@@ -1,9 +1,4 @@
-## Record how the model would respond before each reply (numbers only).  OFF by default.
-response_mode:
-  enabled: false
-  path: /var/lib/project-hiori/response_mode/choices.jsonl
-
- W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
+# W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
 # This file is an example for /etc/project-hiori/config.yaml.
 # Evaluation inputs must be installed and verified before evaluation.
 # Repository development/dummy model defaults remain; no production activation.
@@ -140,6 +135,11 @@ recall_ledger:
   path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
   shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
+# Record how the model would respond before each reply (numbers only).  OFF by default.
+response_mode:
+  enabled: false
+  path: /var/lib/project-hiori/response_mode/choices.jsonl
+
 memory_index:
   # A separate similarity index for retrieving memories.  OFF by default; rebuildable; reads the local model cache only.
   enabled: false
