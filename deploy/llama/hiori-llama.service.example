@@ -1,0 +1,47 @@
+# EXAMPLE, not installed by anything.  See deploy/llama/README.md for the order of the steps.
+# User/Group: the same user as the HIORI service, or HIORI cannot open the socket.
+[Unit]
+Description=llama.cpp server for PROJECT-HIORI (Unix socket only)
+Before=hiori-api.service
+
+[Service]
+Type=simple
+User=hiori
+Group=hiori
+# LD_LIBRARY_PATH for the binary, the CUDA runtime and the driver.
+EnvironmentFile=/etc/hiori-llama/llama.env
+# The socket is made with the umask, in a directory only this user can enter; both go away when the service stops.
+UMask=0077
+RuntimeDirectory=hiori-llama
+RuntimeDirectoryMode=0700
+PrivateNetwork=yes
+NoNewPrivileges=yes
+# A core dump would hold the conversation.
+LimitCORE=0
+# Refuse to start with other weights than the ones that were tested (reads the 7 GB file once).
+ExecStartPre=/usr/bin/env sha256sum --check --strict --quiet /opt/hiori-llama/SHA256SUMS
+# A killed server leaves its socket file, and the next one cannot start while it is there.
+ExecStartPre=/usr/bin/env rm -f /run/hiori-llama/llama.sock
+# --alias is model.revision: HIORI refuses a server that names another one.  --fit off: with it on, a full GPU would
+# silently move layers to the CPU or shrink the context.  The cache options keep no earlier conversation.
+ExecStart=/opt/hiori-llama/bin/llama-server \
+    --model /opt/hiori-llama/model.gguf \
+    --alias 43c9d014b231474fa7212dbb48a762566c2b255d \
+    --host /run/hiori-llama/llama.sock \
+    --ctx-size 8192 \
+    --parallel 1 \
+    --gpu-layers all \
+    --fit off \
+    --no-context-shift \
+    --cache-ram 0 \
+    --no-cache-idle-slots \
+    --ctx-checkpoints 0 \
+    --no-ui \
+    --no-slots \
+    --offline \
+    --log-verbosity 1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
