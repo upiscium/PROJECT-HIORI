@@ -135,6 +135,13 @@ recall_ledger:
   path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
   shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
+
+# Record how the model would respond before each reply (numbers only).  OFF by default.
+response_mode:
+  enabled: false
+  path: /var/lib/project-hiori/response_mode/choices.jsonl
+  max_bytes: 16777216
+
 memory_index:
   # A separate similarity index for retrieving memories.  OFF by default; rebuildable; reads the local model cache only.
   enabled: false

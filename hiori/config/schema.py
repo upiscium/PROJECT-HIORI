@@ -688,6 +688,17 @@ class RecallLedgerSettings(StrictBaseModel):
     max_page_count: StrictInt = Field(default=65_536, ge=128, le=2_147_483_646)
 
 
+class ResponseModeSettings(StrictBaseModel):
+    """Before the reply is written, ask the model which of four ways to respond fits, and record the probabilities.
+
+    OFF by default: nothing is read and nothing is created.  When on it only records: the reply gets the same input as
+    before.  It costs one more reading of the conversation per Chat turn.  The file holds ids and numbers, no text."""
+
+    enabled: StrictBool = False
+    path: Path = Path(".suzka/private/response_mode/choices.jsonl")
+    max_bytes: StrictInt = Field(default=16 * 1024 * 1024, ge=4096, le=1024 * 1024 * 1024)  # at the cap nothing more is written
+
+
 class MemoryIndexSettings(StrictBaseModel):
     """A separate similarity index used to retrieve memories instead of the built-in 16-number one.
 
@@ -889,6 +900,7 @@ class Settings(StrictBaseModel):
     chat_log: ChatLogSettings = Field(default_factory=ChatLogSettings)
     chat_turns: ChatTurnSettings = Field(default_factory=ChatTurnSettings)
     recall_ledger: RecallLedgerSettings = Field(default_factory=RecallLedgerSettings)
+    response_mode: ResponseModeSettings = Field(default_factory=ResponseModeSettings)
     memory_index: MemoryIndexSettings = Field(default_factory=MemoryIndexSettings)
     conversation_trace: ConversationTraceSettings = Field(
         default_factory=ConversationTraceSettings

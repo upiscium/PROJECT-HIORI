@@ -46,6 +46,7 @@ PATH_FIELDS = (
     ("chat_turns", "path"),
     ("recall_ledger", "path"),
     ("recall_ledger", "shadow_path"),
+    ("response_mode", "path"),
     ("memory_index", "path"),
     ("r18", "target_path"),
     ("delegation", "path"),
@@ -89,6 +90,7 @@ def test_example_preserves_base_settings_and_uses_absolute_paths() -> None:
     assert typed.recall_ledger.enabled is False
     assert typed.recall_ledger.path == STATE_ROOT / "recall_ledger/recall_ledger.sqlite3"
     assert typed.recall_ledger.shadow_path == STATE_ROOT / "recall_ledger/retention_shadow.sqlite3"
+    assert typed.response_mode.enabled is False and typed.response_mode.path == STATE_ROOT / "response_mode/choices.jsonl"
     assert typed.memory_index.enabled is False
     assert typed.memory_index.path == STATE_ROOT / "memory_index/memory_index.sqlite3"
     assert typed.adapter_registry.eval_sets == [READ_ONLY_EVAL]

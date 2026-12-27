@@ -3,6 +3,7 @@
 from pathlib import Path
 from collections.abc import Mapping, Sequence
 from typing import Any
+import copy
 import json
 
 import torch
@@ -93,6 +94,40 @@ class TransformersProvider:
                 for m in checked
             ]
         )
+
+    def answer_probabilities(
+        self, messages: Sequence[Mapping[str, str]], endings: Sequence[str], answers: Sequence[str]
+    ) -> list[list[float]]:
+        """For each ending, put after the last user message: how likely the reply is to begin with each answer.
+
+        No text is generated and no random number is used, so a reply generated afterwards is not changed.  What the
+        endings have in common is read once.  Each answer must be one token.  ``messages`` as in ``generate_messages``.
+        """
+
+        if not self._uses_chat_template():
+            raise ValueError("this checkpoint has no chat template")
+        checked = _validate_messages(messages)
+        tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        tokens = [tokenizer(answer, add_special_tokens=False)["input_ids"] for answer in answers]
+        if any(len(ids) != 1 for ids in tokens):
+            raise ValueError("an answer is not one token")
+        parts = [{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]} for m in checked]
+        asked = [
+            self._chat_inputs([*parts[:-1], {"role": "user", "content": [{"type": "text", "text": checked[-1]["content"] + ending}]}])[
+                "input_ids"]
+            for ending in endings
+        ]
+        shared = min(_common_start(asked[0][0].tolist(), ids[0].tolist()) for ids in asked)
+        shared = min(shared, *(ids.shape[1] - 1 for ids in asked))
+        found = []
+        with torch.no_grad():
+            start = self.model(**self._move_inputs_to_model_device({"input_ids": asked[0][:, :shared]}), use_cache=True, logits_to_keep=1)
+            for ids in asked:
+                rest = self._move_inputs_to_model_device({"input_ids": ids[:, shared:]})
+                logits = self.model(**rest, past_key_values=fork_cache(start.past_key_values), use_cache=True, logits_to_keep=1).logits
+                chances = torch.softmax(logits[0, -1].float(), dim=-1)
+                found.append([float(chances[token[0]]) for token in tokens])
+        return found
 
     def _generate_chat_parts(self, parts: list[dict[str, Any]]) -> str:
         # Shared by generate_chat (which never validated content) and generate_messages.
@@ -285,6 +320,19 @@ class TransformersProvider:
         if device is None:
             return inputs
         return {key: value.to(device) for key, value in inputs.items()}
+
+
+def _common_start(left: Sequence[int], right: Sequence[int]) -> int:
+    return next((n for n, (a, b) in enumerate(zip(left, right, strict=False)) if a != b), min(len(left), len(right)))
+
+
+def fork_cache(cache: Any) -> Any:
+    """A second cache that goes on from the same reading.  The tensors are shared: a dynamic layer adds tokens by making new
+    ones, never in place.  Cutting a cache back instead is refused by transformers past the sliding window (1,024)."""
+
+    twin = copy.copy(cache)
+    twin.layers = [copy.copy(layer) for layer in cache.layers]
+    return twin
 
 
 def _strip_lora_layers(model: Any) -> None:
