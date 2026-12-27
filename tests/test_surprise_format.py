@@ -48,3 +48,8 @@ def test_both_lines_are_needed() -> None:
     found = run.judge(rows("now", 0.5) + rows("joined", 3.0) + rows("chat", 0.5))
     assert found["joined"]["tells_apart"] and not found["chat"]["tells_apart"]
     assert found["recommended"] == "joined"
+
+
+def test_a_first_token_that_joined_the_space_is_scored() -> None:
+    assert run.same_start([2, 7, 9], [2, 7, 30, 31]) == 2
+    assert run.same_start([2, 7], [2, 7, 30]) == 2

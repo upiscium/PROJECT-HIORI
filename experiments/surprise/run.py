@@ -65,6 +65,12 @@ def with_mark(ids: list[int], mark: int, wanted: bool) -> list[int]:
     return [mark, *bare] if wanted else bare
 
 
+def same_start(head: Sequence[int], whole: Sequence[int]) -> int:
+    """Where the line begins: a first token that joined the space before it belongs to the line."""
+
+    return next((n for n, (a, b) in enumerate(zip(head, whole, strict=False)) if a != b), min(len(head), len(whole)))
+
+
 def judge(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for way in WAYS:
@@ -111,12 +117,13 @@ def main(argv: list[str] | None = None) -> int:
             before, whole = (tokens(t) for t in texts(way, said, line, template))
             for wanted in (True, False):
                 head, ids = with_mark(before, mark, wanted), with_mark(whole, mark, wanted)
-                uneven += ids[: len(head)] != head  # the line's first token joined the text before it
+                start = same_start(head, ids)
+                uneven += start != len(head)
                 given = torch.tensor([ids], device=provider.model.device)
                 with torch.no_grad():
-                    logits = provider.model(input_ids=given, attention_mask=torch.ones_like(given), logits_to_keep=len(ids) - len(head) + 1).logits[0, :-1]
-                loss = float(torch.nn.functional.cross_entropy(logits.float(), given[0, len(head):]))
-                rows.append({"kind": kind, "number": number, "way": way, "mark": wanted, "tokens": len(ids) - len(head), "loss": loss})
+                    logits = provider.model(input_ids=given, attention_mask=torch.ones_like(given), logits_to_keep=len(ids) - start + 1).logits[0, :-1]
+                loss = float(torch.nn.functional.cross_entropy(logits.float(), given[0, start:]))
+                rows.append({"kind": kind, "number": number, "way": way, "mark": wanted, "tokens": len(ids) - start, "loss": loss})
     first = items()[0]
     today = provider.calculate_loss(history(first["said"]), first["next"])
     done = {"judged": judge(rows), "today_has_mark": tokens(history(first["said"]))[0] == mark, "today_first": today,
