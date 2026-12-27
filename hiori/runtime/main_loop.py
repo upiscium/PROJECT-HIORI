@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import inspect
 import logging
+import time
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 from hiori.attention.adapters import (
@@ -121,9 +122,11 @@ from hiori.runtime.session_participant import (
     SessionTurnParticipant,
 )
 from hiori.runtime.owner_sources import OwnerResolver, make_room, owner_conversations
+from hiori.cognition import response_mode
 from hiori.runtime.recall_ledger import Domain as RecallDomain
 from hiori.runtime.recall_ledger import RecallItem, RecallLedger
 from hiori.runtime.recall_ledger import SourceKind as RecallSourceKind
+from hiori.runtime.response_mode_log import append_choice
 from hiori.runtime.session_state import SessionState
 from hiori.runtime.conversation_trace import (
     ConversationTrace,
@@ -1637,6 +1640,8 @@ class HioriMainLoop:
             composed_messages=composed_messages,
             composition_report=composition_report,
         )
+        if composed_messages is not None and event is not None and not capture_debug:
+            self._record_response_mode(event, composed_messages)
         if composed_messages is not None:
             raw_response = self.agent.generate_messages(
                 [{"role": m.role, "content": m.content} for m in composed_messages]
@@ -2339,6 +2344,30 @@ class HioriMainLoop:
             return composition
         self._warn_composition_fallback(composition.mode, reason)
         return None
+
+    def _record_response_mode(self, event: AgentEvent, messages: tuple[ChatMessage, ...]) -> None:
+        """How the model would respond, recorded only (``response_mode.enabled``).  The reply never sees it.  Never raises."""
+
+        try:
+            settings = getattr(self.settings, "response_mode", None)
+            if settings is None or settings.enabled is not True:
+                return
+            read = getattr(getattr(self.agent, "provider", None), "answer_probabilities", None)
+            if not callable(read):
+                return
+            began = time.perf_counter()
+            readings = read(
+                [{"role": m.role, "content": m.content} for m in messages], [response_mode.question(order) for order in response_mode.ORDERS],
+                response_mode.NUMBERS,
+            )
+            kept = append_choice(
+                settings.path, event_id=event.event_id, choice=response_mode.choose(readings), readings=readings,
+                seconds=time.perf_counter() - began, max_bytes=settings.max_bytes,
+            )
+            if not kept:
+                LOGGER.warning("response mode: the record is full; not recorded")
+        except Exception as error:  # noqa: BLE001 - an observation must never stop Chat
+            LOGGER.warning("response mode: not recorded (%s)", type(error).__name__)
 
     def _recall_ledger_or_none(self) -> RecallLedger | None:
         """The recall ledger when ``recall_ledger.enabled``; None otherwise (nothing is created). Never raises.

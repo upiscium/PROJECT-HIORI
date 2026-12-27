@@ -1,4 +1,9 @@
-# W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
+## Record how the model would respond before each reply (numbers only).  OFF by default.
+response_mode:
+  enabled: false
+  path: /var/lib/project-hiori/response_mode/choices.jsonl
+
+ W0-I0 DESIGN EXAMPLE, NOT DEPLOYABLE UNTIL I1/I2 APPROVED
 # This file is an example for /etc/project-hiori/config.yaml.
 # Evaluation inputs must be installed and verified before evaluation.
 # Repository development/dummy model defaults remain; no production activation.

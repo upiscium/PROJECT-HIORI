@@ -155,6 +155,13 @@ recall_ledger:
   shadow_path: .suzka/private/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
 
+# Before a reply is written, record which of four ways to respond the model finds fitting (numbers only; never text).
+# OFF by default.  When on the reply does not change, but each Chat turn reads the conversation once more.
+response_mode:
+  enabled: false
+  path: .suzka/private/response_mode/choices.jsonl
+  max_bytes: 16777216
+
 # A separate similarity index for retrieving memories (Japanese embedding model on the CPU).  OFF by default: retrieval
 # is unchanged and no model is loaded.  Rebuildable from the stored memories; the model must already be in the local
 # Hugging Face cache.  min_similarity belongs to the model.
