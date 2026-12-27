@@ -126,9 +126,9 @@ class _Model(DummyProvider):
         self.prompts: list[str] = []
 
     def generate(self, prompt: str) -> str:
-        if prompt.startswith("Extract one concise"):
+        if prompt.startswith("次の会話から"):
             self.prompts.append(prompt)
-            if any(f"User: {word}\n" in prompt for word in self.unusable):
+            if any(f"ユーザー: \"{word}\"\n" in prompt for word in self.unusable):
                 return "<think>x</think>"
         return f"{next(self.calls)}番目の文だよ。" if self.fixed is None else self.fixed
 
@@ -174,7 +174,7 @@ def test_the_default_still_leaves_ordinary_chats_and_no_longer_repeats_a_strong_
         strong = client.app.state.memory_system.save_episodic("つよい", "返事", emotion_arousal=0.9)
         first = client.post("/api/sleep/run").json()
         assert first["selected_episode_ids"] == [strong] and first["adapter_id"] is not None
-        assert "from this high-emotion episode." in model.prompts[-1]
+        assert '"つよい"' in model.prompts[-1]
         assert _rows(client) == 1
 
         for name in ("つよい2", "つよい3"):
@@ -209,7 +209,6 @@ def test_an_unusable_summary_in_the_middle_gives_its_place_to_the_next(tmp_path:
         store = client.app.state.memory_system.db2.get()
         sources = {key: json.loads(row["source_episode_ids"]) for key, row in zip(store["ids"], store["metadatas"], strict=True)}
         assert [sources[key] for key in result["semantic_memory_ids"]] == [[ids[name]] for name in "ACD"]
-        assert all("from this episode." in prompt for prompt in model.prompts)
 
         model.unusable = tuple("ABCDEFGHIJ")
         model.prompts.clear()
