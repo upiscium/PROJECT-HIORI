@@ -42,3 +42,9 @@ def test_the_lines(now: int, llama: int, more: int, verdict: str) -> None:
     answers = ["S" if w == "same" else "A" if w == a else "B" for w, a in zip(wanted, key, strict=True)]
     found = side.judge(key, answers, FINE, {**FINE, "strange": more})
     assert found["preferred"] == {"now": now, "llama": llama, "same": 20 - now - llama} and found["verdict"] == verdict
+
+
+def test_both_sides_are_shown_as_the_app_would_show_them() -> None:
+    pairs = side.chosen(world(), [])
+    screen = side.shown(pairs, {"now": {n: "<think>内緒</think>返事" for n in range(60)}, "llama": {n: "</think>返事" for n in range(60)}})
+    assert {row[k] for row in screen for k in "ab"} == {"返事"}

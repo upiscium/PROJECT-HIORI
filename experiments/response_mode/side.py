@@ -15,6 +15,7 @@ import unicodedata
 from typing import Any
 
 from experiments.response_mode import engine_trial, run
+from hiori.persona.response_postprocessor import ResponsePostprocessor
 
 EACH, WORSE_PAIRS, WORSE_REPLIES = 10, 5, 6
 SEED = "side by side 2026-12-27"
@@ -44,7 +45,10 @@ def chosen(given: Sequence[run.Scene], seen_before: Sequence[int]) -> list[tuple
 
 
 def shown(pairs: Sequence[tuple[run.Scene, str]], replies: dict[str, dict[int, str]]) -> list[dict[str, Any]]:
-    other = {"now": "llama", "llama": "now"}
+    """Each reply as the app would show it: both sides go through the app's own cleaning."""
+
+    other, clean = {"now": "llama", "llama": "now"}, ResponsePostprocessor()
+    replies = {side: {i: clean.process(text).visible_response for i, text in of.items()} for side, of in replies.items()}
     return [{"n": n, **run.seen(s), "a": replies[a][s["id"]], "b": replies[other[a]][s["id"]]} for n, (s, a) in enumerate(pairs, 1)]
 
 
