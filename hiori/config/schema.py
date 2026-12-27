@@ -251,6 +251,9 @@ class PromptCompositionSettings(StrictBaseModel):
     history_window: StrictInt = Field(default=20, ge=0, le=64)
     max_history_bytes: StrictInt = Field(default=32_768, ge=0, le=16_777_216)
     max_state_block_bytes: StrictInt = Field(default=32_768, ge=0, le=16_777_216)
+    # The whole model input of a chat turn in tokens, on top of the byte limits: the oldest exchanges are left out until
+    # it fits.  None: no such limit (unchanged).  Needs an engine that can count (the dummy provider cannot).
+    max_input_tokens: StrictInt | None = Field(default=None, ge=256, le=1_048_576)
     evidence_top_k: StrictInt | None = Field(default=3, ge=1, le=50)
     evidence_item_max_chars: StrictInt | None = Field(default=200, ge=20, le=2000)
     # ``attention_order``: the first ``evidence_top_k`` rows in Attention's order (unchanged).  ``turn_hits``: only what

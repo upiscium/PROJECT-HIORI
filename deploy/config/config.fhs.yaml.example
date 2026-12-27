@@ -119,6 +119,7 @@ prompt_composition:
   history_window: 20  # 0..64 (#516: 6 lost the first-stated options by ~turn 8; 20 recalled 5/5 at filler 10, no measurable change in question rate, length, latency or VRAM)
   max_history_bytes: 32768  # 0..16777216
   max_state_block_bytes: 32768  # 0..16777216
+  # max_input_tokens: 7168  # 256..1048576; unset = no token limit. The oldest exchanges are left out until the whole input fits
   evidence_top_k: 3  # 1..50, null = no limit
   evidence_item_max_chars: 200  # 20..2000, null = no limit
   evidence_selection: attention_order  # attention_order | turn_hits (needs memory_index.enabled)
