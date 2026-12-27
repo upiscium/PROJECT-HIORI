@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 import random
 from typing import Any
@@ -47,12 +47,14 @@ def result(pairs: Sequence[Pair], answers: dict[str, str]) -> dict[str, Any]:
     return {"verdict": verdict, "with": better, "without": len(pairs) - better - same, "same": same, "chosen_A": said.count("A"), "chosen_B": said.count("B")}
 
 
-def human(work: Path) -> int:
-    if (work / "decision-prefer.json").exists():
+def compare(work: Path, name: str, stage: str, count: Callable[[Sequence[Pair], dict[str, str]], dict[str, Any]]) -> int:
+    """The user's screen.  ``name``: of the files with the pairs, the answers and the decision; ``stage``: where the replies are."""
+
+    if (work / f"decision-{name}.json").exists():
         print("この見比べは、もう確定しています。")
         return 0
-    data, rows = plan.load(), {row["key"]: row for row in run.read_jsonl(work / "main.jsonl")}
-    pairs, path = score.read(work / "prefer-pairs.json"), work / "prefer.jsonl"
+    data, rows = plan.load(), {row["key"]: row for row in run.read_jsonl(work / f"{stage}.jsonl")}
+    pairs, path = score.read(work / f"{name}-pairs.json"), work / f"{name}.jsonl"
     answers = {str(row["pair"]): row["said"] for row in run.read_jsonl(path)}
     words = {"a": "A", "b": "B", "s": "same"}
     at = next((number for number in range(len(pairs)) if str(number) not in answers), len(pairs))
@@ -63,11 +65,13 @@ def human(work: Path) -> int:
                 break
         else:
             pair = pairs[at]
+            scene = data[pair.get("group", "missing")][pair["scene"]]
             left, right = (pair["with"], pair["without"]) if pair["with_is"] == "A" else (pair["without"], pair["with"])
             now = {"A": "(今の答え: a)", "B": "(今の答え: b)", "same": "(今の答え: s)"}.get(answers.get(str(at), ""), "")
-            print(f"\n{'=' * 60}\n{at + 1}/{len(pairs)} {now}\n【あなた】{data['missing'][pair['scene']]['say']}\n\n"
+            earlier = f"【前のやり取り】\nあなた: {scene['before']['user']}\n灯織: {scene['before']['reply']}\n" if "before" in scene else ""
+            print(f"\n{'=' * 60}\n{at + 1}/{len(pairs)} {now}\n{earlier}【あなた】{scene['say']}\n\n"
                   f"――― A ―――\n{rows[left]['reply']}\n\n――― B ―――\n{rows[right]['reply']}\n{'-' * 60}")
-            print("自分が頼んだとして、どちらの返事が良いですか?")
+            print("自分が言ったとして、どちらの返事が良いですか?")
             said = input("a = A が良い / b = B が良い / s = 同じくらい / z = 1 つ前に戻る / q = 中断: ").strip().lower()
         if said == "q":
             return 0
@@ -77,9 +81,13 @@ def human(work: Path) -> int:
             answers[str(at)] = words[said]
             run.append(path, {"pair": at, "said": words[said]})  # the last line of a pair counts
             at += 1
-    write_private(work / "decision-prefer.json", result(pairs, answers))
+    write_private(work / f"decision-{name}.json", count(pairs, answers))
     print("確定しました。ありがとうございます。Claude に「見比べた」と伝えてください。")
     return 0
+
+
+def human(work: Path) -> int:
+    return compare(work, "prefer", "main", result)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from experiments.lesson_effect import extra, judge_qwen, plan, prefer, run, score
+from experiments.lesson_effect import extra, fixed, judge_qwen, plan, prefer, run, score
 from hiori.memory import DualMemorySystem
 from tests.test_self_line_g4 import SharedCharacters
 
@@ -278,3 +278,30 @@ def test_the_comparison_of_two_replies(tmp_path: Path, monkeypatch: pytest.Monke
         assert first.endswith("x") == (pair["with_is"] == "A")
     type_in("?", *right[7:], "ok")
     assert json.loads((tmp_path / "decision-prefer.json").read_text())["with"] == 20
+
+
+def test_the_fixed_instruction_where_nothing_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    planned = fixed.trials()
+    assert len(planned) == 192 and {(t.group, t.arm) for t in planned} == {(g, a) for g in fixed.GROUPS for a in (1, 2)}
+    pairs = fixed.choose()
+    assert Counter((pair["group"], pair["with_is"]) for pair in pairs) == {(g, side): 5 for g in fixed.GROUPS for side in "AB"}
+    assert len({(pair["group"], pair["scene"]) for pair in pairs}) == 20
+    assert {pair[side] for pair in pairs for side in ("with", "without")} <= {t.key for t in planned}
+    other = {"A": "B", "B": "A"}
+
+    def said(without: int) -> str:
+        return str(fixed.result(pairs, {str(n): other[p["with_is"]] if n < without else "same" for n, p in enumerate(pairs)})["verdict"])
+
+    assert [said(n) for n in (15, 14, 11, 10)] == ["worse", "not certain", "not certain", "not much worse"]
+
+    rows = [{"key": t.key, "group": t.group, "scene": t.scene, "arm": t.arm, "reply": "どう？" if t.arm == 2 else "うん。"} for t in planned]
+    (tmp_path / "fixed-compare-pairs.json").write_text(json.dumps(pairs))
+    (tmp_path / "fixed.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+    left = iter([*(other[pair["with_is"]].lower() for pair in pairs), "ok"])
+    monkeypatch.setattr("builtins.input", lambda _text: next(left))
+    assert fixed.main(["human", "--work", str(tmp_path)]) == 0
+    earlier = sum("before" in plan.load()[pair["group"]][pair["scene"]] for pair in pairs)
+    assert capsys.readouterr().out.count("【前のやり取り】") == earlier > 0
+    assert json.loads((tmp_path / "decision-fixed-compare.json").read_text())["groups"] == dict.fromkeys(fixed.GROUPS, {"with": 0, "without": 10, "same": 0})
+    counted = fixed.count([{**row, "labels": ("D", "D")} for row in rows])
+    assert [one["has_question"] for one in counted] == [0.0, 1.0, 0.0, 1.0]
