@@ -1,0 +1,275 @@
+"""``python -m experiments.speed.engine inputs|now|compiled|judge --work DIR``: does compiling the step per token make replies faster?
+
+Rules: ENGINE_PLAN.md.  ``inputs`` and ``judge`` need no model.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+import json
+import os
+from pathlib import Path
+import statistics
+import time
+from typing import Any
+
+from experiments.r20 import gpu
+from experiments.r20.model_config import ModelOverride
+from experiments.self_line.paths import new_run_dir
+from experiments.speed import bench
+
+SCENES, REPLY_TOKENS, FORCED_TOKENS, CACHE_TOKENS = 12, 1024, 256, 8192
+FAST, AGREE, AGREE_GAP, MORE_GIB, BUILD_SECONDS = 40.0, 0.99, 0.01, 1.0, 300.0
+MODES = ("reduce-overhead", "default")
+Messages = list[dict[str, str]]
+
+
+class Recorder:
+    """Takes the place of the model in the app: keeps what the model would have been given."""
+
+    last_generation_truncated = False
+
+    def __init__(self) -> None:
+        self.seen: list[Messages] = []
+        self.turn: dict[str, Any] = {}
+
+    def generate(self, prompt: str) -> str:
+        raise bench.Stop("a chat used another prompt form than production")
+
+    generate_chat = generate
+
+    def generate_messages(self, messages: Messages) -> str:
+        self.seen.append([dict(m) for m in messages])
+        self.turn["generation"] = {"seconds": 0.0}
+        return "そうなんですね。" + "どんな様子だったか、もう少し聞かせてもらえるとうれしいです。" * 2
+
+    def calculate_loss(self, _context_text: str, _target_text: str) -> float:
+        return 3.0
+
+
+def practice() -> list[Messages]:
+    """Short texts of made-up lines: one stays below the 1,024 window, one crosses it while the reply is written."""
+
+    line = "今日は朝から雨で、駅まで歩くのに時間がかかった。"
+    return [[{"role": "user", "content": line * n + "\nこの日のことを、少し長めに話してください。"}] for n in (8, 55)]
+
+
+def forced(reference: Sequence[int], first: list[int], gap: list[float]) -> Any:
+    """Makes ``generate`` write ``reference``, and keeps what it would have chosen at each position."""
+
+    def process(ids: Any, scores: Any) -> Any:
+        at = len(first)
+        top = scores[0].float().topk(2)
+        first.append(int(top.indices[0]))
+        gap.append(float(top.values[0] - top.values[1]))
+        made = scores.new_full(scores.shape, float("-inf"))
+        made[0, reference[at]] = 0.0
+        return made
+
+    return process
+
+
+class Ticks:
+    """The time of every token."""
+
+    def __init__(self) -> None:
+        self.at: list[float] = []
+
+    def put(self, _value: Any) -> None:
+        self.at.append(time.perf_counter())
+
+    def end(self) -> None:
+        pass
+
+
+class Engine:
+    def __init__(self, provider: Any, mode: str | None) -> None:
+        import torch
+
+        self.torch, self.provider, self.mode = torch, provider, mode
+        self.cache: Any = None
+
+    def builds(self) -> int:
+        from torch._dynamo.utils import counters
+
+        return int(counters["stats"].get("unique_graphs", 0))
+
+    def _how(self) -> dict[str, Any]:
+        if self.mode is None:
+            return {}
+        from transformers import CompileConfig, StaticCache
+
+        if self.cache is None:
+            model = self.provider.model
+            type(model.hf_quantizer).is_compileable = True  # the library does not try it with bitsandbytes by itself
+            self.cache = StaticCache(config=model.config.get_text_config(decoder=True), max_cache_len=CACHE_TOKENS)
+        self.cache.reset()  # one cache for every reply: a new one would be recorded again
+        return {"past_key_values": self.cache, "compile_config": CompileConfig(mode=self.mode)}
+
+    def write(self, messages: Messages, limit: int, seed: int | None = None, reference: Sequence[int] | None = None) -> dict[str, Any]:
+        torch, model = self.torch, self.provider.model
+        inputs = self.provider._move_inputs_to_model_device(self.provider._chat_inputs(
+            [{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]} for m in messages]))
+        how = self._how()
+        first: list[int] = []
+        gap: list[float] = []
+        if reference is not None:
+            from transformers import LogitsProcessorList
+
+            limit = len(reference)
+            how.update(do_sample=False, min_new_tokens=limit, logits_processor=LogitsProcessorList([forced(reference, first, gap)]))
+        else:
+            how.update(do_sample=True, temperature=0.7, top_p=0.95)
+        torch.manual_seed(seed or 0)
+        before, ticks = self.builds(), Ticks()
+        torch.cuda.synchronize()
+        began = time.perf_counter()
+        made = model.generate(**inputs, max_new_tokens=limit, streamer=ticks, **how)
+        torch.cuda.synchronize()
+        ended = time.perf_counter()
+        size = int(inputs["input_ids"].shape[-1])
+        ids = made[0][size:].tolist()
+        steps = [b - a for a, b in zip(ticks.at[1:], ticks.at[2:], strict=False)]
+        return {
+            "input_tokens": size, "tokens": len(ids), "seconds": ended - began, "first_seconds": ticks.at[1] - began if len(ticks.at) > 1 else None,
+            "per_second": (len(ids) - 1) / (ended - ticks.at[1]) if len(ids) > 1 else None, "slowest_step": max(steps, default=0.0),
+            "builds": self.builds() - before, "ids": ids, "first": first, "gap": gap,
+            "text": self.provider._decode_generated(made[0][size:], chat=True) if reference is None else "",
+        }
+
+
+def add_random_lora(provider: Any) -> None:
+    import torch
+    from peft import LoraConfig, get_peft_model
+
+    from hiori.learning.qlora_worker import _language_model_targets
+
+    torch.manual_seed(7)
+    provider.model = get_peft_model(provider.model, LoraConfig(
+        r=16, lora_alpha=32, target_modules=_language_model_targets(provider.model), bias="none", task_type="CAUSAL_LM"))
+    with torch.no_grad():
+        for name, weight in provider.model.named_parameters():
+            if "lora_B" in name:
+                weight.normal_(std=2e-3)
+    provider.model.eval()
+
+
+def agreement(left: Sequence[dict[str, Any]], right: Sequence[dict[str, Any]]) -> float:
+    pairs = [(a, b) for one, two in zip(left, right, strict=True) for a, b in zip(one["first"], two["first"], strict=True)]
+    return sum(a == b for a, b in pairs) / len(pairs)
+
+
+def judge(now: dict[str, Any], compiled: dict[str, Any]) -> dict[str, Any]:
+    def speed(run: dict[str, Any]) -> float:
+        return statistics.median(r["per_second"] for r in run["replies"] if r["per_second"] is not None)
+
+    def seconds(run: dict[str, Any]) -> float:
+        return statistics.median(r["seconds"] for r in run["replies"])
+
+    spread, same = agreement(now["forced"][0], now["forced"][1]), agreement(now["forced"][0], compiled["forced"][0])
+    spread_lora = agreement(now["forced_lora"][0], now["forced_lora"][1])
+    same_lora = agreement(now["forced_lora"][0], compiled["forced_lora"][0])
+    found: dict[str, Any] = {
+        "per_second": {"now": speed(now), "compiled": speed(compiled)}, "reply_seconds": {"now": seconds(now), "compiled": seconds(compiled)},
+        "first_seconds": {n: statistics.median(r["first_seconds"] for r in run["replies"]) for n, run in (("now", now), ("compiled", compiled))},
+        "agree": {"now_now": spread, "now_compiled": same, "lora_now_now": spread_lora, "lora_now_compiled": same_lora,
+                  "lora_changes": 1 - agreement(now["forced"][0], now["forced_lora"][0])},
+        "peak_gib": {"now": now["peak_reserved_gib"], "compiled": compiled["peak_reserved_gib"]},
+        "build_seconds": compiled["build_seconds"], "builds_in_scenes": sum(r["builds"] for r in compiled["replies"]),
+        "slowest_step": max(r["slowest_step"] for r in compiled["replies"]), "mode": compiled["mode"],
+    }
+    found["lines"] = {
+        "fast": speed(compiled) >= FAST,
+        "same": min(same, same_lora) >= AGREE and same >= spread - AGREE_GAP and same_lora >= spread_lora - AGREE_GAP,
+        "memory": compiled["peak_reserved_gib"] - now["peak_reserved_gib"] <= MORE_GIB,
+        "building": compiled["build_seconds"] <= BUILD_SECONDS and found["builds_in_scenes"] == 0,
+    }
+    found["passed"] = all(found["lines"].values())
+    return found
+
+
+def read(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def measure(args: argparse.Namespace, now: dict[str, Any] | None) -> dict[str, Any]:
+    """``now`` is None for today's way; otherwise what it wrote, which the compiled way has to read."""
+
+    seen: list[Messages] = read(args.work / "inputs.json")
+    scenes, others = seen[1::2][:SCENES], seen[0::2]
+    provider = bench.load(ModelOverride(provider="transformers", model_id=bench.MODEL_ID, revision=args.model_revision, hf_home=args.hf_home), None).provider
+    import torch
+
+    engine = Engine(provider, None if now is None else args.mode)
+    done: dict[str, Any] = {"mode": engine.mode, "warm": [], "replies": [], "forced": [], "forced_lora": []}
+    warm = [*practice(), others[0], others[-1]]
+
+    def heat() -> float:
+        began = time.perf_counter()
+        for messages in warm:
+            for _ in range(2):
+                done["warm"].append(engine.write(messages, 150, seed=5))
+                print("warm", {k: v for k, v in done["warm"][-1].items() if k not in ("ids", "first", "gap", "text")}, flush=True)
+        return time.perf_counter() - began
+
+    done["build_seconds"] = heat()
+    if now is not None:  # on a practice text only: is this way of compiling right at all?
+        plain, reference = Engine(provider, None), done["warm"][1]["ids"]
+        done["practice_agree"] = agreement([plain.write(warm[0], 0, reference=reference)], [engine.write(warm[0], 0, reference=reference)])
+        print("practice agreement", done["practice_agree"], flush=True)
+        if done["practice_agree"] < AGREE:
+            raise bench.Stop("this way of compiling gives other answers")
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats()
+    for seed in (1, 2):
+        for messages in scenes:
+            done["replies"].append(engine.write(messages, REPLY_TOKENS, seed=seed))
+            print("reply", {k: v for k, v in done["replies"][-1].items() if k not in ("ids", "first", "gap", "text")}, flush=True)
+    done["peak_reserved_gib"] = torch.cuda.max_memory_reserved() / gpu.GIB
+    done["peak_allocated_gib"] = torch.cuda.max_memory_allocated() / gpu.GIB
+    references = [r["ids"][:FORCED_TOKENS] for r in (done if now is None else now)["replies"][:SCENES]]
+    times = 2 if now is None else 1
+    for name in ("forced", "forced_lora"):
+        if name == "forced_lora":
+            add_random_lora(provider)
+            if now is not None:
+                done["build_seconds_lora"] = heat()
+        for _ in range(times):
+            done[name].append([engine.write(m, 0, reference=ids) for m, ids in zip(scenes, references, strict=True)])
+        print(name, "done", flush=True)
+    return done
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m experiments.speed.engine")
+    parser.add_argument("command", choices=("inputs", "now", "compiled", "judge"))
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--hf-home", type=Path)
+    parser.add_argument("--model-revision")
+    parser.add_argument("--mode", choices=MODES, default=MODES[0])
+    args = parser.parse_args(argv)
+    os.umask(0o077)
+    if args.command == "inputs":
+        work = new_run_dir(args.work)
+        recorder = Recorder()
+        bench.part_a(recorder, work / "app")
+        bench.write_new(work / "inputs.json", recorder.seen)
+        print(len(recorder.seen), "inputs")
+    elif args.command == "judge":
+        found = judge(read(args.work / "now.json"), read(args.work / "compiled.json"))
+        bench.write_new(args.work / "judged.json", found)
+        print(json.dumps(found, indent=1))
+    else:
+        began = time.monotonic()
+        out = args.work / f"{args.command}.json"
+        if out.exists():
+            raise SystemExit("refused: this was measured already")
+        done = measure(args, read(args.work / "now.json") if args.command == "compiled" else None)
+        bench.write_new(out, {**done, "minutes": (time.monotonic() - began) / 60})
+        print(f"{(time.monotonic() - began) / 60:.1f} minutes")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
