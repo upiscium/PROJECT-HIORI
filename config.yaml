@@ -10,6 +10,13 @@ model:
   dtype: auto
   load_in_4bit: true
 
+  # engine: transformers  # or llama_server: a llama.cpp server on this machine (deploy/llama/README.md).
+  #   It needs provider: transformers, revision, emotion.surprise_enabled: false, and in the chat modes
+  #   prompt_composition.max_input_tokens.  Nothing switches engines by itself; adapters are not attached.
+  # llama_server:
+  #   socket_path: /run/hiori-llama/llama.sock
+  #   context_tokens: 8192  # the same number as the server's --ctx-size
+  #   timeout_seconds: 60
 generation:
   max_new_tokens: 512
   temperature: 0.7

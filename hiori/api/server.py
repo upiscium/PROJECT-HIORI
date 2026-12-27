@@ -44,7 +44,7 @@ from hiori.identity import ValueConflictDefinition
 from hiori.learning import AdapterRegistry, SleepCycleManager
 from hiori.learning.adapter_serving import attach_active_adapter
 from hiori.memory import DualMemorySystem, ExperienceStore
-from hiori.models import load_model_provider
+from hiori.models import ModelEngineError, load_model_provider
 from hiori.r15.qualified_proposal import (
     QualifiedNarrativeSourceGate,
     QualifiedProposalUnavailable,
@@ -1946,6 +1946,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "project": app_settings.project.name}
 
     app.add_exception_handler(ChatLogUnavailable, _chat_log_unavailable)
+    app.add_exception_handler(ModelEngineError, _model_engine_error)
     app.include_router(chat.router)
     app.include_router(chat_turns.router)
     app.include_router(contexts.router)
@@ -2060,6 +2061,13 @@ async def _chat_log_unavailable(_request: Request, _error: Exception) -> JSONRes
     """The display-only Chat transcript store failed; the session routes answer 503."""
 
     return JSONResponse(status_code=503, content={"detail": "Chat history is unavailable"})
+
+
+async def _model_engine_error(_request: Request, error: Exception) -> JSONResponse:
+    """The separate model process gave no usable reply; the turn failed and no other engine was tried."""
+
+    code = error.code if isinstance(error, ModelEngineError) else "unknown"
+    return JSONResponse(status_code=503, content={"detail": f"The model engine gave no reply ({code})"})
 
 
 if __name__ == "__main__":
