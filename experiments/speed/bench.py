@@ -79,6 +79,7 @@ class Bench:
         import torch
 
         self.torch, self.provider, self.assistant = torch, provider, assistant
+        self.assistant_gib = 0.0
         self.generations = 0
         self.began = time.monotonic()
         self.seen: list[list[dict[str, str]]] = []
@@ -243,7 +244,9 @@ def part_d(bench: Bench) -> list[dict[str, int]]:
     return [{"tokens": len(b), "same_as_before": common_prefix(a, b)} for a, b in zip(ids, ids[1:], strict=False)]
 
 
-def judge_b(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def judge_b(rows: Sequence[dict[str, Any]], assistant_gib: float = 0.0) -> dict[str, Any]:
+    """``assistant_gib``: the weights of the small model.  They are loaded all the time, so the peak of "now" holds them too."""
+
     def of(kind: str, method: str) -> dict[tuple[int, Any], dict[str, Any]]:
         return {(r["input"], r["seed"]): r for r in rows if r["kind"] == kind and r["method"] == method}
 
@@ -259,7 +262,8 @@ def judge_b(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
                   for i in sorted({i for i, _ in mine})]
         one = {
             "ratio": statistics.median(ratios), "lowest_ratio": min(ratios), "same": sum(greedy[k]["ids"] == short[k]["ids"] for k in greedy),
-            "broken": sum(is_broken_text(r["text"]) for r in mine.values()), "more_gib": max(r["peak_gib"] for r in mine.values()) - found["now"]["peak_gib"],
+            "broken": sum(is_broken_text(r["text"]) for r in mine.values()), "more_gib": max(r["peak_gib"] for r in mine.values()) - found["now"]["peak_gib"]
+            + (assistant_gib if method == "assistant" else 0.0),
             "tokens": [statistics.median(r["tokens"] for r in each.values()) for each in (now, mine)],
         }
         one["usable"] = (one["ratio"] >= FASTER and one["same"] >= same_now - SAME_MISSING and one["broken"] <= broken_now
@@ -297,7 +301,10 @@ def load(where: ModelOverride, assistant_dir: Path | None) -> Bench:
         from transformers import AutoModelForCausalLM
 
         assistant = AutoModelForCausalLM.from_pretrained(str(assistant_dir), dtype=torch.bfloat16, device_map={"": 0}, local_files_only=True)
-    return Bench(TransformersProvider(settings), assistant)
+    weights = torch.cuda.memory_allocated() / gpu.GIB
+    bench = Bench(TransformersProvider(settings), assistant)
+    bench.assistant_gib = weights
+    return bench
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -319,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         done["c"] = part_c(bench)
         step = max(1, len(bench.seen) // INPUTS)
         part_b(bench, bench.seen[step - 1 :: step][:INPUTS], rows.append)
-        done["judged"] = {"b": judge_b(rows), "c": judge_c(done["c"])}
+        done["judged"] = {"b": judge_b(rows, bench.assistant_gib), "c": judge_c(done["c"])}
     except Exception as error:  # noqa: BLE001  what was measured before a stop is kept
         done["stop"] = f"{type(error).__name__}: {error}"
     done.update(b=rows, generations=bench.generations, minutes=(time.monotonic() - bench.began) / 60)
