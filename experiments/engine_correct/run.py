@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.practice and json.loads((work / "scored.json").read_text(encoding="utf-8"))["fingerprint"] != fingerprint():
         raise SystemExit("refused: the questions, the rules or the plan changed after they were fixed")
     if args.command == "now":
-        model, seed = base.load_real(ModelOverride(base.MODEL_ID, revision=args.model_revision, hf_home=args.hf_home))
+        model, seed = base.load_real(ModelOverride(provider="transformers", model_id=base.MODEL_ID, revision=args.model_revision, hf_home=args.hf_home))
         make(work, name, given, model, seed, minutes=args.minutes, free=base.gpu_free_gib,
              well=lambda: base.production_is_well("http://127.0.0.1:8000/health"))
         return 0
