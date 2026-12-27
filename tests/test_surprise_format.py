@@ -1,0 +1,50 @@
+"""The surprise trial: texts and counting, no model."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from experiments.surprise import run
+from hiori.runtime.session_state import SessionState
+
+
+def test_the_history_is_written_as_in_production() -> None:
+    state = SessionState()
+    state.add_turn("あ", "い")
+    state.add_turn("う", "え")
+    assert run.history(["あ", "い", "う", "え"]) == state.context_text()
+
+
+def test_every_way_ends_with_the_line_and_scores_only_it() -> None:
+    def template(messages: list[dict[str, Any]]) -> str:
+        return "".join(f"<{m['role']}>{m['content'][0]['text']}</>" for m in messages)
+
+    for way in run.WAYS:
+        before, whole = run.texts(way, ["あ", "い"], "う", template)
+        assert whole == before + "う"
+    assert run.texts("now", ["あ", "い"], "う", template)[0].endswith("い")
+    assert run.texts("joined", ["あ", "い"], "う", template)[0].endswith("い\nUser: ")
+    assert run.texts("chat", ["あ", "い"], "う", template)[0].endswith("</><user>")
+
+
+def test_the_questions_use_the_same_line_twice() -> None:
+    made = run.items()
+    asked = run.questions(made)
+    assert len(made) == 24 and len(asked) == 60
+    assert all(len(i["said"]) == 4 for i in made) and len({i["next"] for i in made}) == 24
+    assert asked[0][3] == asked[1][3] and asked[0][2] != asked[1][2]
+
+
+def test_the_mark_is_added_once_or_removed() -> None:
+    assert run.with_mark([2, 5], 2, True) == run.with_mark([5], 2, True) == [2, 5]
+    assert run.with_mark([2, 5], 2, False) == run.with_mark([5], 2, False) == [5]
+
+
+def test_both_lines_are_needed() -> None:
+    def rows(way: str, odd: float) -> list[dict[str, Any]]:
+        return [{"kind": k, "number": n, "way": way, "mark": m, "loss": loss} for m in (True, False)
+                for k, count, loss in (("own", 24, 1.0), ("swapped", 24, 2.0), ("odd", 12, odd)) for n in range(count)]
+
+    found = run.judge(rows("now", 0.5) + rows("joined", 3.0) + rows("chat", 0.5))
+    assert found["joined"]["tells_apart"] and not found["chat"]["tells_apart"]
+    assert found["recommended"] == "joined"
