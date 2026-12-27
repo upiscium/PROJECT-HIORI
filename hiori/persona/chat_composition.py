@@ -46,7 +46,8 @@ Caps are not applied in ``legacy`` (exact reproduction).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from enum import Enum
 import re
 from typing import Literal
@@ -293,6 +294,26 @@ def compose(
     caps: CompositionCaps | None = None,
 ) -> tuple[ChatMessage, ...]:
     return compose_with_report(mode, inp, caps)[0]
+
+
+def compose_within_tokens(
+    mode: CompositionMode | str,
+    inp: CompositionInput,
+    caps: CompositionCaps | None,
+    max_input_tokens: int,
+    count_tokens: Callable[[tuple[ChatMessage, ...]], int],
+) -> tuple[tuple[ChatMessage, ...], CompositionReport]:
+    """``compose_with_report``, leaving out the oldest exchanges until the whole input is at most ``max_input_tokens``.
+
+    Bytes do not bound tokens, and an engine with a fixed context size refuses an input that is too long.  Only history
+    is given up: with none left the input is returned as it is, even over the limit (the engine then reports it).
+    """
+
+    bounds = CompositionCaps() if caps is None else caps
+    messages, report = compose_with_report(mode, inp, bounds)
+    while report.exchanges_used and count_tokens(messages) > max_input_tokens:
+        messages, report = compose_with_report(mode, inp, replace(bounds, max_exchanges=report.exchanges_used - 1))
+    return messages, report
 
 
 # --------------------------------------------------------------------------- from a built prompt

@@ -65,13 +65,14 @@ class ChatFormatProvider:
 
         if not self._uses_chat_template():
             raise ValueError("this checkpoint has no chat template; use generate()")
-        checked = _validate_messages(messages)
-        return self._generate_chat_parts(
-            [
-                {"role": m["role"], "content": [{"type": "text", "text": m["content"]}]}
-                for m in checked
-            ]
-        )
+        return self._generate_chat_parts(_message_parts(messages))
+
+    def count_message_tokens(self, messages: Sequence[Mapping[str, str]]) -> int:
+        """Length in tokens of the input ``generate_messages`` would send for ``messages`` (same rules for the shape)."""
+
+        if not self._uses_chat_template():
+            raise ValueError("this checkpoint has no chat template")
+        return int(self._chat_inputs(_message_parts(messages))["input_ids"].shape[-1])
 
     def _generate_chat_parts(self, parts: list[dict[str, Any]]) -> str:
         # Shared by generate_chat (which never validated content) and generate_messages.
@@ -163,6 +164,12 @@ class ChatFormatProvider:
     def _tokenize(self, text: str) -> dict[str, torch.Tensor]:
         encoded = self.processor(text=text, return_tensors="pt")
         return {key: value for key, value in encoded.items() if isinstance(value, torch.Tensor)}
+
+
+def _message_parts(messages: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
+    return [
+        {"role": m["role"], "content": [{"type": "text", "text": m["content"]}]} for m in _validate_messages(messages)
+    ]
 
 
 def _validate_messages(messages: Sequence[Mapping[str, str]]) -> tuple[dict[str, str], ...]:

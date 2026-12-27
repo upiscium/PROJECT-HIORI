@@ -99,6 +99,7 @@ from hiori.persona.chat_composition import (
     CompositionReport,
     HistoryExchange,
     compose_with_report,
+    compose_within_tokens,
     composition_input_from_sections,
     sent_exchange_count,
 )
@@ -2498,6 +2499,8 @@ class HioriMainLoop:
 
         Same order, window and byte cap as ``_compose_chat_messages``. Empty when the turn sends no
         history (legacy, no event, trace off or frozen, participant Context). Reads only.
+        ``max_input_tokens`` can only be applied to the finished input, so with it the oldest of these may
+        still be left out; such a turn is then neither sent nor offered as a remembered row.
         """
 
         settings = self.settings.prompt_composition
@@ -2606,9 +2609,18 @@ class HioriMainLoop:
             user_input,
             system_prefix=system_prefix,
         )
-        messages, report = compose_with_report(
-            settings.mode, composition_input, self._composition_caps(settings)
-        )
+        caps = self._composition_caps(settings)
+        count_tokens = getattr(getattr(self.agent, "provider", None), "count_message_tokens", None)
+        if settings.max_input_tokens is None or not callable(count_tokens):
+            messages, report = compose_with_report(settings.mode, composition_input, caps)
+        else:
+            messages, report = compose_within_tokens(
+                settings.mode,
+                composition_input,
+                caps,
+                settings.max_input_tokens,
+                lambda sent: count_tokens([{"role": m.role, "content": m.content} for m in sent]),
+            )
         if report.exchanges_used:
             sent = tuple(entry.episode_id for entry in entries[len(entries) - report.exchanges_used :])
             sent_ids = frozenset(sent)
