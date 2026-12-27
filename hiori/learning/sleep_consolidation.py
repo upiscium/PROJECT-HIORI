@@ -31,6 +31,7 @@ from hiori.runtime import (
     TransactionCoordinator,
     TransactionKind,
 )
+from hiori.memory.consolidation import build_consolidation_prompt, is_in_another_language
 from hiori.memory.semantic_lifecycle import (
     SemanticLifecycle,
     SemanticRevision,
@@ -232,7 +233,6 @@ class SleepCycleManager:
         transaction_id = TransactionCoordinator.derive_transaction_id(
             event, TransactionKind.EVENT_MUTATION
         )
-        kind = "high-emotion episode" if self.settings.sleep.selection == "high_emotion" else "episode"
         entries: list[SemanticBatchEntry] = []
         summarised: list[str] = []
         skipped: list[str] = []
@@ -242,15 +242,12 @@ class SleepCycleManager:
             committed = self.memory_system.get_committed_episodic(episode.id)
             if committed is None or committed.record != episode:
                 raise RuntimeError("Selected Sleep episode is no longer authoritative")
-            semantic_text = self.model_provider.generate(
-                f"Extract one concise semantic memory from this {kind}.\n"
-                f"User: {episode.user_input}\nAssistant: {episode.response}"
-            )
+            semantic_text = self.model_provider.generate(build_consolidation_prompt(episode))
             processed = self.postprocessor.process(
                 semantic_text,
                 plain_completion=continues_a_plain_prompt(self.model_provider),
             )
-            if is_broken_text(processed.visible_response):
+            if is_broken_text(processed.visible_response) or is_in_another_language(episode, processed.visible_response):
                 skipped.append(episode.id)
                 continue
             batch_index = len(entries)
