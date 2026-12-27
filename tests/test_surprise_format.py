@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from experiments.surprise import again, run
+from experiments.surprise import again, less, run
 from hiori.runtime.session_state import SessionState
 
 
@@ -71,3 +71,22 @@ def test_the_second_check_recommends_only_when_both_lines_are_reached() -> None:
 
     assert again.judge(rows(2.0))["recommended"] is True
     assert again.judge(rows(0.5))["recommended"] is False
+
+
+def test_the_third_check_uses_only_fresh_lines() -> None:
+    made, before = less.material(), again.material()
+    assert len(made["items"]) == len(made["odd"]) == 36 and len(made["short"]) == 12 and all(len(i["said"]) == 4 for i in made["items"])
+    fresh = [*made["odd"], *made["short"], *(i["next"] for i in made["items"]), *(s for i in made["items"] for s in i["said"][::2])]
+    old = {*run.odd_lines(), *before["odd"], *(t for i in (*run.items(), *before["items"]) for t in (i["next"], *i["said"]))}
+    assert len(set(fresh)) == len(fresh) and not old & set(fresh)
+    assert len(less.questions()) == 36 * 3 + 36 * 2 + 12 * 2
+
+
+def test_what_is_easy_without_the_conversation_is_taken_off() -> None:
+    def losses(odd: float) -> dict[tuple[str, int], float]:
+        sizes = {"own": 5.0, "swapped": 7.0, "own_alone": 8.0, "odd": odd, "odd_alone": 4.0, "short": 3.0, "short_alone": 4.0}
+        return {(k, n): v + n / 1000 for k, v in sizes.items() for n in range(12 if k.startswith("short") else 36)}
+
+    found = less.judge(losses(4.5))  # an easy line: smaller than the fitting one, but the conversation did not help it
+    assert found["passed"] and found["odd"] == 36 and found["without_taking_off"]["odd"] == 0 and found["short_above_own_median"] == 12
+    assert not less.judge(losses(0.5))["passed"]
