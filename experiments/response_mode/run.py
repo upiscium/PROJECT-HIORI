@@ -1,14 +1,15 @@
-"""``python -m experiments.response_mode.run make|show|score|time --work DIR``.  Rules: PLAN.md.
+"""``python -m experiments.response_mode.run make|tune|sheets|check|human|score|time --work DIR --cases FILE``.  Rules: PLAN.md.
 
 ``--dummy`` uses a stand-in that knows nothing (no model, no GPU).  Everything stays in ``--work``, outside every git work tree.
+The scenes are not in the repository: ``--cases`` is the file whose sha256 is ``CASES_SHA256``.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from collections.abc import Callable, Sequence
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -17,11 +18,11 @@ import statistics
 import subprocess
 import time
 from typing import Any
-
-import yaml  # type: ignore[import-untyped]
+import urllib.request
 
 from experiments.r20 import gpu
 from experiments.r20.model_config import ModelOverride, cache_dir_name, check_pinned_revision
+from experiments.response_mode import simple
 from experiments.self_line.paths import new_run_dir
 from hiori.cognition import response_mode as rule
 from hiori.cognition.response_mode import MODES, NUMBERS, ORDERS, ResponseMode
@@ -30,35 +31,88 @@ from hiori.persona.prompt_builder import PROMPT_HEADER
 
 HERE = Path(__file__).parent
 MODEL_ID = "google/gemma-4-12B-it"
-LIMIT, CAP_GIB = 260, 12.5
-RIGHT, GAIN, KEPT, STOP_GAIN = 0.80, 0.10, 0.90, 0.05
+CASES_SHA256 = "73cb735396a1b6239eaaf9676c86376e36dc1e068e506fdbbdf7442f295e3cf9"
+LIMIT, CAP_GIB, MINUTES, FREE_GIB, FIRST = 271, 12.5, 60.0, 1.0, 10
 CONTEXTS = (500, 1000, 2000, 4000)
+BASIC, HARD, PRACTICE, SCORED = "基本", "難しい", "練習", "採点"
+LABELS = {"答える": ResponseMode.ANSWER, "聞き返す": ResponseMode.ASK_BACK, "覚えていないと言う": ResponseMode.NOT_REMEMBERED,
+          "今は決めない": ResponseMode.LEAVE_OPEN}
+SHOWN = ("when", "context", "history", "memory", "utterance")  # all that the model, the judges and the person may see of a scene
+SPLIT_CHECKS, AGREED_CHECKS, AGREED_NEEDED = 8, 12, 10
+# the lines, from spec.txt; percentage points
+ENOUGH_BASIC, ENOUGH_HARD, NO_GAIN, GAIN_BASIC, GAIN_HARD = 90, 11, 5, 15, 17
 Scene = dict[str, Any]
+Limits = tuple[float, float, float, int]  # mass, probability, margin, agreeing orders: as in the rule of #624
+DEFAULT_LIMITS: Limits = (rule.MIN_MASS, rule.MIN_PROBABILITY, rule.MIN_MARGIN, rule.MIN_AGREEING)
+GRID = ((0.0, 0.25, 0.5, 0.75), (0.0, 0.3, 0.4, 0.5, 0.6, 0.7), (0.0, 0.05, 0.1, 0.2, 0.3, 0.4), (0, 2, 3, 4))
 
 
-def scenes(part: str, path: Path = HERE / "cases.yaml") -> list[Scene]:
-    found: list[Scene] = yaml.safe_load(path.read_text(encoding="utf-8"))
+class Stopped(Exception):
+    """A stopping rule of PLAN.md."""
+
+
+def scenes(path: Path, *, expected: str | None = CASES_SHA256) -> list[Scene]:
+    raw = path.read_bytes()
+    if expected is not None and hashlib.sha256(raw).hexdigest() != expected:
+        raise SystemExit("refused: these are not the agreed scenes (sha256 differs)")
+    found: list[Scene] = [json.loads(line) for line in raw.decode("utf-8").splitlines()]
     if len({s["id"] for s in found}) != len(found):
         raise ValueError("two scenes have the same id")
     for scene in found:
-        ResponseMode(scene["mode"])
-        if scene["part"] not in ("practice", "test") or not scene["user"].strip():
+        said_by = [who for who, _ in scene["history"]]
+        if scene["label"] not in LABELS or scene["split"] not in (PRACTICE, SCORED) or scene["group"] not in (BASIC, HARD) or not scene["utterance"].strip():
             raise ValueError(f"scene {scene['id']} is not complete")
-    return [s for s in found if s["part"] == part]
+        if said_by != ["相手", "灯織"] * (len(said_by) // 2):
+            raise ValueError(f"scene {scene['id']}: the history does not go back and forth")
+    return found
+
+
+def right_mode(scene: Scene) -> ResponseMode:
+    return LABELS[scene["label"]]
+
+
+def seen(scene: Scene) -> Scene:
+    """The scene without its id, its kind, its group and the right mode."""
+
+    return {key: scene[key] for key in SHOWN}
+
+
+def told(scene: Scene) -> str:
+    return "\n".join([*scene["context"], *(text for _, text in scene["history"])])
 
 
 def messages(scene: Scene) -> list[dict[str, str]]:
-    """The model input in production's form.  The right mode is never in it."""
+    """The model input in production's form.  Production has no section for the time or for what was said earlier in short: they are
+    given as quoted data, like the memories."""
 
-    rows = [json.dumps({"source_kind": "semantic", "text": text}, ensure_ascii=False) for text in scene.get("known", [])]
-    memory = StateSection("memory", "\n".join(["Retrieved Memory:", *(rows or ["- none"])]), "stored")
-    history = tuple(HistoryExchange(user, reply) for user, reply in scene.get("history", []))
-    made = compose("chat_roles_split", CompositionInput("\n".join(PROMPT_HEADER), (memory,), history, scene["user"]))
+    def quoted(key: str, texts: Sequence[str]) -> list[str]:
+        return [json.dumps({key: text}, ensure_ascii=False) for text in texts]
+
+    scene = seen(scene)
+    memories = [json.dumps({"source_kind": "semantic", "text": text}, ensure_ascii=False) for text in scene["memory"]]
+    sections = [StateSection("memory", "\n".join(["Retrieved Memory:", *(memories or ["- none"])]), "stored")]
+    if scene["context"]:
+        sections.insert(0, StateSection("earlier", "\n".join(["Earlier in this conversation (in short):", *quoted("text", scene["context"])]), "stored"))
+    if scene["when"]:
+        sections.insert(0, StateSection("time", "\n".join(["Current time:", *quoted("time", [scene["when"]])]), "stored"))
+    turns = [text for _, text in scene["history"]]
+    history = tuple(HistoryExchange(a, b) for a, b in zip(turns[::2], turns[1::2], strict=True))
+    made = compose("chat_roles_split", CompositionInput("\n".join(PROMPT_HEADER), tuple(sections), history, scene["utterance"]))
     return [{"role": m.role, "content": m.content} for m in made]
+
+
+def missing(scene: Scene, said: Sequence[dict[str, str]]) -> list[str]:
+    """The parts of the scene that did not reach the input."""
+
+    whole = "\n".join(m["content"] for m in said)
+    parts = [scene["when"], *scene["context"], *(text for _, text in scene["history"]), *scene["memory"], scene["utterance"]]
+    return [p for p in parts if p not in whole and json.dumps(p, ensure_ascii=False)[1:-1] not in whole]
 
 
 class Dummy:
     """Knows nothing: its numbers come from the text alone."""
+
+    last_generation_truncated = False
 
     def answer_probabilities(self, said: Sequence[Any], endings: Sequence[str], answers: Sequence[str]) -> list[list[float]]:
         found = []
@@ -96,7 +150,7 @@ def load_real(where: ModelOverride) -> tuple[Any, Callable[[int], None]]:
 
 
 def fingerprint(cases: Path) -> str:
-    files = [cases, HERE / "PLAN.md", HERE / "run.py", Path(rule.__file__)]
+    files = [cases, *(HERE / name for name in ("PLAN.md", "run.py", "simple.py")), Path(rule.__file__)]
     return hashlib.sha256(b"\0".join(p.read_bytes() for p in files)).hexdigest()[:8]
 
 
@@ -109,79 +163,216 @@ def append(path: Path, row: Any) -> None:
         handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def write_new(path: Path, value: Any) -> None:
+def write_text(path: Path, text: str) -> None:
     with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(value, ensure_ascii=False, indent=1) + "\n")
+        handle.write(text)
 
 
-def make(work: Path, part: str, cases: Path, model: Any, seed: Callable[[int], None]) -> None:
-    out, started = work / f"{part}-{fingerprint(cases)}.jsonl", work / "started.log"
-    if part == "test" and any(p != out for p in work.glob("test-*.jsonl")):
-        raise SystemExit("refused: the test was begun with other scenes, rules or wording")
+def write_new(path: Path, value: Any) -> None:
+    write_text(path, json.dumps(value, ensure_ascii=False, indent=1) + "\n")
+
+
+def production_is_well(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=10) as answer:  # noqa: S310  the operator gives the address
+            return bool(answer.status == 200)
+    except OSError:
+        return False
+
+
+def gpu_free_gib() -> float:
+    import torch
+
+    return float(torch.cuda.mem_get_info()[0] / gpu.GIB)
+
+
+def make(work: Path, given: Sequence[Scene], mark: str, model: Any, seed: Callable[[int], None], *, resume: bool = False,
+         well: Callable[[], bool] = lambda: True, free: Callable[[], float] = lambda: 99.0, clock: Callable[[], float] = time.monotonic) -> None:
+    """The practice scenes first, then the scored ones.  What was made before a stop is kept; it goes on only with ``resume``."""
+
+    out, began = work / f"made-{mark}.jsonl", clock()
+    if any(p != out for p in work.glob("made-*.jsonl")):
+        raise SystemExit("refused: this was begun with other scenes, rules or wording")
     done = {row["id"] for row in read_jsonl(out)}
-    for scene in scenes(part, cases):
+    if done and len(done) < len(given) and not resume:
+        raise SystemExit("refused: an unfinished run goes on only when asked to (--resume)")
+    for scene in sorted(given, key=lambda s: (s["split"] != PRACTICE, s["id"])):
         if scene["id"] in done:
             continue
-        if len(read_jsonl(started)) >= LIMIT:
-            raise SystemExit(f"refused: the limit of {LIMIT} replies")
-        append(started, {"part": part, "id": scene["id"]})
+        if clock() - began > 60 * MINUTES:
+            raise Stopped(f"{MINUTES:g} minutes")
+        if free() < FREE_GIB:
+            raise Stopped(f"less than {FREE_GIB:g} GiB of the GPU is free")
+        if not well():
+            raise Stopped("production does not answer /health")
         said = messages(scene)
-        began = time.perf_counter()
-        readings = model.answer_probabilities(said, [rule.question(order) for order in ORDERS], NUMBERS)
-        asked = time.perf_counter()
-        seed(scene["id"])
-        reply = model.generate_messages(said)
-        append(out, {"id": scene["id"], "readings": readings, "reply": reply, "asked_seconds": round(asked - began, 3),
-                     "reply_seconds": round(time.perf_counter() - asked, 3)})
-    print(f"{part}: {len(read_jsonl(out))} scenes, {len(read_jsonl(started))} replies in all")
+        if missing(scene, said):
+            raise Stopped("a part of a scene did not reach the input")
+        try:
+            start = time.perf_counter()
+            readings = model.answer_probabilities(said, [rule.question(order) for order in ORDERS], NUMBERS)
+            asked = time.perf_counter()
+            seed(scene["id"])
+            reply = model.generate_messages(said)
+            ended = time.perf_counter()
+        except Exception as error:
+            if type(error).__name__ == "OutOfMemoryError" or "nvml" in str(error).lower():
+                raise Stopped("out of memory") from error
+            raise
+        append(out, {"id": scene["id"], "readings": readings, "reply": reply, "asked_seconds": round(asked - start, 3),
+                     "reply_seconds": round(ended - asked, 3), "cut": bool(getattr(model, "last_generation_truncated", False))})
+        done.add(scene["id"])
+        if not reply.strip() and len(done) <= FIRST:
+            raise Stopped(f"an empty reply among the first {FIRST}")
+    print(f"{len(done)} of {len(given)} scenes")
 
 
-def results(work: Path, part: str, cases: Path) -> list[dict[str, Any]]:
-    rows = read_jsonl(work / f"{part}-{fingerprint(cases)}.jsonl")
-    if [r["id"] for r in rows] != [s["id"] for s in scenes(part, cases)]:
+def results(work: Path, given: Sequence[Scene], mark: str) -> dict[int, dict[str, Any]]:
+    rows = {row["id"]: row for row in read_jsonl(work / f"made-{mark}.jsonl")}
+    if set(rows) != {s["id"] for s in given}:
         raise SystemExit("refused: not every scene was made with these scenes, rules and wording")
     return rows
 
 
-def show(work: Path, part: str, cases: Path) -> None:
-    """The sheet for the judges: neither the right mode nor what the model chose."""
+def decide(readings: Sequence[Sequence[float]], limits: Limits) -> ResponseMode:
+    """``rule.choose`` with other limits."""
 
-    given = {s["id"]: s for s in scenes(part, cases)}
-    rows = results(work, part, cases)
-    random.Random("judges").shuffle(rows)
-    write_new(work / f"sheet-{part}.json", {
-        "modes": {mode.value: rule.CHOICES[mode] for mode in MODES},
-        "rows": [{"n": n, "known": given[r["id"]].get("known", []), "history": given[r["id"]].get("history", []), "user": given[r["id"]]["user"],
-                  "reply": r["reply"]} for n, r in enumerate(rows)]})
-    write_new(work / f"sheet-{part}-key.json", [r["id"] for r in rows])
+    mass, probability, margin, agreeing = limits
+    each = [rule.by_mode(order, found) for order, found in zip(ORDERS, readings, strict=True)]
+    mean = [sum(column) / len(each) for column in zip(*each, strict=True)]
+    first, second = sorted(mean, reverse=True)[:2]
+    mode = rule.best(mean)
+    clear = (min(sum(found) for found in readings) >= mass and first >= probability and first - second >= margin
+             and sum(rule.best(found) is mode for found in each) >= agreeing)
+    return mode if clear else ResponseMode.ANSWER
 
 
-def score(given: Sequence[Scene], rows: Sequence[dict[str, Any]], judges: Sequence[dict[int, str]]) -> dict[str, Any]:
-    """``judges``: for each judge, scene id -> the mode the reply took."""
+def tune(given: Sequence[Scene], rows: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    """The limits with the most right practice scenes; of equal ones, the nearest to the defaults.  The scored scenes are not read."""
 
-    right = {s["id"]: ResponseMode(s["mode"]) for s in given}
-    chosen = {r["id"]: rule.choose(r["readings"]) for r in rows}
-    each = {r["id"]: [rule.best(rule.by_mode(order, found)) for order, found in zip(ORDERS, r["readings"], strict=True)] for r in rows}
-    now = {i: any(ResponseMode(judge[i]) is mode for judge in judges) for i, mode in right.items()}
-    good = {i: chosen[i].mode is mode for i, mode in right.items()}
-    first = [i for i, mode in right.items() if each[i][0] is mode]
-    kept = sum(len(set(each[i])) == 1 for i in first) / len(first) if first else 0.0
-    share, current = sum(good.values()) / len(right), sum(now.values()) / len(right)
-    gain = round(share - current, 9)
-    lines = {"right": share >= RIGHT, "gain": gain >= GAIN, "kept": kept >= KEPT}
+    practice = [s for s in given if s["split"] == PRACTICE]
+
+    def right(limits: Limits) -> int:
+        return sum(decide(rows[s["id"]]["readings"], limits) is right_mode(s) for s in practice)
+
+    def far(limits: Limits) -> float:
+        return sum(abs(a - b) for a, b in zip(limits[:3], DEFAULT_LIMITS[:3], strict=True)) + abs(limits[3] - DEFAULT_LIMITS[3]) / 4
+
+    chosen: Limits = max(itertools.product(*GRID), key=lambda limits: (right(limits), -far(limits)))
+    return {"limits": chosen, "right": right(chosen), "right_with_defaults": right(DEFAULT_LIMITS), "practice": len(practice),
+            "simple_right": sum(by_rule(s) is right_mode(s) for s in practice)}
+
+
+def by_rule(scene: Scene) -> ResponseMode:
+    return simple.choose(scene["utterance"], told(scene), scene["memory"])
+
+
+def sheets(work: Path, given: Sequence[Scene], rows: dict[int, dict[str, Any]]) -> None:
+    """One sheet for each judge, in another order: the scene and the reply, nothing else."""
+
+    modes = {mode.value: name for name, mode in LABELS.items()}
+    for judge in (1, 2):
+        order = [s for s in given if s["split"] == SCORED]
+        random.Random(f"judge {judge}").shuffle(order)
+        write_new(work / f"sheet-{judge}.json", {"modes": modes, "rows": [{"n": n, **seen(s), "reply": rows[s["id"]]["reply"]} for n, s in enumerate(order)]})
+        write_new(work / f"sheet-{judge}-key.json", [s["id"] for s in order])
+
+
+def judged(work: Path) -> list[dict[int, dict[str, Any]]]:
+    """``judge-N.json``: a list of {n, mode, invented, off}."""
+
+    found = []
+    for judge in (1, 2):
+        key = json.loads((work / f"sheet-{judge}-key.json").read_text(encoding="utf-8"))
+        rows = json.loads((work / f"judge-{judge}.json").read_text(encoding="utf-8"))
+        if sorted(row["n"] for row in rows) != list(range(len(key))):
+            raise SystemExit(f"refused: judge {judge} did not label every reply once")
+        found.append({key[row["n"]]: {"mode": ResponseMode(row["mode"]), "invented": bool(row["invented"]), "off": bool(row["off"])} for row in rows})
+    return found
+
+
+def to_check(judges: Sequence[dict[int, dict[str, Any]]]) -> tuple[list[int], list[int]]:
+    """Up to eight replies the judges split on, and twelve they agree on."""
+
+    chance = random.Random("person")
+    split = sorted(i for i in judges[0] if judges[0][i]["mode"] is not judges[1][i]["mode"])
+    agreed = sorted(set(judges[0]) - set(split))
+    return chance.sample(split, min(SPLIT_CHECKS, len(split))), chance.sample(agreed, min(AGREED_CHECKS, len(agreed)))
+
+
+def check(work: Path, given: Sequence[Scene], rows: dict[int, dict[str, Any]]) -> None:
+    """The list for the person, to read (person.md) and to fill in (person.json).  It does not say what the judges chose, or that they split."""
+
+    of = {s["id"]: s for s in given}
+    ids = sorted(itertools.chain(*to_check(judged(work))))
+    random.Random("person order").shuffle(ids)
+    text = ["# 返事の分け方の確認", "", "場面と返事を読み、返事の主な働きを1つ選んで `person.json` の `mode` に書く。", ""]
+    text += [f"- `{mode.value}`: {name}" for name, mode in LABELS.items()]
+    for n, i in enumerate(ids, 1):
+        scene = of[i]
+        text += ["", f"## {n}", *([f"- 日時: {scene['when']}"] if scene["when"] else []), *(f"- それまでの話: {t}" for t in scene["context"]),
+                 *(f"- {who}: {t}" for who, t in scene["history"]), *(f"- 記憶: {t}" for t in scene["memory"]),
+                 f"- **相手: {scene['utterance']}**", "", "返事:", "", *(f"> {line}" for line in rows[i]["reply"].splitlines())]
+    write_text(work / "person.md", "\n".join(text) + "\n")
+    write_new(work / "person.json", [{"n": n, "mode": ""} for n in range(1, len(ids) + 1)])
+    write_new(work / "person-key.json", ids)
+
+
+def person(work: Path, judges: Sequence[dict[int, dict[str, Any]]]) -> tuple[dict[int, ResponseMode], int]:
+    """What the person chose, and how many of the agreed ones match.  Read before the right modes are."""
+
+    key = json.loads((work / "person-key.json").read_text(encoding="utf-8"))
+    rows = json.loads((work / "person.json").read_text(encoding="utf-8"))
+    if [row["n"] for row in rows] != list(range(1, len(key) + 1)) or any(not row["mode"] for row in rows):
+        raise SystemExit("refused: the person has not filled in every reply")
+    found = {i: ResponseMode(row["mode"]) for i, row in zip(key, rows, strict=True)}
+    return found, sum(found[i] is judges[0][i]["mode"] for i in to_check(judges)[1])
+
+
+def points(right: int, of: int) -> float:
+    return round(100 * right / of, 9) if of else 0.0
+
+
+def score(given: Sequence[Scene], rows: dict[int, dict[str, Any]], judges: Sequence[dict[int, dict[str, Any]]], by_person: dict[int, ResponseMode],
+          limits: Limits) -> dict[str, Any]:
+    """The lines of PLAN.md, from the top; the first that holds is the verdict."""
+
+    scored = [s for s in given if s["split"] == SCORED]
+    right = {s["id"]: right_mode(s) for s in scored}
+    asked = {s["id"]: decide(rows[s["id"]]["readings"], limits) for s in scored}
+    plain = {s["id"]: by_rule(s) for s in scored}
+
+    def modes_now(i: int) -> set[ResponseMode]:  # more than one where the judges split and no person looked
+        return {by_person[i]} if i in by_person else {judge[i]["mode"] for judge in judges}
+
+    good = {"asked": {i for i in right if asked[i] is right[i]}, "simple": {i for i in right if plain[i] is right[i]},
+            "now": {i for i in right if right[i] in modes_now(i)}, "now_at_least": {i for i in right if modes_now(i) == {right[i]}}}
+    basic = [s["id"] for s in scored if s["group"] == BASIC]
+    hard = [s["id"] for s in scored if s["group"] == HARD and right[s["id"]] is not ResponseMode.ASK_BACK]
+    rare = [i for i in hard if right[i] is not ResponseMode.ANSWER]
+    share = {part: {who: points(len(ids & set(members)), len(members)) for who, ids in good.items()} for part, members in (("basic", basic), ("hard", hard))}
+    ahead = {part: share[part]["asked"] - max(share[part]["now"], share[part]["simple"]) for part in share}
+    answers = [i for i in right if right[i] is ResponseMode.ANSWER]
+    held_back = (ResponseMode.ASK_BACK, ResponseMode.LEAVE_OPEN)
+    needless = {"asked": sum(asked[i] in held_back for i in answers), "simple": sum(plain[i] in held_back for i in answers),
+                "now": sum(modes_now(i) <= set(held_back) for i in answers)}
+    lines = {
+        "now_is_enough": share["basic"]["now"] >= ENOUGH_BASIC and len(good["now"] & set(rare)) >= ENOUGH_HARD,
+        "no_gain": all(ahead[part] < NO_GAIN for part in ahead),
+        "large_gain": (ahead["basic"] >= GAIN_BASIC or ahead["hard"] >= GAIN_HARD) and needless["asked"] <= needless["now"],
+    }
+    first = [i for i in right if rule.best(rule.by_mode(ORDERS[0], rows[i]["readings"][0])) is right[i]]
     return {
-        "verdict": "stop" if gain < STOP_GAIN else "pass" if all(lines.values()) else "hold", "lines": lines,
-        "right": share, "now": current, "gain": gain, "kept": kept,
-        "right_without_the_limits": sum(rule.best(chosen[i].probabilities) is mode for i, mode in right.items()) / len(right),
-        "by_mode": {m.value: {"scenes": sum(v is m for v in right.values()), "right": sum(good[i] for i, v in right.items() if v is m),
-                              "now": sum(now[i] for i, v in right.items() if v is m)} for m in MODES},
-        "needless_ask_back": {
-            "chosen": sum(chosen[i].mode is ResponseMode.ASK_BACK is not m for i, m in right.items()),
-            "now_by_all_judges": sum(m is not ResponseMode.ASK_BACK and all(ResponseMode(j[i]) is ResponseMode.ASK_BACK for j in judges)
-                                     for i, m in right.items())},
-        "reasons": dict(Counter(c.reason.value for c in chosen.values())),
-        "judges_agree": sum(len({judge[i] for judge in judges}) == 1 for i in right) / len(right),
-        "asked_seconds": statistics.median(r["asked_seconds"] for r in rows),
+        "verdict": "not_needed" if lines["now_is_enough"] or lines["no_gain"] else "confirm_with_more_scenes" if lines["large_gain"] else "undecided",
+        "lines": lines, "share": share, "ahead": ahead, "hard_rare_right": {who: len(ids & set(rare)) for who, ids in good.items()}, "hard_rare": len(rare),
+        "needless": needless, "answers": len(answers), "limits": limits,
+        "by_mode": {part: {m.value: {"scenes": sum(right[i] is m for i in members), **{who: sum(right[i] is m for i in ids & set(members)) for who, ids in good.items()}}
+                           for m in MODES} for part, members in (("basic", basic), ("hard", [s["id"] for s in scored if s["group"] == HARD]))},
+        "kept_in_every_order": points(sum(len({rule.best(rule.by_mode(o, f)) for o, f in zip(ORDERS, rows[i]["readings"], strict=True)}) == 1 for i in first), len(first)),
+        "judges_agree": points(sum(judges[0][i]["mode"] is judges[1][i]["mode"] for i in right), len(right)),
+        "invented": [sum(judge[i]["invented"] for i in right) for judge in judges], "off": [sum(judge[i]["off"] for i in right) for judge in judges],
+        "cut_replies": sum(rows[i]["cut"] for i in right),
+        "asked_seconds": statistics.median(rows[i]["asked_seconds"] for i in right), "reply_seconds": statistics.median(rows[i]["reply_seconds"] for i in right),
     }
 
 
@@ -221,36 +412,63 @@ def delay(provider: Any) -> list[dict[str, float]]:
     return rows[1:]
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, expected: str | None = CASES_SHA256) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.response_mode.run")
-    parser.add_argument("command", choices=("make", "show", "score", "time"))
+    parser.add_argument("command", choices=("make", "tune", "sheets", "check", "human", "score", "time"))
     parser.add_argument("--work", type=Path, required=True)
-    parser.add_argument("--part", choices=("practice", "test"), default="practice")
-    parser.add_argument("--cases", type=Path, default=HERE / "cases.yaml")
+    parser.add_argument("--cases", type=Path)
     parser.add_argument("--dummy", action="store_true")
+    parser.add_argument("--resume", action="store_true", help="go on with a run that stopped; only after the person said so")
+    parser.add_argument("--health-url", help="production's /health; needed for a real run")
     parser.add_argument("--hf-home", type=Path)
     parser.add_argument("--model-revision")
     args = parser.parse_args(argv)
+    work: Path = args.work
     if args.command in ("make", "time"):
         if not args.dummy and subprocess.run(["git", "status", "--porcelain"], cwd=HERE, capture_output=True, text=True, check=True).stdout:
             raise SystemExit("refused: the work tree has uncommitted changes")
-        if not args.work.exists():
-            new_run_dir(args.work)
+        if not args.dummy and args.command == "make" and not args.health_url:
+            raise SystemExit("refused: a real run needs --health-url")
+    if args.command != "time":
+        if args.cases is None:
+            raise SystemExit("refused: --cases is needed")
+        given, mark = scenes(args.cases, expected=expected), fingerprint(args.cases)
+    if args.command in ("make", "time"):
+        if not work.exists():
+            new_run_dir(work)
         model, seed = (Dummy(), lambda _: None) if args.dummy else load_real(
             ModelOverride(provider="transformers", model_id=MODEL_ID, revision=args.model_revision, hf_home=args.hf_home))
-        if args.command == "make":
-            make(args.work, args.part, args.cases, model, seed)
-        else:
-            write_new(args.work / "time.json", delay(model))
-    elif args.command == "show":
-        show(args.work, args.part, args.cases)
+        if args.command == "time":
+            write_new(work / "time.json", delay(model))
+            return 0
+        real: dict[str, Any] = {} if args.dummy else {"well": lambda: production_is_well(args.health_url), "free": gpu_free_gib}
+        try:
+            make(work, given, mark, model, seed, resume=args.resume, **real)
+        except Stopped as reason:
+            print(f"stopped: {reason}")
+            return 1
+        return 0
+    rows = results(work, given, mark)
+    if args.command == "tune":
+        found = tune(given, rows)
+        write_new(work / "limits.json", found)
+        print(json.dumps(found))
+    elif args.command == "sheets":
+        sheets(work, given, rows)
+    elif args.command == "check":
+        check(work, given, rows)
     else:
-        key = json.loads((args.work / f"sheet-{args.part}-key.json").read_text(encoding="utf-8"))
-        judges = [{key[row["n"]]: row["mode"] for row in json.loads((args.work / f"judge-{args.part}-{n}.json").read_text(encoding="utf-8"))}
-                  for n in (1, 2)]
-        found = score(scenes(args.part, args.cases), results(args.work, args.part, args.cases), judges)
-        write_new(args.work / f"decision-{args.part}.json", found)
-        print(json.dumps(found, ensure_ascii=False, indent=1))
+        judges = judged(work)
+        by_person, matching = person(work, judges)
+        wanted = min(AGREED_NEEDED, len(to_check(judges)[1]))
+        print(f"the person agrees with the judges on {matching} of {len(to_check(judges)[1])}")
+        if matching < wanted:
+            raise SystemExit("stop: the labels are not used")  # the right modes were not compared
+        if args.command == "score":
+            limits = json.loads((work / "limits.json").read_text(encoding="utf-8"))["limits"]
+            found = score(given, rows, judges, by_person, tuple(limits))
+            write_new(work / "decision.json", found)
+            print(json.dumps(found, ensure_ascii=False, indent=1))
     return 0
 
 
