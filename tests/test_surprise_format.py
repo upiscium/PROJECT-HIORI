@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from experiments.surprise import run
+from experiments.surprise import again, run
 from hiori.runtime.session_state import SessionState
 
 
@@ -53,3 +53,21 @@ def test_both_lines_are_needed() -> None:
 def test_a_first_token_that_joined_the_space_is_scored() -> None:
     assert run.same_start([2, 7, 9], [2, 7, 30, 31]) == 2
     assert run.same_start([2, 7], [2, 7, 30]) == 2
+
+
+def test_the_second_check_uses_only_fresh_lines() -> None:
+    made = again.material()
+    assert len(made["items"]) == 36 and len(made["odd"]) == 24 and all(len(i["said"]) == 4 for i in made["items"])
+    fresh = [*made["odd"], *(i["next"] for i in made["items"]), *(s for i in made["items"] for s in i["said"][::2])]
+    old = {*run.odd_lines(), *(i["next"] for i in run.items()), *(s for i in run.items() for s in i["said"])}
+    assert len(set(fresh)) == len(fresh) and not old & set(fresh)
+    assert len(again.questions()) == 96
+
+
+def test_the_second_check_recommends_only_when_both_lines_are_reached() -> None:
+    def rows(odd: float) -> list[dict[str, Any]]:
+        return [{"kind": k, "number": n, "mark": m, "loss": loss + n / 1000} for m in (False, True)
+                for k, count, loss in (("own", 36, 1.0), ("swapped", 36, 2.0), ("odd", 24, odd if m else 3.0)) for n in range(count)]
+
+    assert again.judge(rows(2.0))["recommended"] is True
+    assert again.judge(rows(0.5))["recommended"] is False
