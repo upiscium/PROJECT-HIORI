@@ -68,33 +68,67 @@ def test_the_simple_rule() -> None:
     assert simple.choose("おはよう", "", ["左利き"]) is ResponseMode.ANSWER
 
 
-def world(asked: int, now: int, hard_asked: int = 0, hard_now: int = 0) -> dict[str, Any]:
-    """100 basic and 100 hard scenes (all "not remembered"); how many of each are right.  The simple rule is always wrong here."""
+def world(basic_asked: int, basic_now: int, rare_asked: int, rare_now: int, plain_asked: int = 100, plain_now: int = 100) -> dict[str, Any]:
+    """100 basic scenes, 100 hard ones not remembered and 100 hard ones to answer; how many of each are right."""
 
-    mode = ResponseMode.NOT_REMEMBERED
-    given = [scene(n, mode, group=run.BASIC if n < 100 else run.HARD) for n in range(200)]
-
-    def right(n: int, basic: int, hard: int) -> ResponseMode:
-        return mode if (n < basic if n < 100 else n - 100 < hard) else OTHER[mode]
-
-    rows = {n: row(n, right(n, asked, hard_asked)) for n in range(200)}
-    judge = {n: {"mode": right(n, now, hard_now), "invented": False, "off": False} for n in range(200)}
+    kinds = ([(run.BASIC, ResponseMode.NOT_REMEMBERED, basic_asked, basic_now), (run.HARD, ResponseMode.NOT_REMEMBERED, rare_asked, rare_now),
+              (run.HARD, ResponseMode.ANSWER, plain_asked, plain_now)])
+    given, rows, judge = [], {}, {}
+    for part, (group, mode, asked, now) in enumerate(kinds):
+        for n in range(100):
+            i = 100 * part + n
+            given.append(scene(i, mode, group=group))
+            rows[i] = row(i, mode if n < asked else OTHER[mode])
+            judge[i] = {"mode": mode if n < now else OTHER[mode], "invented": False, "off": False}
     return run.score(given, rows, [judge, judge], {}, run.DEFAULT_LIMITS)
 
 
 @pytest.mark.parametrize(("given", "verdict"), [
-    ((95, 90, 20, 10), "undecided"), ((95, 90, 50, 11), "not_needed"), ((54, 50, 54, 50), "not_needed"), ((55, 50, 50, 50), "undecided"),
-    ((65, 50, 50, 50), "confirm_with_more_scenes"), ((64, 50, 66, 50), "undecided"), ((50, 50, 67, 50), "confirm_with_more_scenes")])
+    ((99, 90, 99, 11, 100, 51), "not_needed"), ((99, 90, 99, 11, 100, 50), "confirm_with_more_scenes"), ((99, 90, 99, 10), "confirm_with_more_scenes"),
+    ((54, 50, 54, 50), "not_needed"), ((55, 50, 50, 50), "undecided"), ((50, 50, 60, 50), "undecided"),
+    ((50, 50, 84, 50), "confirm_with_more_scenes"), ((49, 50, 84, 50), "undecided"), ((90, 50, 83, 50), "undecided"),
+    ((50, 50, 34, 0, 100, 0), "confirm_with_more_scenes"), ((50, 50, 33, 0, 100, 0), "undecided")])  # always answering gives 50
 def test_the_lines(given: tuple[int, ...], verdict: str) -> None:
     assert world(*given)["verdict"] == verdict
 
 
-def test_more_needless_questions_block_the_second_line() -> None:
-    given = [scene(n, ResponseMode.NOT_REMEMBERED) for n in range(90)] + [scene(n, ResponseMode.ANSWER) for n in range(90, 100)]
-    rows = {n: row(n, ResponseMode.NOT_REMEMBERED if n < 90 else ResponseMode.ASK_BACK if n == 99 else ResponseMode.ANSWER) for n in range(100)}
-    judge = {n: {"mode": ResponseMode.ANSWER, "invented": False, "off": False} for n in range(100)}
+def hard_world(limits: run.Limits, liked: list[list[float]], judges: list[ResponseMode]) -> dict[str, Any]:
+    given = ([scene(n, ResponseMode.NOT_REMEMBERED, group=run.HARD) for n in range(10)] + [scene(n, ResponseMode.ANSWER, group=run.HARD) for n in range(10, 20)]
+             + [scene(20, ResponseMode.ANSWER)])
+    rows = {n: {**row(n, ResponseMode.ANSWER), **({"readings": liked} if n < 10 else {})} for n in range(21)}
+    judged = [{n: {"mode": mode if n < 10 else ResponseMode.ANSWER, "invented": False, "off": False} for n in range(21)} for mode in judges]
+    return run.score(given, rows, judged, {}, limits)
+
+
+def test_limits_that_do_not_fit_the_hard_scenes_are_told_apart_from_no_gain() -> None:
+    weak = [[0.40 if mode is ResponseMode.NOT_REMEMBERED else 0.20 for mode in order] for order in ORDERS]
+    found = hard_world(run.DEFAULT_LIMITS, weak, [ResponseMode.ANSWER] * 2)
+    assert found["share"]["hard"]["asked"] == 50 and found["hard_kindest"]["share"] == 100
+    assert found["verdict"] == "undecided" and found["lines"]["now"]["only_the_limits_missed"]
+
+
+def test_a_line_must_hold_however_an_unseen_split_is_counted() -> None:
+    found = hard_world(run.DEFAULT_LIMITS, readings(ResponseMode.NOT_REMEMBERED), [ResponseMode.NOT_REMEMBERED, ResponseMode.ANSWER])
+    assert found["lines"]["now"]["no_gain"] and found["lines"]["now_at_least"]["large_gain"]
+    assert found["verdict"] == "undecided" and found["split_not_seen"] == 10
+
+
+def test_the_person_sees_three_of_each_mode() -> None:
+    modes = [ResponseMode.ANSWER] * 80 + [ResponseMode.ASK_BACK] * 9 + [ResponseMode.LEAVE_OPEN] * 9 + [ResponseMode.NOT_REMEMBERED] * 2
+    judge = {n: {"mode": m} for n, m in enumerate(modes)}
+    split, agreed = run.to_check([judge, judge])
+    count = {m: sum(judge[i]["mode"] is m for i in agreed) for m in MODES}
+    assert split == [] and len(set(agreed)) == 12 and count[ResponseMode.NOT_REMEMBERED] == 2 and all(n >= 3 for m, n in count.items() if m is not ResponseMode.NOT_REMEMBERED)
+
+
+@pytest.mark.parametrize(("asks_back", "verdict"), [(0, "confirm_with_more_scenes"), (1, "undecided")])
+def test_more_needless_questions_block_the_second_line(asks_back: int, verdict: str) -> None:
+    given = ([scene(n, ResponseMode.NOT_REMEMBERED, group=run.HARD) for n in range(10)] + [scene(n, ResponseMode.ANSWER, group=run.HARD) for n in range(10, 60)]
+             + [scene(60, ResponseMode.ANSWER)])
+    rows = {n: row(n, ResponseMode.NOT_REMEMBERED if n < 10 else ResponseMode.ASK_BACK if n < 10 + asks_back else ResponseMode.ANSWER) for n in range(61)}
+    judge = {n: {"mode": ResponseMode.ANSWER, "invented": False, "off": False} for n in range(61)}
     found = run.score(given, rows, [judge, judge], {}, run.DEFAULT_LIMITS)
-    assert found["ahead"]["basic"] > 15 and found["needless"] == {"asked": 1, "simple": 0, "now": 0} and found["verdict"] == "undecided"
+    assert found["lines"]["now"]["gain"]["hard"] > 17 and found["needless"]["asked"] == asks_back and found["verdict"] == verdict
 
 
 def test_a_split_counts_for_today_unless_a_person_looked() -> None:
@@ -103,6 +137,7 @@ def test_a_split_counts_for_today_unless_a_person_looked() -> None:
     one, two = ({n: {"mode": m, "invented": False, "off": False} for n in (1, 2)} for m in (ResponseMode.ANSWER, ResponseMode.ASK_BACK))
     found = run.score(given, rows, [one, two], {2: ResponseMode.ASK_BACK}, run.DEFAULT_LIMITS)
     assert found["share"]["basic"]["now"] == 50 and found["share"]["basic"]["now_at_least"] == 0
+    assert found["needless"]["now"] == 1 and found["needless"]["now_at_least"] == 2
 
 
 class Model:

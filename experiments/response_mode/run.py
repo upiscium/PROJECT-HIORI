@@ -39,8 +39,9 @@ LABELS = {"答える": ResponseMode.ANSWER, "聞き返す": ResponseMode.ASK_BAC
           "今は決めない": ResponseMode.LEAVE_OPEN}
 SHOWN = ("when", "context", "history", "memory", "utterance")  # all that the model, the judges and the person may see of a scene
 SPLIT_CHECKS, AGREED_CHECKS, AGREED_NEEDED = 8, 12, 10
-# the lines, from spec.txt; percentage points
-ENOUGH_BASIC, ENOUGH_HARD, NO_GAIN, GAIN_BASIC, GAIN_HARD = 90, 11, 5, 15, 17
+CHECKS_PER_MODE = 3
+# the lines, from spec.txt (2nd edition): percent, scenes of 13, scenes of 57, and two gains in points
+ENOUGH_BASIC, ENOUGH_RARE, ENOUGH_ANSWERS, NO_GAIN, GAIN_HARD = 90, 11, 51, 5, 17
 Scene = dict[str, Any]
 Limits = tuple[float, float, float, int]  # mass, probability, margin, agreeing orders: as in the rule of #624
 DEFAULT_LIMITS: Limits = (rule.MIN_MASS, rule.MIN_PROBABILITY, rule.MIN_MARGIN, rule.MIN_AGREEING)
@@ -150,7 +151,7 @@ def load_real(where: ModelOverride) -> tuple[Any, Callable[[int], None]]:
 
 
 def fingerprint(cases: Path) -> str:
-    files = [cases, *(HERE / name for name in ("PLAN.md", "run.py", "simple.py")), Path(rule.__file__)]
+    files = [cases, *(HERE / name for name in ("PLAN.md", "JUDGE.md", "run.py", "simple.py")), Path(rule.__file__)]
     return hashlib.sha256(b"\0".join(p.read_bytes() for p in files)).hexdigest()[:8]
 
 
@@ -292,12 +293,18 @@ def judged(work: Path) -> list[dict[int, dict[str, Any]]]:
 
 
 def to_check(judges: Sequence[dict[int, dict[str, Any]]]) -> tuple[list[int], list[int]]:
-    """Up to eight replies the judges split on, and twelve they agree on."""
+    """Up to eight replies the judges split on, and twelve they agree on: three of each mode, the rest at random."""
 
     chance = random.Random("person")
     split = sorted(i for i in judges[0] if judges[0][i]["mode"] is not judges[1][i]["mode"])
     agreed = sorted(set(judges[0]) - set(split))
-    return chance.sample(split, min(SPLIT_CHECKS, len(split))), chance.sample(agreed, min(AGREED_CHECKS, len(agreed)))
+    taken: list[int] = []
+    for mode in MODES:
+        of_mode = [i for i in agreed if judges[0][i]["mode"] is mode]
+        taken += chance.sample(of_mode, min(CHECKS_PER_MODE, len(of_mode)))
+    rest = [i for i in agreed if i not in taken]
+    taken += chance.sample(rest, min(AGREED_CHECKS - len(taken), len(rest)))
+    return chance.sample(split, min(SPLIT_CHECKS, len(split))), taken
 
 
 def check(work: Path, given: Sequence[Scene], rows: dict[int, dict[str, Any]]) -> None:
@@ -335,7 +342,8 @@ def points(right: int, of: int) -> float:
 
 def score(given: Sequence[Scene], rows: dict[int, dict[str, Any]], judges: Sequence[dict[int, dict[str, Any]]], by_person: dict[int, ResponseMode],
           limits: Limits) -> dict[str, Any]:
-    """The lines of PLAN.md, from the top; the first that holds is the verdict."""
+    """The lines of PLAN.md, from the top; the first that holds is the verdict.  Where the judges split and no person looked, today's
+    reply is counted twice over: in its favour ("now") and against it ("now_at_least"); a line holds only if it holds both times."""
 
     scored = [s for s in given if s["split"] == SCORED]
     right = {s["id"]: right_mode(s) for s in scored}
@@ -346,30 +354,49 @@ def score(given: Sequence[Scene], rows: dict[int, dict[str, Any]], judges: Seque
         return {by_person[i]} if i in by_person else {judge[i]["mode"] for judge in judges}
 
     good = {"asked": {i for i in right if asked[i] is right[i]}, "simple": {i for i in right if plain[i] is right[i]},
-            "now": {i for i in right if right[i] in modes_now(i)}, "now_at_least": {i for i in right if modes_now(i) == {right[i]}}}
+            "now": {i for i in right if right[i] in modes_now(i)}, "now_at_least": {i for i in right if modes_now(i) == {right[i]}},
+            "always_answer": {i for i in right if right[i] is ResponseMode.ANSWER}}
     basic = [s["id"] for s in scored if s["group"] == BASIC]
     hard = [s["id"] for s in scored if s["group"] == HARD and right[s["id"]] is not ResponseMode.ASK_BACK]
     rare = [i for i in hard if right[i] is not ResponseMode.ANSWER]
-    share = {part: {who: points(len(ids & set(members)), len(members)) for who, ids in good.items()} for part, members in (("basic", basic), ("hard", hard))}
-    ahead = {part: share[part]["asked"] - max(share[part]["now"], share[part]["simple"]) for part in share}
+    plain_answers = [i for i in hard if right[i] is ResponseMode.ANSWER]
+
+    def balanced(ids: set[int]) -> float:
+        return (points(len(ids & set(rare)), len(rare)) + points(len(ids & set(plain_answers)), len(plain_answers))) / 2
+
+    share = {"basic": {who: points(len(ids & set(basic)), len(basic)) for who, ids in good.items()}, "hard": {who: balanced(ids) for who, ids in good.items()}}
+    kindest, kindest_limits = max(((balanced({i for i in hard if decide(rows[i]["readings"], found) is right[i]}), found)
+                                   for found in (limits, *itertools.product(*GRID))), key=lambda pair: pair[0])
     answers = [i for i in right if right[i] is ResponseMode.ANSWER]
-    held_back = (ResponseMode.ASK_BACK, ResponseMode.LEAVE_OPEN)
+    held_back = {ResponseMode.ASK_BACK, ResponseMode.LEAVE_OPEN}
     needless = {"asked": sum(asked[i] in held_back for i in answers), "simple": sum(plain[i] in held_back for i in answers),
-                "now": sum(modes_now(i) <= set(held_back) for i in answers)}
-    lines = {
-        "now_is_enough": share["basic"]["now"] >= ENOUGH_BASIC and len(good["now"] & set(rare)) >= ENOUGH_HARD,
-        "no_gain": all(ahead[part] < NO_GAIN for part in ahead),
-        "large_gain": (ahead["basic"] >= GAIN_BASIC or ahead["hard"] >= GAIN_HARD) and needless["asked"] <= needless["now"],
-    }
+                "now": sum(modes_now(i) <= held_back for i in answers), "now_at_least": sum(bool(modes_now(i) & held_back) for i in answers)}
+    lines: dict[str, dict[str, Any]] = {}
+    for now in ("now", "now_at_least"):
+        rival = max(share["hard"][who] for who in (now, "simple", "always_answer"))
+        gain = {"basic": share["basic"]["asked"] - share["basic"][now], "hard": share["hard"]["asked"] - rival, "hard_kindest": kindest - rival}
+        lines[now] = {
+            "gain": gain,
+            "now_is_enough": (share["basic"][now] >= ENOUGH_BASIC and len(good[now] & set(rare)) >= ENOUGH_RARE
+                              and len(good[now] & set(plain_answers)) >= ENOUGH_ANSWERS),
+            "no_gain": all(value < NO_GAIN for value in gain.values()),
+            "large_gain": gain["hard"] >= GAIN_HARD and gain["basic"] >= 0 and needless["asked"] <= needless[now],
+            "only_the_limits_missed": gain["hard"] < GAIN_HARD <= gain["hard_kindest"],
+        }
+    both = list(lines.values())
     first = [i for i in right if rule.best(rule.by_mode(ORDERS[0], rows[i]["readings"][0])) is right[i]]
     return {
-        "verdict": "not_needed" if lines["now_is_enough"] or lines["no_gain"] else "confirm_with_more_scenes" if lines["large_gain"] else "undecided",
-        "lines": lines, "share": share, "ahead": ahead, "hard_rare_right": {who: len(ids & set(rare)) for who, ids in good.items()}, "hard_rare": len(rare),
+        "verdict": ("not_needed" if all(one["now_is_enough"] or one["no_gain"] for one in both)
+                    else "confirm_with_more_scenes" if all(one["large_gain"] for one in both) else "undecided"),
+        "lines": lines, "share": share, "hard_kindest": {"share": kindest, "limits": kindest_limits},
+        "hard_rare_right": {who: len(ids & set(rare)) for who, ids in good.items()}, "hard_rare": len(rare),
+        "hard_answers_right": {who: len(ids & set(plain_answers)) for who, ids in good.items()}, "hard_answers": len(plain_answers),
         "needless": needless, "answers": len(answers), "limits": limits,
         "by_mode": {part: {m.value: {"scenes": sum(right[i] is m for i in members), **{who: sum(right[i] is m for i in ids & set(members)) for who, ids in good.items()}}
                            for m in MODES} for part, members in (("basic", basic), ("hard", [s["id"] for s in scored if s["group"] == HARD]))},
         "kept_in_every_order": points(sum(len({rule.best(rule.by_mode(o, f)) for o, f in zip(ORDERS, rows[i]["readings"], strict=True)}) == 1 for i in first), len(first)),
         "judges_agree": points(sum(judges[0][i]["mode"] is judges[1][i]["mode"] for i in right), len(right)),
+        "split_not_seen": sum(len(modes_now(i)) > 1 for i in right),
         "invented": [sum(judge[i]["invented"] for i in right) for judge in judges], "off": [sum(judge[i]["off"] for i in right) for judge in judges],
         "cut_replies": sum(rows[i]["cut"] for i in right),
         "asked_seconds": statistics.median(rows[i]["asked_seconds"] for i in right), "reply_seconds": statistics.median(rows[i]["reply_seconds"] for i in right),
