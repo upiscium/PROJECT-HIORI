@@ -78,6 +78,7 @@ int main(int argc, char ** argv) {
         if (kind == "S") {
             llama_sampler * s = llama_sampler_chain_init(llama_sampler_chain_default_params());
             llama_sampler_chain_add(s, llama_sampler_init_temp(0.7f));
+            if (getenv("TOP_K")) llama_sampler_chain_add(s, llama_sampler_init_top_k(atoi(getenv("TOP_K"))));  // the app has 64, from the model's own settings
             llama_sampler_chain_add(s, llama_sampler_init_top_p(0.95f, 1));
             llama_sampler_chain_add(s, llama_sampler_init_dist(x));
             feed(ctx, b, ids, 0, n, n - 1, [](int, const float *) {});
