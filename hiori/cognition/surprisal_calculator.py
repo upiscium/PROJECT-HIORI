@@ -157,6 +157,7 @@ class LossInvalidReason(str, Enum):
     EMPTY_TARGET = "empty_target"
     PROVIDER_ERROR = "provider_error"
     NON_FINITE_LOSS = "non_finite_loss"
+    DISABLED = "disabled"  # emotion.surprise_enabled is false: nothing was calculated
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,6 +300,12 @@ class LossCalibration:
         candidate = CalibrationEntry(key, count, mean, m2)
         self._entries[key] = candidate
         return novelty
+
+
+def loss_not_measured(model_key: str) -> LossMeasurement:
+    """The measurement of a turn while ``emotion.surprise_enabled`` is false: no model call, no calibration sample."""
+
+    return LossMeasurement(model_key, None, False, LossInvalidReason.DISABLED, None)
 
 
 class SurprisalCalculator:

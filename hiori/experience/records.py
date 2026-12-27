@@ -63,6 +63,7 @@ class ExperienceMeasurementInvalidReason(str, Enum):
     EMPTY_TARGET = "empty_target"
     PROVIDER_ERROR = "provider_error"
     NON_FINITE_LOSS = "non_finite_loss"
+    DISABLED = "disabled"
 
 
 class ExperienceAppraisalReasonCode(str, Enum):

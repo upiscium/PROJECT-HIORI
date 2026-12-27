@@ -202,6 +202,7 @@ class SleepCycleManager:
             summarised=self._summarised_episode_ids(),
             rule=sleep.selection,
             limit=2 * sleep.ranked_max_episodes if sleep.selection == "ranked" else sleep.max_episodes_per_cycle,
+            newest_first=not self.settings.emotion.surprise_enabled,
         )
 
     def _learning_episodes(self) -> list[EpisodicMemoryRecord]:
