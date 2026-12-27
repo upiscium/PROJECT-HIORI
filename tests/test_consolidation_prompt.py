@@ -24,6 +24,13 @@ def test_a_line_inside_one_side_cannot_pass_for_the_other_speaker() -> None:
     assert "玄米" in build_consolidation_prompt(_turn("玄米"))  # readable, not \\u escapes
 
 
+def test_a_turn_without_japanese_is_asked_about_in_english() -> None:
+    english = build_consolidation_prompt(_turn("I moved it to Friday.", "Good to know."))
+    assert english.isascii() and english.endswith('User: "I moved it to Friday."\nAssistant: "Good to know."')
+    for turn in (_turn("OK", "では、明日の朝に。"), _turn("Pythonのエラーが出た。", "OK"), _turn("123", "456")):
+        assert "\nユーザー: " in build_consolidation_prompt(turn)
+
+
 @pytest.mark.parametrize(
     ("user", "reply", "summary", "wrong"),
     [
