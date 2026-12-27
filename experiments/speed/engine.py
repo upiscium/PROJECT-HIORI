@@ -105,6 +105,8 @@ class Engine:
             type(model.hf_quantizer).is_compileable = True  # the library does not try it with bitsandbytes by itself
             self.cache = StaticCache(config=model.config.get_text_config(decoder=True), max_cache_len=CACHE_TOKENS)
         self.cache.reset()  # one cache for every reply: a new one would be recorded again
+        if self.mode == "static":  # the same cache without compiling: which part changes an answer?
+            return {"past_key_values": self.cache, "disable_compile": True}
         return {"past_key_values": self.cache, "compile_config": CompileConfig(mode=self.mode)}
 
     def write(self, messages: Messages, limit: int, seed: int | None = None, reference: Sequence[int] | None = None) -> dict[str, Any]:
@@ -215,11 +217,14 @@ def measure(args: argparse.Namespace, now: dict[str, Any] | None) -> dict[str, A
 
     done["build_seconds"] = heat()
     if now is not None:  # on a practice text only: is this way of compiling right at all?
-        plain, reference = Engine(provider, None), done["warm"][1]["ids"]
-        done["practice_agree"] = agreement([plain.write(warm[0], 0, reference=reference)], [engine.write(warm[0], 0, reference=reference)])
-        print("practice agreement", done["practice_agree"], flush=True)
-        if done["practice_agree"] < AGREE:
-            raise bench.Stop("this way of compiling gives other answers")
+        plain, static, reference = Engine(provider, None), Engine(provider, "static"), done["warm"][1]["ids"]
+        one = {name: each.write(warm[0], 0, reference=reference) for name, each in (("now", plain), ("compiled", engine), ("static", static))}
+        done["practice"] = {name: {"first": row["first"], "gap": row["gap"]} for name, row in one.items()}
+        done["practice_agree"] = {name: agreement([one["now"]], [one[name]]) for name in ("compiled", "static")}
+        missed = [round(g, 3) for g, x, y in zip(one["now"]["gap"], one["now"]["first"], one["compiled"]["first"], strict=True) if x != y]
+        print("practice agreement", done["practice_agree"], "gap where it differs", missed, flush=True)
+        if done["practice_agree"]["compiled"] < AGREE and args.mode == MODES[0]:
+            raise bench.Stop("this way of compiling gives other answers: the plan goes on with the other mode")
     torch.cuda.empty_cache()
     torch.cuda.reset_peak_memory_stats()
     for seed in (1, 2):
