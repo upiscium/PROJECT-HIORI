@@ -50,7 +50,7 @@ int main(int argc, char ** argv) {
     ggml_backend_load_all();
     llama_backend_init();
     if (!ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU)) die("no GPU");
-    auto mp = llama_model_default_params(); mp.n_gpu_layers = 999;
+    auto mp = llama_model_default_params(); mp.n_gpu_layers = getenv("LAYERS") ? atoi(getenv("LAYERS")) : 999;  // LAYERS: for a model that does not fit
     llama_model * model = llama_model_load_from_file(argv[1], mp);
     if (!model) die("the model did not load");
     auto cp = llama_context_default_params(); cp.n_ctx = CTX; cp.n_batch = BATCH; cp.n_ubatch = 512;
