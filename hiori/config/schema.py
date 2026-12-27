@@ -119,6 +119,15 @@ class ProjectSettings(StrictBaseModel):
     environment: str
 
 
+class LlamaServerSettings(StrictBaseModel):
+    """Where the llama.cpp server is and how it was started; read only with ``model.engine: llama_server``."""
+
+    socket_path: str = Field(default="/run/hiori-llama/llama.sock", pattern=r"^/.+\.sock$", max_length=100)
+    # The context size the server was started with (``--ctx-size``): input and reply together.
+    context_tokens: StrictInt = Field(default=8192, ge=1024, le=1_048_576)
+    timeout_seconds: float = Field(default=60.0, gt=0.0, le=600.0)
+
+
 class ModelSettings(StrictBaseModel):
     primary_id: str = Field(min_length=1)
     fallback_id: str = Field(min_length=1)
@@ -129,6 +138,11 @@ class ModelSettings(StrictBaseModel):
     # R22d (#532): the pinned 40-hex revision of ``primary_id`` that serves.  When set, the model and processor load at
     # exactly this revision and an ACTIVE adapter (trained on that revision) may be attached; when unset no adapter is.
     revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+    # What runs the model of ``provider: transformers``: this process, or a llama.cpp server on the same machine.
+    # ``provider`` itself must stay as it is (stored calibration belongs to its name).  An engine is never switched by
+    # itself: when the server does not answer, the turn fails.
+    engine: Literal["transformers", "llama_server"] = "transformers"
+    llama_server: LlamaServerSettings = Field(default_factory=LlamaServerSettings)
 
 
 class GenerationSettings(StrictBaseModel):
@@ -918,6 +932,30 @@ class Settings(StrictBaseModel):
     @model_validator(mode="after")
     def validate_approval_binding(self) -> "Settings":
         require_approval_binding(self.api.host, self.r18)
+        return self
+
+    @model_validator(mode="after")
+    def validate_model_engine(self) -> "Settings":
+        if self.model.engine != "llama_server":
+            return self
+        if self.model.provider.lower() != "transformers":
+            raise ValueError("model.engine='llama_server' requires model.provider='transformers'")
+        if self.model.revision is None:
+            raise ValueError("model.engine='llama_server' requires model.revision (the server is checked against it)")
+        if self.emotion.surprise_enabled:
+            raise ValueError(
+                "model.engine='llama_server' requires emotion.surprise_enabled to be false "
+                "(the server cannot calculate the loss of a given text)"
+            )
+        room = self.model.llama_server.context_tokens - self.generation.max_new_tokens
+        if room <= 0:
+            raise ValueError("generation.max_new_tokens must be smaller than model.llama_server.context_tokens")
+        limit = self.prompt_composition.max_input_tokens
+        if self.prompt_composition.mode != "legacy" and (limit is None or limit > room):
+            raise ValueError(
+                "model.engine='llama_server' requires prompt_composition.max_input_tokens, at most "
+                f"{room} (context_tokens minus max_new_tokens)"
+            )
         return self
 
     @model_validator(mode="after")
