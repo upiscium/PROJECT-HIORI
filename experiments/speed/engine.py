@@ -243,7 +243,10 @@ def pearson(left: Sequence[float], right: Sequence[float]) -> float:
 
 
 def spearman(left: Sequence[float], right: Sequence[float]) -> float:
-    return statistics.correlation(left, right, method="ranked")
+    def ranks(values: Sequence[float]) -> list[float]:  # ``method="ranked"`` needs Python 3.12; CI runs 3.11
+        return [sum(v < x for v in values) + (sum(v == x for v in values) + 1) / 2 for x in values]
+
+    return pearson(ranks(left), ranks(right))
 
 
 def judge_llama(today: dict[str, Any], speed: Sequence[dict[str, Any]], loss: Sequence[float], loss_lora: Sequence[float]) -> dict[str, Any]:
