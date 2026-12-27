@@ -1,4 +1,4 @@
-"""``python -m experiments.speed.engine inputs|now|compiled|judge --work DIR``: does compiling the step per token make replies faster?
+"""``python -m experiments.speed.engine inputs|now|compiled|judge|base|judge-llama --work DIR``: does compiling the step per token make replies faster?
 
 Rules: ENGINE_PLAN.md.  ``inputs`` and ``judge`` need no model.
 """
@@ -141,7 +141,7 @@ class Engine:
         }
 
 
-def add_random_lora(provider: Any) -> None:
+def add_random_lora(provider: Any, std: float = 2e-3) -> None:
     import torch
     from peft import LoraConfig, get_peft_model
 
@@ -153,7 +153,7 @@ def add_random_lora(provider: Any) -> None:
     with torch.no_grad():
         for name, weight in provider.model.named_parameters():
             if "lora_B" in name:
-                weight.normal_(std=2e-3)
+                weight.normal_(std=std)
     provider.model.eval()
 
 
@@ -187,6 +187,77 @@ def judge(now: dict[str, Any], compiled: dict[str, Any]) -> dict[str, Any]:
         "memory": compiled["peak_reserved_gib"] - now["peak_reserved_gib"] <= MORE_GIB,
         "building": compiled["build_seconds"] <= BUILD_SECONDS and found["builds_in_scenes"] == 0,
     }
+    found["passed"] = all(found["lines"].values())
+    return found
+
+
+# trial 2: llama.cpp
+
+
+def loss_items() -> list[tuple[str, str]]:
+    """Twelve made-up conversations, each with the next real line and with a line that does not belong there."""
+
+    odd = ("量子化した行列の固有値を求めよ。", "本船はただいま赤道を通過した。", "被告人を懲役三年に処する。", "ペンギンの株価が三倍になった。",
+           "この定理の証明は読者に任せる。", "The invoice was attached twice.", "将軍は橋を焼けと命じた。", "酸素の沸点はマイナス百八十三度である。",
+           "右の歯車を左に四回まわす。", "月の裏側で会議が始まる。", "第七条を次のように改める。", "鯨が図書館の本を返しに来た。")
+    made = []
+    for number in range(12):
+        said = bench.SAID[: number + 2]
+        context = "\n".join(f"User: {line}\nAssistant: そうなんですね。もう少し聞かせてください。" for line in said)
+        made += [(context, bench.SAID[number + 2]), (context, odd[number])]
+    return made
+
+
+def base(args: argparse.Namespace) -> dict[str, Any]:
+    """Today's losses with and without a stronger random LoRA (which is saved), and the jobs for llama.cpp."""
+
+    provider = bench.load(ModelOverride(provider="transformers", model_id=bench.MODEL_ID, revision=args.model_revision, hf_home=args.hf_home), None).provider
+    items = loss_items()
+    seen: list[Messages] = read(args.work / "inputs.json")
+    replies = read(args.work / "now.json")["replies"]
+    chats = [provider._chat_inputs([{"role": m["role"], "content": [{"type": "text", "text": m["content"]}]} for m in messages])["input_ids"][0].tolist()
+             for messages in seen[1::2][:SCENES]]
+
+    def line(*parts: Any) -> str:
+        return " ".join(str(p) for p in parts)
+
+    speed = [line("S", 5, 60, len(chats[0]), *chats[0])]  # a warm-up, not counted
+    speed += [line("S", seed, REPLY_TOKENS, len(ids), *ids) for seed in (1, 2) for ids in chats]
+    same = [line("F", len(ids), len(ids) + len(r["ids"][:FORCED_TOKENS]), *ids, *r["ids"][:FORCED_TOKENS])
+            for ids, r in zip(chats, replies[:SCENES], strict=True)]
+    loss = []
+    for context, target in items:
+        full = provider._tokenize(context + target)["input_ids"][0].tolist()
+        loss.append(line("L", provider._tokenize(context)["input_ids"].shape[1], len(full), *full))
+    for name, lines in (("speed", speed), ("same", same), ("loss", loss)):
+        with os.fdopen(os.open(args.work / f"{name}.jobs", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as handle:
+            handle.write("\n".join(lines) + "\n")
+    found = {"loss": [bench.loss_of_the_end(provider, *item) for item in items]}
+    add_random_lora(provider, std=1e-2)
+    provider.model.save_pretrained(str(args.work / "lora"))
+    return {**found, "loss_lora": [bench.loss_of_the_end(provider, *item) for item in items]}
+
+
+def pearson(left: Sequence[float], right: Sequence[float]) -> float:
+    return statistics.correlation(left, right)
+
+
+def spearman(left: Sequence[float], right: Sequence[float]) -> float:
+    return statistics.correlation(left, right, method="ranked")
+
+
+def judge_llama(today: dict[str, Any], speed: Sequence[dict[str, Any]], loss: Sequence[float], loss_lora: Sequence[float]) -> dict[str, Any]:
+    fast = statistics.median(r["per_second"] for r in speed if r["per_second"] is not None)
+    mine = [b - a for a, b in zip(today["loss"], today["loss_lora"], strict=True)]
+    theirs = [b - a for a, b in zip(loss, loss_lora, strict=True)]
+    clear = [(a, b) for a, b in zip(mine, theirs, strict=True) if abs(a) >= 0.05]
+    way = sum((a > 0) == (b > 0) for a, b in clear) / len(clear) if clear else 0.0
+    found: dict[str, Any] = {
+        "per_second": fast, "reply_seconds": statistics.median(r["seconds"] for r in speed), "tokens": statistics.median(r["tokens"] for r in speed),
+        "first_seconds": statistics.median(r["first_seconds"] for r in speed), "loss_rank": spearman(today["loss"], loss),
+        "loss_shift": statistics.fmean(b - a for a, b in zip(today["loss"], loss, strict=True)),
+        "lora_correlation": pearson(mine, theirs), "lora_same_way": way, "lora_clear": len(clear)}
+    found["lines"] = {"fast": fast >= FAST, "loss": found["loss_rank"] >= 0.95, "lora": found["lora_correlation"] >= 0.9 and way >= 0.9}
     found["passed"] = all(found["lines"].values())
     return found
 
@@ -248,7 +319,7 @@ def measure(args: argparse.Namespace, now: dict[str, Any] | None) -> dict[str, A
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m experiments.speed.engine")
-    parser.add_argument("command", choices=("inputs", "now", "compiled", "judge"))
+    parser.add_argument("command", choices=("inputs", "now", "compiled", "judge", "base", "judge-llama"))
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--hf-home", type=Path)
     parser.add_argument("--model-revision")
@@ -261,6 +332,16 @@ def main(argv: list[str] | None = None) -> int:
         bench.part_a(recorder, work / "app")
         bench.write_new(work / "inputs.json", recorder.seen)
         print(len(recorder.seen), "inputs")
+    elif args.command == "base":
+        bench.write_new(args.work / "base.json", base(args))
+    elif args.command == "judge-llama":
+        def rows(name: str) -> list[dict[str, Any]]:
+            return [json.loads(line) for line in (args.work / f"llama-{name}.jsonl").read_text(encoding="utf-8").splitlines()]
+
+        found = judge_llama(read(args.work / "base.json"), rows("speed")[1:], [r["loss"] for r in rows("loss")], [r["loss"] for r in rows("loss-lora")])
+        found["same_first_choice"] = agreement(read(args.work / "now.json")["forced"][0], rows("same"))
+        bench.write_new(args.work / "judged-llama.json", found)
+        print(json.dumps(found, indent=1))
     elif args.command == "judge":
         found = judge(read(args.work / "now.json"), read(args.work / "compiled.json"))
         bench.write_new(args.work / "judged.json", found)

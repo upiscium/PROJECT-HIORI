@@ -44,3 +44,19 @@ def test_all_lines_must_hold() -> None:
     other = [*same[:-3], 0, 0, 0]
     assert not engine.judge(now, run(41.0, other, lora, 9.9))["lines"]["same"]
     assert not engine.judge(now, run(41.0, same, [*lora[:-3], 0, 0, 0], 9.9))["lines"]["same"]
+
+
+def test_the_loss_items_come_in_pairs_of_one_conversation() -> None:
+    items = engine.loss_items()
+    assert len(items) == len(set(items)) == 24
+    assert all(a[0] == b[0] and a[1] != b[1] for a, b in zip(items[::2], items[1::2], strict=True))
+
+
+def test_llama_needs_speed_the_same_order_and_the_same_direction() -> None:
+    today = {"loss": [1.0, 2.0, 3.0, 4.0], "loss_lora": [1.5, 1.8, 3.4, 3.7]}
+    fast = [{"per_second": 60.0, "seconds": 1.0, "tokens": 40, "first_seconds": 0.2}]
+    shifted, lora = [1.3, 2.3, 3.3, 4.3], [1.8, 2.1, 3.7, 4.0]
+    assert engine.judge_llama(today, fast, shifted, lora)["passed"]
+    assert not engine.judge_llama(today, [{**fast[0], "per_second": 39.0}], shifted, lora)["passed"]
+    assert not engine.judge_llama(today, fast, [2.3, 1.3, 3.3, 4.3], lora)["lines"]["loss"]
+    assert not engine.judge_llama(today, fast, shifted, [1.0, 2.5, 3.0, 4.6])["lines"]["lora"]
