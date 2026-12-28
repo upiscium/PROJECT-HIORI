@@ -109,6 +109,11 @@ def _fault(session: S0Session) -> tuple[Path, dict[str, Any], str]:
     return arm_open_transaction(session.subject.resolved_settings())
 
 
+# The last Journal line of a subject that is not processing an event: the end of one,
+# or of the WAL rollover or Journal rotation that may follow it.
+_BETWEEN_EVENTS = ("completed", "failed", "wal_generation_rolled_completed", "checkpoint")
+
+
 def _kill_between_events(session: S0Session) -> None:
     """SIGKILL while no event is being processed: the fault is a new event, which
     the Journal refuses while another one is open (a Wake tick runs every second).
@@ -122,7 +127,7 @@ def _kill_between_events(session: S0Session) -> None:
         os.killpg(group, signal.SIGSTOP)
         time.sleep(0.05)  # a write in progress ends before the group is still
         last = journal.read_bytes().rsplit(b"\n", 2)
-        if last[-1] == b"" and json.loads(last[-2])["lifecycle"] == "completed":
+        if last[-1] == b"" and json.loads(last[-2])["lifecycle"] in _BETWEEN_EVENTS:
             session.kill()  # a real SIGKILL of the process group
             return
         os.killpg(group, signal.SIGCONT)
