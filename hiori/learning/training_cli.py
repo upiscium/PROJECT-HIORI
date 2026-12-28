@@ -276,6 +276,9 @@ def _summary(job: TrainingJob, paths: Paths) -> str:
                 text += "\n  (fixture backend: nothing was trained, and import will refuse it)"
             text += (f"\n  backend {result.backend}, steps {result.steps_done}, loss {result.first_loss:.4f} -> {result.last_loss:.4f}, "
                      f"validation {result.validation_before} -> {result.validation_after}, peak VRAM {peak}, {result.seconds:.0f} s")
+            if result.left_out_train or result.left_out_validation:
+                text += (f"\n  not trained on, the reply was too long: {result.left_out_train} training and "
+                         f"{result.left_out_validation} validation rows")
         except (BundleRefusal, ResultRefusal) as refusal:
             text += f"\n  the result does not validate ({refusal.code}); import will refuse it"
     return text

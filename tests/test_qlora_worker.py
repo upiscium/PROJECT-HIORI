@@ -5,6 +5,7 @@ it cannot run.  Real child processes are used for the end-to-end tests."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -389,3 +390,103 @@ def test_a_reply_the_template_would_change_is_refused_not_trained_in_another_for
         worker._encode(Stripping(), {"input": "a", "output": "<|channel>thought secret<channel|>visible"}, 2048)  # noqa: SLF001
     assert caught.value.code == "ANSWER_ALTERED"
     worker._encode(Stripping(), {"input": "a", "output": "  spaced  reply "}, 2048)  # noqa: SLF001 - whitespace alone is fine
+
+
+# ----------------------------------------------------------------- vocabulary scores for the answer only
+
+# Decided before the first run, relative.  float64: rounding only.  float32: the order of the sums may differ.
+# transformers makes its loss in float32 whatever the model is in, so the float64 case makes the same loss in float64.
+TOLERANCE = {"float64": 1e-10, "float32": 1e-4}
+
+
+def _loss_in_float64(logits: Any, labels: Any, vocab_size: int, **_kw: Any) -> Any:
+    import torch
+
+    return torch.nn.functional.cross_entropy(logits.double()[0, :-1], labels[0, 1:], ignore_index=-100)
+
+
+def _tiny_model(dtype: Any) -> Any:
+    """The production model's own class with random weights: two layers and 300 words."""
+
+    torch = pytest.importorskip("torch")
+    from transformers import Gemma4UnifiedConfig, Gemma4UnifiedForConditionalGeneration
+
+    torch.manual_seed(0)
+    config = Gemma4UnifiedConfig(
+        text_config={
+            "vocab_size": 300, "hidden_size": 32, "intermediate_size": 64, "num_hidden_layers": 2, "num_attention_heads": 2,
+            "num_key_value_heads": 1, "head_dim": 16, "layer_types": ["sliding_attention", "full_attention"],
+            "final_logit_softcapping": 30.0, "pad_token_id": 0, "bos_token_id": 1, "eos_token_id": 2,
+        },
+    )
+    return Gemma4UnifiedForConditionalGeneration(config).to(dtype)
+
+
+@pytest.mark.parametrize("dtype", ["float64", "float32"])
+@pytest.mark.parametrize("prompt,answer", [(40, 1), (40, 12), (3, 60)])
+def test_scores_for_the_answer_only_give_the_same_loss_and_gradients(dtype: str, prompt: int, answer: int) -> None:
+    torch = pytest.importorskip("torch")
+    from peft import LoraConfig, get_peft_model
+
+    model = _tiny_model(getattr(torch, dtype))
+    if dtype == "float64":
+        model.loss_function = _loss_in_float64
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})  # as the worker does
+    model.enable_input_require_grads()
+    model = get_peft_model(model, LoraConfig(r=4, lora_dropout=0.0, target_modules=["q_proj", "v_proj", "down_proj"], task_type="CAUSAL_LM"))
+    model.train()
+    for name, parameter in model.named_parameters():
+        if "lora_B" in name:  # zero at the start, which would make half of the gradients zero
+            torch.nn.init.normal_(parameter, std=0.1)
+    ids = torch.randint(3, 300, (1, prompt + answer))
+    labels = ids.clone()
+    labels[:, :prompt] = -100
+    item = {"input_ids": ids, "labels": labels, "attention_mask": torch.ones_like(ids)}
+
+    def measure(batch: Any) -> tuple[Any, float, dict[str, Any]]:
+        model.zero_grad(set_to_none=True)
+        out = model(**batch)
+        out.loss.backward()
+        return out.logits, float(out.loss.detach()), {n: p.grad.clone() for n, p in model.named_parameters() if p.grad is not None}
+
+    before_scores, before, before_grads = measure(item)
+    after_scores, after, after_grads = measure(worker._batch(item, "cpu"))  # noqa: SLF001
+    assert before_scores.shape[1] == prompt + answer and after_scores.shape[1] == answer + 1  # fewer scores were really made
+    allowed = TOLERANCE[dtype]
+    assert abs(after - before) <= allowed * abs(before)
+    assert set(before_grads) == set(after_grads) and len(before_grads) >= 8
+    for name, wanted in before_grads.items():
+        largest = float(wanted.abs().max())
+        assert largest > 0, name
+        assert float((after_grads[name] - wanted).abs().max()) <= allowed * largest, name
+
+
+def test_a_row_with_a_too_long_answer_is_left_out_and_counted_never_cut() -> None:
+    limit = worker.MAX_ANSWER_TOKENS
+    fits = {"input": "a", "output": "b" * (limit - 2)}  # the end of turn is two tokens of this processor
+    long = {"input": "a", "output": "b" * (limit - 1)}
+    kept, left_out = worker._encode_all(FakeProcessor(), [fits, long, fits], 2048, "NO_TRAINING_ROWS")  # noqa: SLF001
+    assert len(kept) == 2 and left_out == 1
+    assert int((kept[0]["labels"] != -100).sum()) == limit
+    assert worker._encode(FakeProcessor(), long, 100) is None  # noqa: SLF001 - also where the length limit would have cut it
+    assert worker._encode_all(FakeProcessor(), [], 2048, "NO_VALIDATION_ROWS") == ([], 0)  # noqa: SLF001
+    for code in ("NO_TRAINING_ROWS", "NO_VALIDATION_ROWS"):
+        with pytest.raises(worker.WorkerRefusal) as caught:
+            worker._encode_all(FakeProcessor(), [long], 2048, code)  # noqa: SLF001
+        assert caught.value.code == code
+
+
+def test_the_result_says_how_many_rows_were_left_out(tmp_path: Path) -> None:
+    bundle, manifest = make_bundle(tmp_path / "bundles")
+    assert manifest["counts"]["validation"] == 1
+
+    class LeavesOut(worker.FixtureBackend):
+        def train(self, *args: Any, **kwargs: Any) -> Any:
+            return replace(super().train(*args, **kwargs), left_out_train=3)
+
+    job = tmp_path / "job"
+    job.mkdir()
+    name = "job-" + "7" * 32
+    assert run_worker(job, "--bundle", str(bundle), "--job-id", name, "--backend", "fixture", backends={"fixture": LeavesOut()}) == 0
+    result = validate_result(job / "result.json", job / "adapter", job_id=name, bundle_manifest=manifest, allow_fixture=True)
+    assert (result.left_out_train, result.left_out_validation) == (3, 0)

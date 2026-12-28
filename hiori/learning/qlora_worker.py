@@ -31,6 +31,9 @@ Backends:
   multi-turn paths (``generate_chat`` / ``generate_messages``); an adapter trained here is a single-turn adapter.
   Rows whose reply the template would change (empty after trimming, a thought-channel tag) are refused
   (``ANSWER_ALTERED``) rather than trained on in a different form.
+  Memory: vocabulary scores (262,144 numbers for one token) are made for the answer only, which gives the same loss and
+  gradients (``_answer_only``), and a row whose answer has more than ``MAX_ANSWER_TOKENS`` tokens is left out.  How many
+  were left out is in the result.
 * ``fixture``: trains nothing and writes a tiny stand-in adapter, marked ``"backend": "fixture"`` in the result, which
   ``validate_result`` refuses unless the caller opts in.  It exists to test the runner, the result and the import.
 
@@ -63,6 +66,7 @@ EXIT_FAILED: Final = 1
 EXIT_REFUSED: Final = 2
 EXIT_SIGNALLED: Final = 143
 MAX_SEQ_DEFAULT: Final = 2048
+MAX_ANSWER_TOKENS: Final = 512  # the end of turn included; a longer answer needs more memory than there is beside the replies
 ADAPTER_DIR: Final = "adapter"
 RESULT_FILE: Final = "result.json"
 
@@ -88,6 +92,8 @@ class TrainOutcome:
     validation_after: float | None
     peak_allocated_bytes: int | None
     peak_reserved_bytes: int | None
+    left_out_train: int = 0  # rows whose answer was too long to train on
+    left_out_validation: int = 0
 
 
 class Backend(Protocol):
@@ -221,8 +227,10 @@ def _check_answer_survived(processor: Any, output: str, answer: Sequence[int]) -
         raise WorkerRefusal("ANSWER_ALTERED")
 
 
-def _encode(processor: Any, row: Mapping[str, str], max_len: int) -> dict[str, Any]:
-    """Token ids and labels for one (input, output) pair: ``prompt + answer``, the loss on the answer tokens only."""
+def _encode(processor: Any, row: Mapping[str, str], max_len: int) -> dict[str, Any] | None:
+    """Token ids and labels for one (input, output) pair: ``prompt + answer``, the loss on the answer tokens only.
+
+    None when the whole answer has more than ``MAX_ANSWER_TOKENS`` tokens: such a row is left out, not cut."""
 
     import torch
 
@@ -240,6 +248,8 @@ def _encode(processor: Any, row: Mapping[str, str], max_len: int) -> dict[str, A
         full_ids = _ids(tokenizer(format_training_text(DreamDatasetRecord(row["input"], row["output"]))))
     prompt, answer = split_example(prompt_ids, full_ids)
     _check_answer_survived(processor, row["output"], answer)
+    if len(answer) > MAX_ANSWER_TOKENS:
+        return None
     if len(prompt) >= max_len:
         raise WorkerRefusal("ROW_TOO_LONG")  # not even one answer token fits: never an all-masked row
     ids = (prompt + answer)[:max_len]  # a long answer loses its tail (and the end-of-turn), never its start
@@ -250,8 +260,27 @@ def _encode(processor: Any, row: Mapping[str, str], max_len: int) -> dict[str, A
     }
 
 
-def _batch(item: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: value.to("cuda") for key, value in item.items()}
+def _encode_all(processor: Any, rows: Sequence[Mapping[str, str]], max_len: int, empty: str) -> tuple[list[dict[str, Any]], int]:
+    """(the examples, how many rows were left out).  Rows of which none remains refuse the job with ``empty``."""
+
+    encoded = [_encode(processor, row, max_len) for row in rows]
+    kept = [item for item in encoded if item is not None]
+    if rows and not kept:
+        raise WorkerRefusal(empty)
+    return kept, len(rows) - len(kept)
+
+
+def _answer_only(item: Mapping[str, Any]) -> dict[str, Any]:
+    """The same example with vocabulary scores from the token BEFORE the answer on (it is the one that predicts the
+    answer's first token).  The positions left out have no label, so the loss and the gradients are the same."""
+
+    labels = item["labels"]
+    keep = int(labels.shape[1] - (labels[0] != -100).nonzero()[0, 0]) + 1
+    return {**item, "labels": labels[:, -keep:], "logits_to_keep": keep}
+
+
+def _batch(item: Mapping[str, Any], device: str = "cuda") -> dict[str, Any]:
+    return {key: value.to(device) if hasattr(value, "to") else value for key, value in _answer_only(item).items()}
 
 
 def _language_model_targets(model: Any) -> Any:
@@ -300,8 +329,9 @@ class QloraBackend:
         torch.cuda.manual_seed_all(seed)
         torch.cuda.reset_peak_memory_stats()
         processor = AutoProcessor.from_pretrained(tokenizer_ref["id"], revision=tokenizer_ref["revision"], local_files_only=True)
-        examples = [_encode(processor, row, max_len) for row in train_rows]  # a row that cannot be encoded refuses BEFORE the model loads
-        validation = [_encode(processor, row, max_len) for row in validation_rows]
+        # a row that cannot be encoded refuses BEFORE the model loads
+        examples, left_out_train = _encode_all(processor, train_rows, max_len, "NO_TRAINING_ROWS")
+        validation, left_out_validation = _encode_all(processor, validation_rows, max_len, "NO_VALIDATION_ROWS")
         quantization = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16,
         )
@@ -373,6 +403,7 @@ class QloraBackend:
         model.save_pretrained(str(adapter_dir))
         return TrainOutcome(
             max_steps, first, last, before, after, int(torch.cuda.max_memory_allocated()), int(torch.cuda.max_memory_reserved()),
+            left_out_train, left_out_validation,
         )
 
 
@@ -432,7 +463,9 @@ def run(argv: Sequence[str] | None = None, *, backends: Mapping[str, Backend] | 
             "schema": SCHEMA, "backend": backend.name, "job_id": args.job_id, "bundle_id": manifest["bundle_id"],
             "base_model": manifest["base_model"], "seed": manifest["seed"], "hyperparameters": manifest["hyperparameters"],
             "steps_done": outcome.steps_done, "losses": {"first": outcome.first_loss, "last": outcome.last_loss},
-            "validation": {"before": outcome.validation_before, "after": outcome.validation_after, "rows": len(validation_rows)},
+            "validation": {"before": outcome.validation_before, "after": outcome.validation_after,
+                           "rows": len(validation_rows) - outcome.left_out_validation},
+            "left_out": {"answer_over_tokens": MAX_ANSWER_TOKENS, "train": outcome.left_out_train, "validation": outcome.left_out_validation},
             "resources": {
                 "peak_allocated_bytes": outcome.peak_allocated_bytes, "peak_reserved_bytes": outcome.peak_reserved_bytes,
                 "seconds": round(time.monotonic() - started, 3),
