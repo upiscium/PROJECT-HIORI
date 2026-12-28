@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POLL, TurnEnded, asChatResponse, newRequestId, readPending, sendTurn, waitForTurn, writePending } from "./durable-turn";
 
 const fetchMock = vi.fn();
@@ -24,6 +24,7 @@ function respond(...bodies: Array<unknown | Error | { status: number }>) {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
+  POLL.every = 0;
   POLL.first = 0;
   POLL.cap = 0;
   POLL.giveUpAfterErrors = 3;
@@ -80,5 +81,50 @@ describe("durable turns", () => {
     expect(readPending()).toBeNull();
     writePending(null);
     expect(readPending()).toBeNull();
+  });
+});
+
+describe("how long the waits are", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(POLL, { every: 500, first: 1_000, cap: 3_000, giveUpAfterErrors: 8 });
+    fetchMock.mockReset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) });
+
+  it("shows a reply within half a second of the server keeping it, however long it took", async () => {
+    const start = Date.now();
+    fetchMock.mockImplementation(async () => answer(Date.now() - start >= 6_100 ? turn("COMPLETED", { result: RESULT }) : turn("PREPARED")));
+    const shown = waitForTurn("r1").then(() => Date.now() - start);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await shown).toBe(6_500);
+  });
+
+  it("waits longer between failed requests, so a server that is away for 15 seconds is not given up", async () => {
+    const start = Date.now();
+    fetchMock.mockImplementation(async () => {
+      if (Date.now() - start < 15_000) throw new TypeError("network");
+      return answer(turn("COMPLETED", { result: RESULT }));
+    });
+    const state = waitForTurn("r1").then((found) => found?.state);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await state).toBe("COMPLETED");
+    expect(fetchMock).toHaveBeenCalledTimes(7); // at 0, 1, 3, 6, 9, 12 and 15 seconds
+  });
+
+  it("goes back to half a second once the server answers again", async () => {
+    const asked: number[] = [];
+    const start = Date.now();
+    fetchMock.mockImplementation(async () => {
+      asked.push(Date.now() - start);
+      if (asked.length <= 2) throw new TypeError("network");
+      return answer(asked.length < 5 ? turn("RUNNING") : turn("COMPLETED", { result: RESULT }));
+    });
+    const done = waitForTurn("r1");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(asked).toEqual([0, 1_000, 3_000, 3_500, 4_000]);
   });
 });
