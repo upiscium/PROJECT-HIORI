@@ -22,6 +22,7 @@ from hiori.limits import MAX_PERSISTED_EVENT_SEQUENCE
 from hiori.privacy import normalize_private_key
 from hiori.runtime.agent_state import (
     AgentStateStore,
+    ValidatedPayloads,
     CompatibleAgentStateSnapshot,
     validate_compatible_agent_state_snapshot,
 )
@@ -374,6 +375,7 @@ class StateWAL:
         self._failure_hook = failure_hook
         self._lock = RLock()
         self._verified: _VerifiedGeneration | None = None
+        self._validated_payloads = ValidatedPayloads()
 
     def _stage(self, stage: str) -> None:
         if self._failure_hook is not None:
@@ -572,6 +574,13 @@ class StateWAL:
     def _snapshot_hash_value(self, snapshot: CompatibleAgentStateSnapshot) -> str:
         try:
             _snapshot_sequence(snapshot)
+            plain = (
+                self._snapshot_hash is None
+                and self._canonical_bytes is AgentStateStore._canonical_bytes
+            )
+            known = self._validated_payloads.known(snapshot) if plain else None
+            if known is not None:
+                return hashlib.sha256(known).hexdigest()
             # Validate the union directly.  Round-tripping through a generic
             # dump is needlessly lossy for retained v1/v2 records (and makes it
             # easier for a newer adapter to normalize a retained shape).
@@ -582,6 +591,8 @@ class StateWAL:
             # Do not route them through a newer canonicalizer: doing so changes
             # old snapshot identities and every record hash that embeds them.
             payload = self._canonical_bytes(validated)
+            if plain:
+                self._validated_payloads.remember(validated, payload)
             return (
                 self._snapshot_hash(validated)
                 if self._snapshot_hash

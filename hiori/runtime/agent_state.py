@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -12,6 +13,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+from threading import Lock
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -3282,6 +3284,67 @@ def _r13_domain_snapshots(
     return motivation, goal, commitment
 
 
+class ValidatedPayloads:
+    """Which exact canonical bytes one owner has already validated.
+
+    One commit hashes the same two snapshots seven times.  The bytes are always
+    made again from the snapshot as it is now, never handed on from an earlier
+    step, so a snapshot changed in between has other bytes and is validated in
+    full.  Only bytes that a full validation itself produced are remembered.
+    Current schemas only; older ones keep their own normalization rules.
+    """
+
+    _SIZE: Final = 8
+
+    def __init__(self) -> None:
+        self._known: OrderedDict[tuple[type, bytes], None] = OrderedDict()
+        self._lock = Lock()
+
+    def clear(self) -> None:
+        with self._lock:
+            self._known.clear()
+
+    def known(self, snapshot: CompatibleAgentStateSnapshot) -> bytes | None:
+        """The canonical bytes of ``snapshot`` if those exact bytes passed before."""
+
+        if not isinstance(snapshot, AgentStateSnapshotV9):
+            return None
+        with self._lock:
+            if not self._known:
+                return None
+        try:
+            # A value of an unexpected type would only warn; make it an error.
+            payload = _snapshot_payload(snapshot, unexpected="error")
+        except Exception:
+            return None  # the full validation reports what is wrong
+        key = (type(snapshot), hashlib.sha256(payload).digest())
+        with self._lock:
+            if key not in self._known:
+                return None
+            self._known.move_to_end(key)
+        return payload
+
+    def remember(self, snapshot: CompatibleAgentStateSnapshot, payload: bytes) -> None:
+        if not isinstance(snapshot, AgentStateSnapshotV9):
+            return
+        with self._lock:
+            self._known[(type(snapshot), hashlib.sha256(payload).digest())] = None
+            while len(self._known) > self._SIZE:
+                self._known.popitem(last=False)
+
+
+def _snapshot_payload(
+    snapshot: CompatibleAgentStateSnapshot, *, unexpected: Literal["warn", "error"] = "warn"
+) -> bytes:
+    return json.dumps(
+        snapshot.model_dump(mode="json", warnings=unexpected),
+        ensure_ascii=False,
+        allow_nan=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
 class AgentStateStore:
     """Persist runtime state without taking over domain authority.
 
@@ -3305,6 +3368,7 @@ class AgentStateStore:
         self._value_seeds: tuple[ValueSeedDeclaration, ...] = ()
         self._value_conflicts: tuple[ValueConflictDefinition, ...] = ()
         self._configured_value_system = ValueSystem()
+        self._validated_payloads = ValidatedPayloads()
         self.configure_value_contract(value_seeds, value_conflicts)
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._save_stage_hook = save_stage_hook
@@ -3345,6 +3409,8 @@ class AgentStateStore:
         self._value_seeds = seeds
         self._value_conflicts = conflicts
         self._configured_value_system = configured
+        # A verdict also depends on the configured values.
+        self._validated_payloads.clear()
 
     def snapshot_exists(self) -> bool:
         """Inspect canonical snapshot presence without following its final path."""
@@ -3714,6 +3780,9 @@ class AgentStateStore:
     def canonical_bytes(self, snapshot: CompatibleAgentStateSnapshot) -> bytes:
         """Return the one canonical representation used for save and hashing."""
 
+        known = self._validated_payloads.known(snapshot)
+        if known is not None:
+            return known
         canonical_failure: AgentStateSaveError | None = None
         try:
             raw: object = snapshot.model_dump(mode="python")
@@ -3746,6 +3815,7 @@ class AgentStateStore:
                 raise ValueError(
                     "AgentState snapshot exceeds its serialized byte bound"
                 )
+            self._validated_payloads.remember(validated, payload)
             return payload
         except (AgentStateConfigurationDrift, AgentStateLoadError):
             raise
@@ -4707,13 +4777,7 @@ class AgentStateStore:
             # Pydantic model_copy(update=...) and mutable nested dicts are
             # NOT authority. Recheck all V10 R15 root digests and event fences.
             AgentStateSnapshotV10.model_validate(snapshot.model_dump(mode="python"))
-        payload = json.dumps(
-            snapshot.model_dump(mode="json"),
-            ensure_ascii=False,
-            allow_nan=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
+        payload = _snapshot_payload(snapshot)
         if len(payload) > AGENT_STATE_MAX_SERIALIZED_BYTES:
             raise ValueError("AgentState snapshot exceeds its serialized byte bound")
         return payload
