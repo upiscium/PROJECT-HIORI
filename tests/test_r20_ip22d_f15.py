@@ -36,6 +36,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import time
 from typing import Any
 
@@ -108,13 +109,34 @@ def _fault(session: S0Session) -> tuple[Path, dict[str, Any], str]:
     return arm_open_transaction(session.subject.resolved_settings())
 
 
+def _kill_between_events(session: S0Session) -> None:
+    """SIGKILL while no event is being processed: the fault is a new event, which
+    the Journal refuses while another one is open (a Wake tick runs every second).
+    The process is held still while its last Journal line is read."""
+
+    assert session.child is not None
+    group = session.child.pgid
+    journal = Path(session.subject.resolved_settings().event_journal.path)
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        os.killpg(group, signal.SIGSTOP)
+        time.sleep(0.05)  # a write in progress ends before the group is still
+        last = journal.read_bytes().rsplit(b"\n", 2)
+        if last[-1] == b"" and json.loads(last[-2])["lifecycle"] == "completed":
+            session.kill()  # a real SIGKILL of the process group
+            return
+        os.killpg(group, signal.SIGCONT)
+        time.sleep(0.1)
+    raise AssertionError("the subject never paused between two events")
+
+
 def _t2_quarantined_subject(base: Path) -> Quarantined:
     session = S0Session(base, dc=CONTINUE)
     session.start()
     session.drive_to_open_approval()  # Policy ALLOW on the Intent, not approved
     before = _actions(session)
     assert before["counts"]["R18_INTENT_ISSUE"] == 1 and before["effects"] == 0
-    session.kill()  # a real SIGKILL of the process group
+    _kill_between_events(session)
     root, snapshot, transaction = _fault(session)
     begun = time.monotonic()
     session.start()  # restart, supervised, mode = continue
