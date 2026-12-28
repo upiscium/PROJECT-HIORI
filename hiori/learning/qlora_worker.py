@@ -59,6 +59,7 @@ from typing import Any, Final, Protocol
 
 from hiori.learning.safetensors_header import write_minimal
 from hiori.learning.training_bundle import BundleRefusal, read_rows, verify_bundle
+from hiori.learning.training_memory import shortage
 from hiori.learning.training_result import DEFAULT_RANK, MAX_RESULT_BYTES, SCHEMA, canonical, describe_adapter
 
 EXIT_OK: Final = 0
@@ -332,6 +333,8 @@ class QloraBackend:
         # a row that cannot be encoded refuses BEFORE the model loads
         examples, left_out_train = _encode_all(processor, train_rows, max_len, "NO_TRAINING_ROWS")
         validation, left_out_validation = _encode_all(processor, validation_rows, max_len, "NO_VALIDATION_ROWS")
+        if shortage(*torch.cuda.mem_get_info(0)) is not None:
+            raise WorkerRefusal("GPU_MEMORY_LOW")  # asked before the job started too, but the GPU may have filled since
         quantization = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16,
         )

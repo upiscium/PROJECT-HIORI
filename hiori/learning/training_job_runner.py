@@ -9,7 +9,7 @@ job's state unknown, and the GPU is freed by the child's exit (the process bound
   ``RUNNER_LOCKED``.  That is what makes ``reconcile`` safe: when it runs, no other supervisor can own a child.
 * **start**: asks the admission gate first (the Journal's soft band refuses a NEW job: ``ADMISSION_REFUSED``, the job
   stays QUEUED, and a job that is already running is never interrupted by the gate), then checks that no other job is
-  active, then verifies the bundle (a bundle that fails never spawns anything: FAILED ``BUNDLE_INVALID``).  The job
+  active and that the GPU has room (``GPU_MEMORY_LOW``: refused with the numbers, the job stays QUEUED, nothing is stopped), then verifies the bundle (a bundle that fails never spawns anything: FAILED ``BUNDLE_INVALID``).  The job
   directory is private (0700); the child's stdout / stderr go to private files in it.  Any failure to start ends the
   job FAILED ``START_FAILED``; the job never stays QUEUED with a half-made directory.
 * **poll / wait**: when the child has exited, the job is finalised once: ``COMPLETED`` only for exit 0 AND a result
@@ -114,7 +114,7 @@ def _exited_unreaped(pid: int) -> bool:
 class JobRunner:
     def __init__(
         self, store: JobStore, jobs_root: Path, bundle_root: Path, command_for: CommandFor, *, grace_s: float = DEFAULT_GRACE_S,
-        admission: Callable[[], bool] | None = None,
+        admission: Callable[[], bool] | None = None, room: Callable[[], str | None] | None = None,
     ) -> None:
         if jobs_root.is_symlink():
             raise JobRefusal("ROOT_INVALID", "the jobs root must not be a symlink")
@@ -124,6 +124,7 @@ class JobRunner:
         self.command_for = command_for
         self.grace_s = grace_s
         self.admission = admission  # 21c wires the Journal's learning gate here; None admits (tests, tools)
+        self.room = room  # why a job would not fit on the GPU now, or None when it fits; no check when absent
         self._children: dict[str, subprocess.Popen[bytes]] = {}
         jobs_root.mkdir(parents=True, mode=0o700, exist_ok=True)
         os.chmod(jobs_root, 0o700)
@@ -163,6 +164,8 @@ class JobRunner:
             raise JobRefusal("ADMISSION_REFUSED", "the admission gate is closed (soft band): a new job does not start")
         if any(other.state in ACTIVE for other in self.store.list_jobs()):
             raise JobRefusal("WORKER_BUSY", "another job is running")
+        if self.room is not None and (short := self.room()) is not None:
+            raise JobRefusal("GPU_MEMORY_LOW", short)
         bundle_dir = self.bundle_root / job.bundle_id
         try:
             verify_bundle(bundle_dir)

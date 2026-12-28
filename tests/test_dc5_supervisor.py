@@ -1015,6 +1015,9 @@ def test_every_thread_creating_site_has_a_threads_alive_owner() -> None:
         # #526: one synchronous, bounded (3 s) ``nvidia-smi`` call to read the GPU's free memory: no thread, and no child
         # outlives the call (the timeout kills it), so there is nothing for an owner to list.
         "hiori/learning/training_opportunity.py": 1,
+        # The guard before a training run (24 GB): one synchronous, bounded (120 s) child that reads the GPU's memory and
+        # exits, started by the training command line only, never by the API: its call and the except clause.
+        "hiori/learning/training_memory.py": 2,
         # DC-6: the HARD-band watcher (found in app.state by threads_alive()).
         "hiori/runtime/hard_band_watcher.py": 1,
         # Delegation S1 (#430): the one-shot Trigger thread (app.state.delegation_trigger, threads_alive()); only with
