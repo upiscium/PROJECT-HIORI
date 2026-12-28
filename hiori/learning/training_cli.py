@@ -3,8 +3,9 @@
     python -m hiori.learning.training_cli [--config PATH] [--training-root DIR] COMMAND ...
 
 Run it in the directory that holds ``.suzka`` (like the server: relative paths resolve against the working
-directory), with the HIORI server STOPPED: the memory store is opened as the server opens it (the same startup scrub of
-legacy private fields), and one training runner owns the jobs root.
+directory), with the HIORI server STOPPED for ``candidates``, ``show``, ``opportunity`` and ``build-bundle``: they open the memory
+store as the server opens it (the same startup scrub of legacy private fields).  ``request`` and ``run`` do not open it.
+One training runner owns the jobs root.
 
 Commands (the flow of #525's positive E2E):
 
@@ -17,7 +18,8 @@ Commands (the flow of #525's positive E2E):
 * ``build-bundle --adopt FILE ...``: governance (adoption, inspection, fixed split) and the immutable bundle; prints the
   bundle id and counts, never text.
 * ``request BUNDLE_ID``: a QUEUED job (``requested_by`` HUMAN).  ``run JOB_ID``: reconcile, check the admission gate,
-  start the job, show progress; Ctrl-C (or SIGTERM) cancels it.  ``status [JOB_ID]``, ``cancel JOB_ID``.
+  and the GPU's room (``training_memory``: refused with the numbers when HIORI's replies and the run would not fit
+  together; nothing is stopped for it), start the job, show progress; Ctrl-C (or SIGTERM) cancels it.  ``status [JOB_ID]``, ``cancel JOB_ID``.
 * ``import JOB_ID``: the adapter becomes a registry CANDIDATE with its provenance.  Nothing is evaluated, approved or
   activated here (R22), and fixture results are never imported by this command.
 
@@ -46,19 +48,21 @@ from hiori.config.settings import config_path_from_env
 from hiori.config import Settings, load_settings
 from hiori.learning.adapter_registry import AdapterRegistry
 from hiori.learning.episode_selection import select_episodes
-from hiori.learning.qlora_command import training_command
+from hiori.learning.qlora_command import training_command, training_environment
 from hiori.learning.qlora_worker import check_environment
 from hiori.learning.training_bundle import BundleRefusal, BundleSpec, build_bundle, verify_bundle, write_bundle
 from hiori.learning.training_governance import CandidateRecord, GovernanceRefusal, govern, parse_adoption_list
 from hiori.learning.training_import import ImportRefusal, import_job
 from hiori.learning.training_job_runner import JobRunner
 from hiori.learning.training_job_store import ACTIVE, JobRefusal, JobState, JobStore, Requester, TrainingJob
+from hiori.learning.training_memory import room_check
 from hiori.learning.training_result import ResultRefusal, validate_result
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
 DEFAULT_TRAINING_ROOT: Final = ".suzka/training"
 PROGRESS_SECONDS: Final = 5.0
 _REVISION: Final = re.compile(r"[0-9a-f]{40}")
+_REFUSED: Final = re.compile(r"^qlora_worker: refused: ([A-Z_]{1,40})$", re.MULTILINE)
 
 
 class CliError(Exception):
@@ -252,7 +256,8 @@ def _runner(args: argparse.Namespace, settings: Settings, paths: Paths, store: J
     hf_home = Path(args.hf_home or os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface")
     extra = {"CUDA_VISIBLE_DEVICES": args.cuda_visible_devices} if args.cuda_visible_devices is not None else {}
     command = training_command(REPO_ROOT, hf_home, backend=args.backend, extra_environment=extra)
-    return JobRunner(store, paths.jobs, paths.bundles, command, admission=admission_gate(settings), grace_s=args.grace)
+    room = room_check(sys.executable, training_environment(REPO_ROOT, hf_home, extra=extra)) if args.backend == "qlora" else None
+    return JobRunner(store, paths.jobs, paths.bundles, command, admission=admission_gate(settings), room=room, grace_s=args.grace)
 
 
 def cmd_request(args: argparse.Namespace, paths: Paths, out: Callable[[str], None]) -> int:
@@ -264,8 +269,22 @@ def cmd_request(args: argparse.Namespace, paths: Paths, out: Callable[[str], Non
     return 0
 
 
+def _worker_refusal(job_dir: Path) -> str | None:
+    """The closed code the worker printed when it refused (``GPU_MEMORY_LOW``, ``NO_TRAINING_ROWS``, ...)."""
+
+    try:
+        with (job_dir / "stderr.log").open("rb") as handle:
+            handle.seek(max(0, os.fstat(handle.fileno()).st_size - 4096))
+            found = _REFUSED.findall(handle.read().decode("utf-8", "replace"))
+    except OSError:
+        return None
+    return found[-1] if found else None
+
+
 def _summary(job: TrainingJob, paths: Paths) -> str:
     text = f"{job.job_id}  {job.state.value}  reason {job.reason}  exit {job.exit_code}"
+    if job.state is JobState.FAILED and (code := _worker_refusal(paths.jobs / job.job_id)) is not None:
+        text += f"\n  the worker refused: {code}"
     if job.state is JobState.COMPLETED:
         try:
             manifest = verify_bundle(paths.bundles / job.bundle_id)

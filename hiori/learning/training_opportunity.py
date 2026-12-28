@@ -7,7 +7,7 @@ through ``nvidia-smi`` (absent is fine).
 
 The moment is "ready" when no training job is active, the Journal is below its soft band, the Human has not chatted for a
 while, and enough NEW episodes have accumulated since the last completed training.  The GPU is reported, not a condition:
-until the inference model can be unloaded on its own (a later stage), freeing the GPU is the Human's step."""
+``training_cli run`` checks it again and refuses when there is no room, and freeing the GPU is the Human's step."""
 
 from __future__ import annotations
 
@@ -24,13 +24,14 @@ import subprocess
 from typing import Any, Final
 
 from hiori.learning.training_governance import normalize_for_scan
+from hiori.learning.training_memory import LINE_BYTES, NEED_BYTES, shortage
 
 MIN_NEW_EPISODES: Final = 20
 MIN_IDLE_MINUTES: Final = 30
 MIN_RESPONSE_CHARS: Final = 40  # a shorter reply is a probe or a broken reply, not something to learn from
 OPENING_CHARS: Final = 12
 STOCK_OPENING_COUNT: Final = 4  # a reply opening shared by this many new episodes is a stock phrase
-GPU_NEEDED_MIB: Final = 14 * 1024  # what a QLoRA run wanted on the measured model (R21d), with room
+GPU_NEEDED_MIB: Final = NEED_BYTES // 2**20
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,7 +179,7 @@ def assess(*, episodes: Iterable[EpisodeFacts], last_training_utc: str | None, j
         short_new_episodes=len(short), repeated_new_episodes=len(long_enough) - len(distinct), stock_opening_new_episodes=len(stock),
         last_training_utc=last_training_utc, days_since_training=None if trained is None else (now - trained).total_seconds() / 86400.0,
         training_job_active=job_active, job_state_known=job_state_known, idle_minutes=idle, journal_admits=journal_admits, gpu_free_mib=free, gpu_total_mib=total,
-        gpu_enough=None if free is None else free >= GPU_NEEDED_MIB, checked_at=now.isoformat(timespec="seconds"),
+        gpu_enough=None if free is None or total is None else shortage(free * 2**20, total * 2**20) is None, checked_at=now.isoformat(timespec="seconds"),
     )
 
 
@@ -186,7 +187,7 @@ def describe(opportunity: Opportunity) -> list[str]:
     """Plain lines for the Human's terminal (counts and states only: never any text)."""
 
     gpu = "unknown" if opportunity.gpu_free_mib is None else f"{opportunity.gpu_free_mib}/{opportunity.gpu_total_mib} MiB free" \
-        + ("" if opportunity.gpu_enough else f" (a run wants about {GPU_NEEDED_MIB} MiB: stop inference first)")
+        + ("" if opportunity.gpu_enough else f" (a run takes up to {GPU_NEEDED_MIB} MiB and all together must stay within {LINE_BYTES // 2**20} MiB)")
     last = "never" if opportunity.last_training_utc is None else f"{opportunity.last_training_utc[:19]} ({opportunity.days_since_training:.1f} days ago)"
     idle = "no chat yet" if opportunity.idle_minutes is None else f"{opportunity.idle_minutes:.0f} min since the last chat turn"
     return [
