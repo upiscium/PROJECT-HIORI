@@ -8,8 +8,9 @@ export const durableTurns = (): boolean => process.env.NEXT_PUBLIC_CHAT_TURNS ==
 export const PENDING_STORAGE_KEY = "hiori.chat.pending";
 export type PendingTurn = { request_id: string; message: string; session_id: string | null };
 
-// Mutable on purpose: tests shorten the waits.
-export const POLL = { first: 1_000, cap: 3_000, giveUpAfterErrors: 8 };
+// Mutable on purpose: tests shorten the waits.  `every` is the wait while the server answers: a reply shows at most that long
+// after it is kept.  `first` doubling up to `cap` is the wait after a failed request, so a server that restarts is not given up early.
+export const POLL = { every: 500, first: 1_000, cap: 3_000, giveUpAfterErrors: 8 };
 
 const FINAL_STATES = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
 
@@ -62,20 +63,21 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 /** Poll one turn until it is final.  A dropped connection is retried (that is the point of keeping the turn on the server);
  * a turn the server does not know (404) ends the wait with ``null``. */
 export async function waitForTurn(requestId: string, signal?: AbortSignal): Promise<ChatTurnResponse | null> {
-  let delay = POLL.first;
+  let delay = POLL.every;
   let errors = 0;
   for (;;) {
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
     try {
       const turn = await api.chatTurn(requestId);
       errors = 0;
+      delay = POLL.every;
       if (FINAL_STATES.has(turn.state)) return turn;
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
       if (++errors >= POLL.giveUpAfterErrors) throw error;
+      delay = Math.min(POLL.first * 2 ** (errors - 1), POLL.cap);
     }
     await sleep(delay, signal);
-    delay = Math.min(Math.max(delay, 1) * 2, POLL.cap);
   }
 }
 

@@ -42,6 +42,7 @@ function renderPage() {
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_CHAT_TURNS", "1");
   window.localStorage.clear();
+  POLL.every = 0;
   POLL.first = 0;
   POLL.cap = 0;
   vi.stubGlobal("fetch", fetchMock);
@@ -95,6 +96,7 @@ describe("Chat page with durable turns", () => {
       "GET /api/chat/turns/*": () => turn("RUNNING"),
       "POST /api/chat/turns/*": () => turn("RUNNING", { cancel_requested: true }),
     }));
+    POLL.every = 20;
     POLL.first = 20;
     POLL.cap = 20;
     renderPage();
