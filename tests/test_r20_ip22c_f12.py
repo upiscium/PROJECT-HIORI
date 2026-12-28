@@ -25,6 +25,7 @@ import pytest
 from experiments.r20.factory import create_subject
 from experiments.r20.provider import ScriptedProvider
 from experiments.r20.tier1 import T1Runtime
+from hiori.runtime.state_wal import TransitionRecord
 from r20_chain import (
     FAST_R19,
     adopted,
@@ -83,6 +84,11 @@ def test_f12_r_a_true_rollback_on_a_realistic_s0_root_leaves_no_actionable_old_b
             assert operations(state, kind), kind
         until(lambda: operations(state, K.R17_FEEDBACK_COMMIT))
         time.sleep(1.0)  # let the last event settle before the process stops
+        # The recipe corrupts the last transition of the active generation.  How many
+        # events the chain takes depends on speed; right after a rollover there is none.
+        if not isinstance(state.state_recovery.wal.inspect().records[-1], TransitionRecord):
+            chat(runtime.client, "one more turn after the rollover")
+            time.sleep(1.0)
         old_incarnation = incarnation(state)
         old_rows = _rows(state, old_incarnation)
         old_effect = _status(state, intent)
