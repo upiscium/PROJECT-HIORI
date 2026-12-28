@@ -9,6 +9,8 @@ and the importer (21c-2) that trusts it use the same rules:
 * the bounded job ran all its steps (``steps_done == max_steps``) and every reported number is finite;
 * the adapter directory holds exactly the files the result lists, each with the stated size and digest, no links,
   no extras, the PEFT files present, ``adapter_config.json`` a LoRA config for this base and this rank;
+* ``left_out`` says how many rows were not trained on because their answer was too long: with them the validation rows
+  add up to the bundle's, and at least one training row was used.  A result from before it has no such table;
 * a ``fixture`` result (a worker that trained nothing) is accepted only when the caller says so: a mocked job can
   never be mistaken for a real one (#323: "a mocked GPU job is not equivalent").
 
@@ -72,6 +74,8 @@ class TrainingResult:
     peak_reserved_bytes: int | None
     seconds: float
     sha256: str  # of result.json itself
+    left_out_train: int | None = None  # rows with a too long answer; None: a result from before they were counted
+    left_out_validation: int | None = None
 
 
 def canonical(value: Any) -> bytes:
@@ -138,7 +142,7 @@ def validate_result(
         data = json.loads(raw)
     except ValueError as error:
         raise ResultRefusal("RESULT_INVALID", "result.json is not JSON") from error
-    if type(data) is not dict or set(data) != _KEYS or data["schema"] != SCHEMA or type(data["schema"]) is not int:
+    if type(data) is not dict or set(data) - {"left_out"} != _KEYS or data["schema"] != SCHEMA or type(data["schema"]) is not int:
         raise ResultRefusal("RESULT_INVALID", "schema or keys")
     if data["backend"] not in BACKENDS:
         raise ResultRefusal("RESULT_INVALID", "unknown backend")
@@ -161,7 +165,8 @@ def validate_result(
     first, last = _finite(losses["first"], "first loss"), _finite(losses["last"], "last loss")
     before = None if validation["before"] is None else _finite(validation["before"], "validation before")
     after = None if validation["after"] is None else _finite(validation["after"], "validation after")
-    if type(validation["rows"]) is not int or validation["rows"] != bundle_manifest["counts"]["validation"]:
+    left_train, left_validation = _left_out(data, bundle_manifest["counts"])
+    if type(validation["rows"]) is not int or validation["rows"] + (left_validation or 0) != bundle_manifest["counts"]["validation"]:
         raise ResultRefusal("RESULT_MISMATCH", "the validation row count differs from the bundle's")
     if validation["rows"] > 0 and (validation["before"] is None or validation["after"] is None):
         raise ResultRefusal("RESULT_INVALID", "validation losses are missing although the bundle has validation rows")
@@ -178,7 +183,20 @@ def validate_result(
         data["backend"], job_id, data["bundle_id"], steps, first, last, before, after, files,
         _optional_count(resources["peak_allocated_bytes"], "peak_allocated_bytes"),
         _optional_count(resources["peak_reserved_bytes"], "peak_reserved_bytes"), seconds, hashlib.sha256(raw).hexdigest(),
+        left_train, left_validation,
     )
+
+
+def _left_out(data: Mapping[str, Any], counts: Mapping[str, Any]) -> tuple[int | None, int | None]:
+    if "left_out" not in data:
+        return None, None
+    table = data["left_out"]
+    if type(table) is not dict or set(table) != {"answer_over_tokens", "train", "validation"} \
+            or any(type(value) is not int or value < 0 for value in table.values()):
+        raise ResultRefusal("RESULT_INVALID", "left_out table")
+    if table["train"] >= counts["train"] or table["validation"] >= max(1, counts["validation"]):
+        raise ResultRefusal("RESULT_INVALID", "every row of a split was left out: nothing was trained or checked")
+    return table["train"], table["validation"]
 
 
 def _check_adapter(

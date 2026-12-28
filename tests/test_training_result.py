@@ -222,3 +222,29 @@ def test_a_real_run_must_report_its_peak_vram_and_validation_losses_and_the_rank
     with pytest.raises(ResultRefusal) as caught:
         validate_result(result_path, adapter, job_id=JOB, bundle_manifest=no_rank)
     assert caught.value.code == "RESULT_MISMATCH"  # without a stated r the default 16 still has to match: 4 does not
+
+
+def test_the_left_out_rows_add_up_and_a_result_from_before_they_were_counted_is_still_accepted(tmp_path: Path) -> None:
+    manifest = manifest_of(tmp_path)
+    rows = manifest["counts"]["validation"]
+
+    def table(train: Any, validation: Any, **more: Any) -> dict[str, Any]:
+        return {"answer_over_tokens": 512, "train": train, "validation": validation, **more}
+
+    def check(name: str, **overrides: Any) -> Any:
+        path, adapter = make_job(tmp_path / name, manifest, **overrides)
+        return validate_result(path, adapter, job_id=JOB, bundle_manifest=manifest)
+
+    assert check("old").left_out_train is None  # no such table: not counted, which is not the same as none
+    assert (check("new", left_out=table(2, 0)).left_out_train, check("none", left_out=table(0, 0)).left_out_validation) == (2, 0)
+    two = {**manifest, "counts": {**manifest["counts"], "validation": 2}}
+    path, adapter = make_job(tmp_path / "two", manifest, left_out=table(0, 1), validation={"before": 2.4, "after": 1.3, "rows": 1})
+    assert validate_result(path, adapter, job_id=JOB, bundle_manifest=two).left_out_validation == 1
+    bad = [table(-1, 0), table(True, 0), table(0, 0, extra=1), table(manifest["counts"]["train"], 0), table(0, rows), None, {}]
+    for index, value in enumerate(bad):
+        assert refused(tmp_path / f"bad{index}", manifest, overrides={"left_out": value}) == "RESULT_INVALID", value
+    short = {"before": 2.4, "after": 1.3, "rows": 1}
+    path, adapter = make_job(tmp_path / "short", manifest, left_out=table(0, 0), validation=short)
+    with pytest.raises(ResultRefusal) as caught:
+        validate_result(path, adapter, job_id=JOB, bundle_manifest=two)
+    assert caught.value.code == "RESULT_MISMATCH"  # one row is missing and nobody says why
