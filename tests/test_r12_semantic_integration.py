@@ -1,6 +1,7 @@
 """R12 integration boundaries between lifecycle authority, DB2, and Sleep."""
 
 from datetime import UTC, datetime
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid5
@@ -192,7 +193,7 @@ def test_sleep_persists_visible_semantic_only_and_never_reruns_model(
     assert PRIVATE_SENTINEL not in receipt
     assert PRIVATE_SENTINEL not in db2
     assert PRIVATE_SENTINEL not in current.revision.semantic_content
-    assert "Extract one concise semantic memory" not in receipt
+    assert "あとで思い出すとき" not in json.dumps(json.loads(receipt), ensure_ascii=False)
 
 
 def test_terminal_startup_reconciles_missing_projection_from_authority(
