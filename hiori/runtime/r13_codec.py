@@ -9,11 +9,14 @@ duplicate/unreachable/reordered nodes and noncanonical scalar spellings.
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import fields, is_dataclass
+from collections import Counter, OrderedDict
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime
 from enum import Enum
+from functools import cache
+import hashlib
 import json
+from threading import Lock
 from types import UnionType
 from typing import Annotated, Any, Callable, Final, Self, Union, get_args, get_origin, get_type_hints, cast
 
@@ -206,6 +209,20 @@ def _decode_scalar(
     raise ValueError("R13 codec scalar has wrong type")
 
 
+@cache
+def _field_plan(
+    value_type: type[object],
+) -> tuple[tuple[tuple[str, object], ...], tuple[tuple[str, object], ...]]:
+    """(name, annotation) of the init and the computed fields of one registered type.
+
+    Resolving annotations took half of every decode, once per node, always with the same answer.
+    """
+    hints = get_type_hints(value_type)
+    value_fields = fields(cast(Any, value_type))
+    return (tuple((item.name, hints[item.name]) for item in value_fields if item.init),
+            tuple((item.name, hints[item.name]) for item in value_fields if not item.init))
+
+
 def _decode_nodes(domain: str, nodes: list[list[JsonValue]], strings: tuple[str, ...]) -> object:
     if domain not in _ROOTS or not nodes or len(nodes) > sum(_COUNTS[domain].values()):
         raise ValueError("R13 codec domain or node bound is invalid")
@@ -223,18 +240,15 @@ def _decode_nodes(domain: str, nodes: list[list[JsonValue]], strings: tuple[str,
         init_values, computed_values = row[1], row[2]
         if not isinstance(init_values, list) or not isinstance(computed_values, list):
             raise ValueError("R13 codec field lists are invalid")
-        value_fields = fields(value_type)
-        init_fields = tuple(item for item in value_fields if item.init)
-        computed_fields = tuple(item for item in value_fields if not item.init)
+        init_fields, computed_fields = _field_plan(value_type)
         if len(init_fields) != len(init_values) or len(computed_fields) != len(computed_values):
             raise ValueError("R13 codec node field count is invalid")
-        hints = get_type_hints(value_type)
-        kwargs = {item.name: _decode_scalar(value, hints[item.name], prior, strings)
-                  for item, value in zip(init_fields, init_values, strict=True)}
+        kwargs = {name: _decode_scalar(value, annotation, prior, strings)
+                  for (name, annotation), value in zip(init_fields, init_values, strict=True)}
         reconstructed = cast(Callable[..., object], value_type)(**kwargs)
-        expected = [_decode_scalar(value, hints[item.name], prior, strings)
-                    for item, value in zip(computed_fields, computed_values, strict=True)]
-        actual = [getattr(reconstructed, item.name) for item in computed_fields]
+        expected = [_decode_scalar(value, annotation, prior, strings)
+                    for (_, annotation), value in zip(computed_fields, computed_values, strict=True)]
+        actual = [getattr(reconstructed, name) for name, _ in computed_fields]
         if expected != actual:
             raise ValueError("R13 codec computed digest/size witness was tampered")
         prior.append(reconstructed)
@@ -242,6 +256,59 @@ def _decode_nodes(domain: str, nodes: list[list[JsonValue]], strings: tuple[str,
     if type(root) is not _ROOTS[domain] or _encode_nodes(root) != (nodes, list(strings)):
         raise ValueError("R13 codec table is noncanonical or not exactly reconstructible")
     return root
+
+
+@dataclass(frozen=True, slots=True)
+class R13EventBounds:
+    """The latest event a valid table retains; both None when it retains none."""
+
+    last_sequence: int | None
+    last_recorded_at: datetime | None
+
+
+# One AgentState commit validates the same tables tens of times (every snapshot
+# dump, validate, hash and WAL check).  Validation is a pure function of the
+# table, so a table that passed is remembered by the SHA-256 of its exact JSON
+# text.  Only tables made of exact JSON literal types have such a text; anything
+# else, and any changed content, is validated in full.  A failure is never
+# remembered.  Only immutable event bounds are kept: no restored value is
+# shared, and restore() always decodes.
+_VALIDATED_MEMO_SIZE: Final = 32
+_validated_memo: OrderedDict[bytes, R13EventBounds] = OrderedDict()
+_validated_memo_lock = Lock()
+
+
+def _exact_literals(value: object) -> bool:
+    """Whether the JSON text of ``value`` determines it: exact list/str/int/bool/None only.
+
+    Text that would be ambiguous (a tuple or a subclass) is refused, and so is
+    a list reached twice, which bounds the walk by the table's own size.
+    """
+    stack = [value]
+    seen: set[int] = set()
+    while stack:
+        item = stack.pop()
+        kind = type(item)
+        if kind is list:
+            if id(item) in seen:
+                return False
+            seen.add(id(item))
+            stack.extend(cast(list[object], item))
+        elif not (kind is str or kind is int or kind is bool or item is None):
+            return False
+    return True
+
+
+def _memo_key(graph: R13GraphSnapshot) -> bytes | None:
+    if type(graph.nodes) is not tuple or type(graph.strings) is not tuple:
+        return None
+    table = [graph.schema_version, graph.domain, list(graph.nodes), list(graph.strings)]
+    if not _exact_literals(table):
+        return None
+    try:
+        return hashlib.sha256(_json_bytes(table)).digest()
+    except (TypeError, ValueError, RecursionError):
+        return None
 
 
 class _BoundedCodecModel(BaseModel):
@@ -308,8 +375,29 @@ class R13GraphSnapshot(_BoundedCodecModel):
     def validate_table(self) -> R13GraphSnapshot:
         if self.schema_version != R13_CODEC_SCHEMA_VERSION:
             raise ValueError("unsupported R13 codec version")
-        self.restore()
+        self.event_bounds()
         return self
+
+    def event_bounds(self) -> R13EventBounds:
+        """Validate this table, in full unless this exact table already passed."""
+        key = _memo_key(self)
+        if key is not None:
+            with _validated_memo_lock:
+                known = _validated_memo.get(key)
+                if known is not None:
+                    _validated_memo.move_to_end(key)
+                    return known
+        receipts = cast(Any, self.restore()).event_receipts
+        bounds = R13EventBounds(
+            max((item.event_sequence for item in receipts), default=None),
+            max((item.recorded_at for item in receipts), default=None),
+        )
+        if key is not None:
+            with _validated_memo_lock:
+                _validated_memo[key] = bounds
+                while len(_validated_memo) > _VALIDATED_MEMO_SIZE:
+                    _validated_memo.popitem(last=False)
+        return bounds
 
     def restore(self) -> object:
         try:

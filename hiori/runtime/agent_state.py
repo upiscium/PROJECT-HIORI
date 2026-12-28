@@ -1500,12 +1500,12 @@ def _validate_r13_events_before_root(
 
     validated = _validated_r13_state_snapshot(value)
     for graph in (validated.motivation, validated.goal, validated.commitment):
-        domain = graph.restore()
-        receipts = getattr(domain, "event_receipts")
-        if any(
-            item.event_sequence > last_processed_event_sequence
-            or item.recorded_at > saved_at
-            for item in receipts
+        bounds = graph.event_bounds()
+        if (
+            bounds.last_sequence is not None
+            and bounds.last_sequence > last_processed_event_sequence
+        ) or (
+            bounds.last_recorded_at is not None and bounds.last_recorded_at > saved_at
         ):
             raise ValueError("R13 authority event is in the future of its AgentState")
     return validated
