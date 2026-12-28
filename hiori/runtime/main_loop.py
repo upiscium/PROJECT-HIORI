@@ -103,6 +103,7 @@ from hiori.persona.chat_composition import (
     composition_input_from_sections,
     sent_exchange_count,
 )
+from hiori.persona.dated_rows import dated_sections, newest_gets_a_place, said_at
 from hiori.persona.evidence_limit import limit_attention_text, limit_sections
 from hiori.persona.evidence_selection import select_evidence_rows
 from hiori.persona.participant_evidence import own_rows, participant_attention_text
@@ -1444,6 +1445,19 @@ class HioriMainLoop:
         if left_out:
             retrieval_options["left_out"] = left_out
         memory_context = self.memory_system.retrieve_context(user_input, **retrieval_options)
+        quote_dates = (
+            self.settings.prompt_composition.quote_dates
+            and self.settings.prompt_composition.mode != "legacy"
+            and event is not None
+            and not participant_turn
+        )
+        if quote_dates:
+            memory_context = replace(
+                memory_context,
+                db1_results=newest_gets_a_place(
+                    memory_context.db1_results, self.settings.prompt_composition.evidence_top_k
+                ),
+            )
         working_memory.advance()
         candidates = [
             (WorkingMemorySourceKind.EPISODIC, record.id, rank)
@@ -1624,6 +1638,12 @@ class HioriMainLoop:
                     system_prefix=private_prefix + r15_prefix,
                     memory_context=memory_context,
                     row_limit=row_limit,
+                    said=(
+                        self._quote_times(attention_payload, working_memory_view, memory_context, row_limit)
+                        if quote_dates
+                        else None
+                    ),
+                    now=event.requested_at if event is not None else None,
                 )
             except (ValueError, TypeError):
                 self._warn_composition_fallback(composition.mode, "composition_error")
@@ -2555,6 +2575,23 @@ class HioriMainLoop:
             composition.evidence_max_carryover,
         )
 
+    def _quote_times(
+        self,
+        attention_payload: AttentionPromptPayload | None,
+        view: WorkingMemoryView,
+        memory_context: MemoryContext,
+        row_limit: _RowLimit | None,
+    ) -> tuple[datetime | None, ...]:
+        """When each kept evidence row was said, in rendered order.  Only turns found this time are dated: a summary is
+        dated by when it was written, not by when the thing was said, so it stays without a day."""
+
+        rows = None if attention_payload is None else self._rendered_working_memory_rows(view, attention_payload)
+        if rows is None or row_limit is None or isinstance(row_limit[1], int):
+            return ()
+        times = {record.id: said_at(record.created_at) for record in memory_context.db1_results}
+        episodic = WorkingMemorySourceKind.EPISODIC
+        return tuple(times.get(rows[i].source_id) if rows[i].source_kind is episodic else None for i in row_limit[1])
+
     def _compose_chat_messages(
         self,
         settings: PromptCompositionSettings,
@@ -2565,6 +2602,8 @@ class HioriMainLoop:
         system_prefix: str,
         memory_context: MemoryContext,
         row_limit: _RowLimit | None = None,
+        said: tuple[datetime | None, ...] | None = None,
+        now: datetime | None = None,
     ) -> tuple[
         tuple[ChatMessage, ...],
         CompositionReport,
@@ -2590,6 +2629,13 @@ class HioriMainLoop:
             settings.evidence_item_max_chars,
             None if row_limit is None or isinstance(row_limit[1], int) else (row_limit[0], row_limit[1]),
         )
+        if said is not None and now is not None:
+            dated = dated_sections(limited, said, now)
+            if dated is not None:
+                limited = dated
+            elif "quote_dates" not in self._composition_fallbacks_logged:
+                self._composition_fallbacks_logged.add("quote_dates")
+                LOGGER.warning("quote_dates: unexpected Attention text, sent without dates (logged once)")
         if settings.quoted_text == "plain_json":
             readable = readable_sections(limited)
             if readable is not None:

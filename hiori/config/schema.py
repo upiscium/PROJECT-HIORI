@@ -279,6 +279,9 @@ class PromptCompositionSettings(StrictBaseModel):
     # ``ascii_json``: every non-ASCII character as a ``\uXXXX`` escape (unchanged).  ``plain_json``: the same JSON rows
     # with readable characters as themselves.  Stored data, byte counts and digests are the same in both.
     quoted_text: Literal["ascii_json", "plain_json"] = "ascii_json"
+    # ``turn_hits`` only: quoted memories carry the day they were said (Asia/Tokyo), oldest first, with today's date and one
+    # fixed sentence; the newest memory found this turn always gets one of the ``evidence_top_k`` places.
+    quote_dates: StrictBool = False
 
 
 class SleepSettings(StrictBaseModel):
@@ -981,6 +984,8 @@ class Settings(StrictBaseModel):
                 "prompt_composition.evidence_selection='turn_hits' requires memory_index.enabled to be true "
                 "(the built-in ranking always finds something, similar or not)"
             )
+        if composition.quote_dates and composition.evidence_selection != "turn_hits":
+            raise ValueError("prompt_composition.quote_dates requires evidence_selection='turn_hits'")
         return self
 
 
