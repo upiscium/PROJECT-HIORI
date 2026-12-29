@@ -495,41 +495,43 @@ class MemoryEpisodicParticipant:
         parent_descriptor = -1
         descriptor = -1
         try:
-            parent_descriptor = cls._open_staging_descriptor(memory, create=False)
-            if parent_descriptor < 0:
+            try:
+                parent_descriptor = cls._open_staging_descriptor(memory, create=False)
+                if parent_descriptor < 0:
+                    return None
+                descriptor = os.open(
+                    name,
+                    os.O_RDONLY
+                    | getattr(os, "O_NOFOLLOW", 0)
+                    | getattr(os, "O_CLOEXEC", 0)
+                    | getattr(os, "O_NONBLOCK", 0),
+                    dir_fd=parent_descriptor,
+                )
+            except FileNotFoundError:
                 return None
-            descriptor = os.open(
-                name,
-                os.O_RDONLY
-                | getattr(os, "O_NOFOLLOW", 0)
-                | getattr(os, "O_CLOEXEC", 0)
-                | getattr(os, "O_NONBLOCK", 0),
-                dir_fd=parent_descriptor,
-            )
-        except FileNotFoundError:
-            return None
-        except OSError:
-            raise ParticipantUnavailableError("Memory staging is unavailable") from None
-        try:
-            with os.fdopen(descriptor, "rb") as source:
-                descriptor = -1
-                status = os.fstat(source.fileno())
-                if (
-                    not stat.S_ISREG(status.st_mode)
-                    or status.st_uid != os.geteuid()
-                    or stat.S_IMODE(status.st_mode) != 0o600
-                ):
-                    raise OSError
-                payload = source.read(_MAX_PENDING_BYTES + 1)
-            if len(payload) > _MAX_PENDING_BYTES:
-                raise ValueError
-            loaded = json.loads(payload)
-            if not isinstance(loaded, dict):
-                raise ValueError
-            return loaded
-        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
-            raise ParticipantDivergedError("Pending Memory artifact is invalid") from None
+            except OSError:
+                raise ParticipantUnavailableError("Memory staging is unavailable") from None
+            try:
+                with os.fdopen(descriptor, "rb") as source:
+                    descriptor = -1
+                    status = os.fstat(source.fileno())
+                    if (
+                        not stat.S_ISREG(status.st_mode)
+                        or status.st_uid != os.geteuid()
+                        or stat.S_IMODE(status.st_mode) != 0o600
+                    ):
+                        raise OSError
+                    payload = source.read(_MAX_PENDING_BYTES + 1)
+                if len(payload) > _MAX_PENDING_BYTES:
+                    raise ValueError
+                loaded = json.loads(payload)
+                if not isinstance(loaded, dict):
+                    raise ValueError
+                return loaded
+            except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
+                raise ParticipantDivergedError("Pending Memory artifact is invalid") from None
         finally:
+            # Also when there is no such file, which is the usual case of a talk.
             if descriptor >= 0:
                 os.close(descriptor)
             if parent_descriptor >= 0:
@@ -635,14 +637,8 @@ class MemoryEpisodicParticipant:
                 raise OSError
             os.fchmod(staging_descriptor, 0o700)
             return staging_descriptor
-        except Exception:
-            os.close(descriptor)
-            raise
         finally:
-            try:
-                os.close(descriptor)
-            except OSError:
-                pass
+            os.close(descriptor)  # once: a second close could hit a file that another thread has just opened
 
 
 def _float_round_trip_matches(actual: float, expected: float) -> bool:
