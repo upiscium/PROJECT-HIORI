@@ -127,12 +127,13 @@ starts with `~` or leaves the copy, when the lab port is the production port,
 and when the port is already in use. If the script itself is killed with
 SIGKILL, stop the lab with `sudo systemctl stop 'hiori-lab-*'`.
 
-### Copies of the subject (R24, not encrypted yet)
+### Copies of the subject (R24, not in use for production yet)
 
-`python -m hiori.backup` copies a stopped subject with a manifest, and refuses a
-copy that is incomplete, older in one part or damaged BEFORE the first start
-(the API itself starts without a warning when Chroma or the Experiences are
-missing). Not for production data until it is encrypted: `docs/r24-backup.md`.
+`python -m hiori.backup` copies a stopped subject into two encrypted bundles
+(age, one key each) and refuses, BEFORE the first start, a copy that is
+incomplete, older in one part, damaged or not for this key (the API itself
+starts without a warning when Chroma or the Experiences are missing). See
+`docs/r24-backup.md`. Its tests need `age` and fail without it.
 
 ### 4. Install Services
 

@@ -67,11 +67,12 @@ class Counts(_Model):
 
 class Manifest(_Model):
     format: Literal["hiori.backup-manifest/v1"]
+    run_id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]  # the same in both bundles of one run
     copied_at: str
     code_commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
     code_modified: bool
     models: tuple[ModelEntry, ...]
-    set_aside: tuple[RelativePath, ...]  # secrets that were there and are NOT in this copy: names only
+    secrets: tuple[FileEntry, ...]  # these are in the OTHER bundle, under its own key
     counts: Counts
     files: tuple[FileEntry, ...]
     digest: Sha256
@@ -80,9 +81,12 @@ class Manifest(_Model):
     def _check(self) -> Manifest:
         if datetime.fromisoformat(self.copied_at).tzinfo is None:
             raise ValueError("copied_at has no time zone")
-        paths = [entry.path for entry in self.files]
-        if paths != sorted(set(paths)):
-            raise ValueError("files are not unique and sorted")
+        for entries in (self.files, self.secrets):
+            paths = [entry.path for entry in entries]
+            if paths != sorted(set(paths)):
+                raise ValueError("files are not unique and sorted")
+        if {entry.path for entry in self.files} & {entry.path for entry in self.secrets}:
+            raise ValueError("a file is in both bundles")
         if self.digest != digest_of(self.model_dump(mode="json")):
             raise ValueError("the manifest does not match its own digest")
         return self
