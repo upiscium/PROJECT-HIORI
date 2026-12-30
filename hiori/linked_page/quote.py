@@ -16,6 +16,7 @@ from hiori.linked_page.text import Page, read_page
 from hiori.persona.prompt_builder import PromptSection, PromptSections
 
 SECTION_NAME: Final = "read_url"
+EARLIER_SECTION_NAME: Final = "read_url_earlier"
 _ADDRESS: Final = re.compile(r"https?://[^\s<>\"'`　-。〈-】！-／：-＠［-｀｛-･]*", re.IGNORECASE)
 _HOST_END: Final = re.compile(r"(https?://[A-Za-z0-9.\-:\[\]@]+)[^\x00-\x7f].*", re.IGNORECASE)
 _NOT_ASCII: Final = re.compile(r"[^\x00-\x7f]")
@@ -42,6 +43,12 @@ _READ: Final = (
 )
 _CUT: Final = " Only the beginning of the page is quoted; if the answer may be in the rest, say that you read only the beginning."
 _MORE: Final = " The message has more than one address; only the first one was opened. Say so if the others matter."
+_EARLIER: Final = (
+    "An earlier message of the user has a web address. A page is visible only in the reply to the message with its address, "
+    "so you cannot see that page now; only what was said about it is left. If the user asks for something from that page "
+    "that was not said, say that you can no longer see the page and ask for its address again; do not guess. "
+    "If the user talks about something else, do not mention this."
+)
 _END: Final = "(The page ends here. Reply to the user's message above it.)"
 
 
@@ -59,6 +66,14 @@ def addresses(message: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def readings(address: str) -> list[str]:
+    """The addresses that ``address`` may stand for, when Japanese follows it without a space; see ``read_address``."""
+
+    ascii_part = _NOT_ASCII.split(address, maxsplit=1)[0]
+    shorter_ones = [_HIRAGANA.split(address, maxsplit=1)[0], ascii_part if ascii_part[-1:].isalnum() else address]
+    return list(dict.fromkeys([address, *shorter_ones]))
+
+
 def read_address(address: str, max_chars: int, seconds: float) -> Page | Refused:
     """Open ``address`` and take its text.
 
@@ -69,11 +84,10 @@ def read_address(address: str, max_chars: int, seconds: float) -> Page | Refused
     """
 
     deadline = time.monotonic() + seconds
-    ascii_part = _NOT_ASCII.split(address, maxsplit=1)[0]
-    shorter_ones = [_HIRAGANA.split(address, maxsplit=1)[0], ascii_part if ascii_part[-1:].isalnum() else address]
-    body: Body | Refused = fetch(address, deadline)
-    for part in dict.fromkeys(shorter_ones):
-        if part != address and body == Refused(Reason.NOT_FOUND):
+    first, *others = readings(address)
+    body: Body | Refused = fetch(first, deadline)
+    for part in others:
+        if body == Refused(Reason.NOT_FOUND):
             body = fetch(part, deadline)
     return body if isinstance(body, Refused) else read_page(body, max_chars, deadline)
 
@@ -91,6 +105,12 @@ def guidance(result: Page | Refused, count: int) -> str:
     if isinstance(result, Refused):
         return not_read(result.reason)
     return _READ + (_CUT if result.cut else "") + (_MORE if count > 1 else "")
+
+
+def with_earlier_page(sections: PromptSections) -> PromptSections:
+    """``sections`` with the fixed sentences for a turn after one whose message had an address."""
+
+    return replace(sections, sections=(PromptSection(EARLIER_SECTION_NAME, _EARLIER, "code"), *sections.sections))
 
 
 def with_page(
@@ -116,4 +136,4 @@ def shorter(result: Page | Refused) -> Page | Refused | None:
     return result.shortened(len(result.text) // 2) if len(result.text) > 400 else Refused(Reason.TOO_LONG)
 
 
-__all__ = ["SECTION_NAME", "addresses", "guidance", "not_read", "read_address", "shorter", "with_page"]
+__all__ = ["SECTION_NAME", "addresses", "guidance", "not_read", "read_address", "readings", "shorter", "with_earlier_page", "with_page"]

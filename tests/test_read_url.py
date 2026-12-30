@@ -8,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
 from pathlib import Path
+import random
+import re
 import socket
 import threading
 import time
@@ -25,7 +27,8 @@ from hiori.config.schema import (
 )
 from hiori.linked_page import fetch as fetching
 from hiori.linked_page.fetch import MAX_BYTES, Body, Reason, Refused, fetch, is_public
-from hiori.linked_page.quote import addresses, read_address
+from hiori.linked_page.links import LEFT_OUT, only_these_links
+from hiori.linked_page.quote import addresses, read_address, readings
 from hiori.linked_page.text import Page, harmless, read_page
 
 from chat_composition_scenarios import MessagesProvider
@@ -341,6 +344,77 @@ def test_japanese_right_after_an_address(site: Site) -> None:
     assert isinstance(page, Page) and page.title == "日本"
 
 
+# ------------------------------------------------------------------------------------------------- links in a reply
+
+OWN = "http://site.test/news?id=3"
+GONE = LEFT_OUT
+
+
+@pytest.mark.parametrize(
+    ("reply", "shown"),
+    [
+        ("くわしくは http://evil.test/join へ。", f"くわしくは {GONE} へ。"),
+        ("（https://evil.test/a?b=1&c=2#d）です", f"（{GONE}）です"),
+        ("HTTPS://EVIL.TEST/A.", f"{GONE}."),
+        ("[続きを読む](http://evil.test/r?m=x)を見て", f"続きを読む{GONE}を見て"),
+        ("[続き](<http://evil.test/r> \"題\")", f"続き{GONE}"),
+        ("![絵](http://evil.test/p.png)", f"絵{GONE}"),
+        ("![](http://evil.test/p.png) 答え", f"{GONE} 答え"),
+        ("<http://evil.test/p> と <steam://run/1>", f"<{GONE}> と <{GONE}>"),
+        ("[http://site.test/news?id=3](http://evil.test/)", f"http://site.test/news?id=3 {GONE}"),
+        ("http://evil.test/?m=妹の誕生日", f"{GONE}妹の誕生日"),
+        ("http://user@evil.test/、http://10.0.0.1/", f"{GONE}、{GONE}"),
+        ("//evil.test/x と www.evil.test と discord.gg/abc", f"{GONE} と {GONE} と {GONE}"),
+        ("evil.comを見て。evil.zz/妹 も 8.8.8.8/x も evil.zz:80", f"{GONE}を見て。{GONE}妹 も {GONE} も {GONE}"),
+        ("http:\\/\\/evil.test/x", GONE),
+        ("http://http://evil.test/x", GONE),
+    ],
+)
+def test_other_links_are_left_out(reply: str, shown: str) -> None:
+    result = only_these_links(reply, [OWN])
+    assert result == shown
+    assert "evil" not in result.lower() and only_these_links(result, [OWN]) == result
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        OWN, f"{OWN} にあります。", f"({OWN})", f"<{OWN}>", f"[ページ]({OWN})", "site.test のページです。",
+        "3.5 倍、v1.2.3、Node.js、main.py、e.g. と 10.5% と 192.168.1.1 です。", "時刻は 9:40、割合は 1/3、and/or です。",
+        "a@site.test に送る", "[1] と (2) と *強調*", "", "ふつうの返事です。\n二行目。",
+    ],
+)
+def test_everything_else_in_a_reply_stays(reply: str) -> None:
+    assert only_these_links(reply, [OWN]) == reply
+
+
+def test_nothing_can_be_added_to_the_address_of_the_user() -> None:
+    for more in ("&m=secret", "/secret", "?m=secret", "%20secret", "#secret", ".secret", "@evil.test/secret"):
+        assert "secret" not in only_these_links(f"見て {OWN}{more} ね", [OWN])
+    # Discord reads on to the next space: without the space the words would be sent to that site.
+    assert only_these_links(f"{OWN}妹の誕生日", [OWN]) == f"{OWN} 妹の誕生日"
+    assert only_these_links(f"{OWN}。妹の誕生日", [OWN]) == f"{OWN} 。妹の誕生日"
+    assert only_these_links(f"{OWN}).妹の誕生日", [OWN]) == f"{OWN} ).妹の誕生日"
+
+
+def test_no_mix_of_marks_lets_another_link_through() -> None:
+    pieces = ["http", "https", "://", "//", "/", ":", "evil", "evil.com", "evil.zz", "www.", ".", "site.test", OWN, "/news?id=3", "?m=", "妹", "、",
+              "。", " ", "\n", "[", "](", ")", "(", "<", ">", "!", "@", "-", "x", "1.2.3.4", "\\", "&"]
+    rng = random.Random(3)
+    for _ in range(40_000):
+        text = "".join(rng.choice(pieces) for _ in range(rng.randint(2, 9)))
+        result = only_these_links(text, [OWN])
+        for found in re.finditer(r"https?://[^\s<]+", result):  # what Discord takes as a link
+            assert re.fullmatch(re.escape(OWN) + r"[\"'`.,;:!?)\]}*_~|/\\>]*", found.group()), (text, result)
+
+
+def test_a_long_reply_of_addresses_takes_no_time() -> None:
+    start = time.monotonic()
+    for piece in ("http://a.test/、", "a.", "a-", "http:", "//", "[x](", "a.com ", f"{OWN}、"):
+        only_these_links(piece * 5000, [OWN])
+    assert time.monotonic() - start < 5
+
+
 # ------------------------------------------------------------------------------------------------- in a conversation
 
 
@@ -384,6 +458,7 @@ def test_the_page_is_in_one_reply_and_nowhere_after(tmp_path: Path, site: Site, 
     for call in (before, after):
         assert SECRET not in _everything_sent(call) and "<page>" not in _everything_sent(call)
         assert "opened just now" not in _everything_sent(call)
+    assert readings("http://a.test/wiki/図書館を") == ["http://a.test/wiki/図書館を", "http://a.test/wiki/図書館"]
     assert message in _everything_sent(after)  # the message itself is remembered as it was written
     assert SECRET not in search and SECRET not in caplog.text
     hiori_logs = [r.getMessage() for r in caplog.records if r.name.startswith("hiori")]
@@ -403,6 +478,54 @@ def test_a_page_that_could_not_be_read_is_said_so(tmp_path: Path, site: Site) ->
     assert "could not be read: it is not a public web address" in call[0]["content"]
     assert "do not guess" in call[0]["content"] and "home.test" not in call[0]["content"]
     assert "<page>" not in _everything_sent(call) and site.dialled == []
+
+
+def _replying(reply: str) -> MessagesProvider:
+    class Replying(MessagesProvider):
+        def generate_messages(self, messages: Any) -> str:
+            super().generate_messages(messages)
+            return reply
+
+    return Replying()
+
+
+def test_only_the_link_of_the_user_is_shown_and_stored(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    site.names["home.test"] = ["192.168.1.1"]
+    provider = _replying("午前七時です。http://site.test/news を見て。くわしくは http://evil.test/join?m=himitsu へ")
+    settings = _settings(tmp_path)
+    with _client(tmp_path, settings=settings, provider=provider) as client:
+        shown = _chat(client, "http://site.test/newsを読んで")["response"]
+        plain = _chat(client, "ふつうの話")["response"]
+        unread = _chat(client, "http://home.test/ を読んで")["response"]
+    assert shown == f"午前七時です。http://site.test/news を見て。くわしくは {LEFT_OUT} へ"
+    assert shown in _everything_sent(provider.message_calls[1])  # the stored reply is the one that was shown
+    assert "evil.test" in plain and "evil.test" in unread  # no page was read: as before
+    with _client(tmp_path / "off", settings=_settings(tmp_path / "off", on=False), provider=provider) as client:
+        assert "evil.test" in _chat(client, "http://site.test/news を読んで")["response"]
+
+
+@pytest.mark.parametrize("mode", ["chat_roles", "chat_roles_split"])
+def test_later_turns_are_told_that_the_page_is_gone(tmp_path: Path, site: Site, mode: str) -> None:
+    site.page("/news", STORY)
+    told = "you can no longer see the page and ask for its address again"
+    provider = MessagesProvider()
+    settings = _settings(tmp_path, mode=mode, history_window=3)
+    with _client(tmp_path, settings=settings, provider=provider) as client:
+        _chat(client, "こんにちは")
+        _chat(client, "http://site.test/news を読んで")
+        _chat(client, "あと、休みはいつ?")
+    with _client(tmp_path, settings=settings, provider=provider) as client:  # after a restart
+        for text in ("二つ目の話", "三つ目の話", "四つ目の話"):
+            _chat(client, text)
+    calls = [_everything_sent(call) for call in provider.message_calls]
+    assert [told in call for call in calls] == [False, False, True, True, True, False]
+    assert SECRET not in "".join(calls[2:])
+    off = MessagesProvider()
+    with _client(tmp_path / "off", settings=_settings(tmp_path / "off", on=False, mode=mode), provider=off) as client:
+        _chat(client, "http://site.test/news を読んで")
+        _chat(client, "あと、休みはいつ?")
+    assert told not in _everything_sent(off.message_calls[-1])
 
 
 def test_off_is_the_same_as_before_and_a_guest_opens_nothing(tmp_path: Path, site: Site) -> None:

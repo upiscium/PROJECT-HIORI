@@ -111,7 +111,8 @@ from hiori.persona.participant_evidence import own_rows, participant_attention_t
 from hiori.persona.readable_rows import readable_sections
 from hiori.linked_page.fetch import Reason as PageReason
 from hiori.linked_page.fetch import Refused as PageRefused
-from hiori.linked_page.quote import addresses, not_read, read_address, shorter, with_page
+from hiori.linked_page.links import only_these_links
+from hiori.linked_page.quote import addresses, not_read, read_address, readings, shorter, with_earlier_page, with_page
 from hiori.linked_page.text import Page
 from hiori.runtime.chat_context import (
     ChatContextSelectors,
@@ -1717,6 +1718,12 @@ class HioriMainLoop:
             raw_response,
             plain_completion=continues_a_plain_prompt(getattr(self.agent, "provider", None)),
         )
+        if linked is not None and isinstance(linked[0], Page):
+            # Before anything is stored or shown: what is stored and what is shown are the same reply.
+            own = [part for address in addresses(user_input) for part in readings(address)]
+            processed_response = replace(
+                processed_response, visible_response=only_these_links(processed_response.visible_response, own)
+            )
         memory_participant = MemoryEpisodicParticipant(
             self.memory_system,
             EpisodicWrite(
@@ -2661,6 +2668,8 @@ class HioriMainLoop:
         )
         entries = recent_history(usable, settings.history_window)
         history = tuple(HistoryExchange(e.user_text, e.assistant_text) for e in entries)
+        if self.settings.read_url.enabled and any(addresses(e.user_text) for e in entries):
+            limited = with_earlier_page(limited)  # read from the stored messages, so it also holds after a restart
 
         def composition_input_with(page: Page | PageRefused | None) -> CompositionInput:
             told, text = (
