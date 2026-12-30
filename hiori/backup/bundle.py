@@ -1,4 +1,4 @@
-"""Make a copy of the stopped subject, check it, and put it back into an empty place."""
+"""Copy the stopped subject, check a copy, and put it into an empty place.  Plain text: hiori/backup/sealed.py encrypts it."""
 
 from __future__ import annotations
 
@@ -7,14 +7,19 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import fcntl
+import glob
+import gzip
 import hashlib
 import os
+
 from pathlib import Path
 import re
 import shutil
 import stat
 import subprocess
 import tempfile
+import time
+from uuid import uuid4
 
 from pydantic import BaseModel
 
@@ -22,9 +27,9 @@ from hiori.backup.counts import count
 from hiori.backup.manifest import FORMAT, MANIFEST_NAME, BackupRefused, Counts, FileEntry, Manifest, ModelEntry, build, dump, load
 from hiori.config.schema import Settings
 from hiori.config.settings import load_settings
-from hiori.r18.obligation import SECRET_FILE
 
 STATE = ".suzka"
+SECRET_FILE = "obligation.key"  # hiori.r18.obligation.SECRET_FILE (a test compares them; that import takes seconds)
 CONFIG = "config.yaml"
 # Everything outside the state directory that a copy must hold.  A closed list: a token file has no place here.
 OUTSIDE: tuple[str, ...] = (
@@ -157,15 +162,19 @@ def _sync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
+def _partial(target: Path) -> str:
+    return f".{target.absolute().name}.partial-"
+
+
 @contextmanager
-def _staged(target: Path) -> Iterator[Path]:
+def staged(target: Path) -> Iterator[Path]:
     """A directory beside ``target`` that becomes it only when everything inside the block passed."""
 
     if target.is_symlink() or (target.exists() and (not target.is_dir() or any(target.iterdir()))):
         raise BackupRefused("TARGET_NOT_EMPTY")
     if not target.parent.is_dir():
         raise BackupRefused("TARGET_PARENT_MISSING")
-    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.partial-", dir=target.parent))
+    staging = Path(tempfile.mkdtemp(prefix=_partial(target), dir=target.parent))
     try:
         yield staging
         try:
@@ -179,8 +188,9 @@ def _staged(target: Path) -> Iterator[Path]:
 
 def code_version(code: Path) -> tuple[str, bool]:
     def git(*args: str) -> str:
+        # --no-optional-locks: `git status` would otherwise rewrite the checkout's index, as root
         # safe.directory: root copies a checkout that belongs to the service user; only this one directory is trusted
-        line = ["git", "-c", f"safe.directory={code.resolve()}", "-C", str(code), *args]
+        line = ["git", "--no-optional-locks", "-c", f"safe.directory={code.resolve()}", "-C", str(code), *args]
         try:
             done = subprocess.run(line, capture_output=True, text=True, check=False, timeout=60)
         except (OSError, subprocess.TimeoutExpired):
@@ -208,17 +218,25 @@ def model_sums(path: Path) -> list[ModelEntry]:
     return entries
 
 
-def create(root: Path, outside: Mapping[str, Path], target: Path, *, commit: tuple[str, bool], models: list[ModelEntry]) -> Manifest:
-    """Copy the stopped subject in ``root`` (the directory that holds ``.suzka``) to ``target``.  ``outside`` names a source
-    for each of ``OUTSIDE``.  The source is never written."""
+@dataclass(frozen=True)
+class Snapshot:
+    """A copy in plain text, in the private working place only."""
+
+    memory: Path  # everything but the secrets, with manifest.json
+    secrets: Path  # the secret files, at the paths they have in the subject
+    manifest: Manifest
+    stopped_seconds: float  # how long the API had to stay down
+
+
+def snapshot(root: Path, outside: Mapping[str, Path], work: Path, *, commit: tuple[str, bool], models: list[ModelEntry]) -> Snapshot:
+    """Copy the stopped subject in ``root`` (the directory that holds ``.suzka``).  ``outside`` names a source for each of
+    ``OUTSIDE``.  The source is never written."""
 
     if set(outside) != set(OUTSIDE):
         raise BackupRefused("OUTSIDE_FILES", "exactly these are needed: " + ", ".join(OUTSIDE))
     if not models:
         raise BackupRefused("MODEL_UNKNOWN", "name at least one model file")
-    root, target = root.resolve(), target.absolute()
-    if (target.parent.resolve() / target.name).is_relative_to(root / STATE):
-        raise BackupRefused("TARGET_IN_STATE")
+    root = root.resolve()
     for name, path in outside.items():
         if path.is_symlink() or not path.is_file():
             raise BackupRefused("OUTSIDE_FILES", f"missing or not a plain file: {name}")
@@ -229,44 +247,48 @@ def create(root: Path, outside: Mapping[str, Path], target: Path, *, commit: tup
     needed = [settings.event_journal.path, settings.agent_state.path, settings.memory.persist_directory / "chroma.sqlite3"]
     if settings.subject_history.enabled:
         needed.append(settings.subject_history.path)
-    with _staged(target) as staging:
-        with _stopped(root, settings):  # short: the API stays down only for this block
-            copied_at = datetime.now(timezone.utc)
-            before = _walk(root / STATE)
-            lock = _lock_path(settings).relative_to(STATE).as_posix()
-            set_aside = sorted(f"{STATE}/{name}" for name in before if name.rsplit("/", 1)[-1] == SECRET_FILE)
-            for path in needed:
-                if path.relative_to(STATE).as_posix() not in before:
-                    raise BackupRefused("STATE_INCOMPLETE", str(path))
-            experience = settings.memory.persist_directory.parent / "experience"
-            if not (root / experience).is_dir() or not (root / settings.state_wal.directory).is_dir():
-                raise BackupRefused("STATE_INCOMPLETE", f"{experience} or {settings.state_wal.directory}")
-            wanted = [name for name in sorted(before) if name != lock and f"{STATE}/{name}" not in set_aside]
-            read = {f"{STATE}/{name}": digest for name, digest in _copy_tree(root / STATE, staging / STATE, wanted).items()}
-            if not _same(before, _walk(root / STATE)):
-                raise BackupRefused("CHANGED_WHILE_COPYING", "something other than the API writes here")
-        read |= {name: _copy(path, staging / name) for name, path in outside.items()}
-        counts, open_work = count(staging, _settings(staging / CONFIG))
-        if open_work:
-            raise BackupRefused("UNFINISHED_WORK", ", ".join(open_work) + ": start the API once, stop it normally, and copy again")
-        files = _entries(staging)
-        if {entry.path: entry.sha256 for entry in files} != read:
-            raise BackupRefused("COPY_DIFFERS", "the disk does not hold what was read")
-        manifest = build(
-            {
-                "format": FORMAT,
-                "copied_at": copied_at.isoformat(timespec="seconds"),
-                "code_commit": commit[0],
-                "code_modified": commit[1],
-                "models": [model.model_dump() for model in models],
-                "set_aside": set_aside,
-                "counts": counts.model_dump(),
-                "files": [entry.model_dump() for entry in files],
-            }
-        )
-        (staging / MANIFEST_NAME).write_bytes(dump(manifest))
-        os.chmod(staging / MANIFEST_NAME, 0o600)
-    return manifest
+    memory, secrets = work / "memory", work / "secrets"
+    memory.mkdir(mode=0o700)
+    secrets.mkdir(mode=0o700)
+    with _stopped(root, settings):  # short: the API stays down only for this block
+        started, copied_at = time.monotonic(), datetime.now(timezone.utc)
+        before = _walk(root / STATE)
+        lock = _lock_path(settings).relative_to(STATE).as_posix()
+        for path in needed:
+            if path.relative_to(STATE).as_posix() not in before:
+                raise BackupRefused("STATE_INCOMPLETE", str(path))
+        experience = settings.memory.persist_directory.parent / "experience"
+        if not (root / experience).is_dir() or not (root / settings.state_wal.directory).is_dir():
+            raise BackupRefused("STATE_INCOMPLETE", f"{experience} or {settings.state_wal.directory}")
+        secret = [name for name in sorted(before) if name.rsplit("/", 1)[-1] == SECRET_FILE]
+        wanted = [name for name in sorted(before) if name != lock and name not in secret]
+        read = {f"{STATE}/{name}": digest for name, digest in _copy_tree(root / STATE, memory / STATE, wanted).items()}
+        read_secret = {f"{STATE}/{name}": _copy(root / STATE / name, secrets / STATE / name) for name in secret}
+        if not _same(before, _walk(root / STATE)):
+            raise BackupRefused("CHANGED_WHILE_COPYING", "something other than the API writes here")
+        stopped_seconds = time.monotonic() - started
+    read |= {name: _copy(path, memory / name) for name, path in outside.items()}
+    counts, open_work = count(memory, _settings(memory / CONFIG), work)
+    if open_work:
+        raise BackupRefused("UNFINISHED_WORK", ", ".join(open_work) + ": start the API once, stop it normally, and copy again")
+    files, secret_files = _entries(memory), _entries(secrets)
+    if {e.path: e.sha256 for e in files} != read or {e.path: e.sha256 for e in secret_files} != read_secret:
+        raise BackupRefused("COPY_DIFFERS", "the copy does not hold what was read")
+    manifest = build(
+        {
+            "format": FORMAT,
+            "run_id": uuid4().hex,
+            "copied_at": copied_at.isoformat(timespec="seconds"),
+            "code_commit": commit[0],
+            "code_modified": commit[1],
+            "models": [model.model_dump() for model in models],
+            "secrets": [entry.model_dump() for entry in secret_files],
+            "counts": counts.model_dump(),
+            "files": [entry.model_dump() for entry in files],
+        }
+    )
+    (memory / MANIFEST_NAME).write_bytes(dump(manifest))
+    return Snapshot(memory, secrets, manifest, stopped_seconds)
 
 
 def _entries(root: Path) -> list[FileEntry]:
@@ -286,7 +308,7 @@ class Difference:
 
 
 def _difference(root: Path, manifest: Manifest) -> Difference:
-    expected, found = {e.path: e for e in manifest.files}, {e.path: e for e in _entries(root)}
+    expected, found = {e.path: e for e in manifest.files + manifest.secrets}, {e.path: e for e in _entries(root)}
     return Difference(
         missing=tuple(sorted(expected.keys() - found.keys())),
         extra=tuple(sorted(found.keys() - expected.keys())),
@@ -299,19 +321,17 @@ def _count_differences(expected: Counts, found: Counts) -> list[str]:
     return [f"{name}: {a[name]} -> {b[name]}" for name in a if a[name] != b[name]]
 
 
-def verify(root: Path) -> Manifest:
-    """Refuse unless ``root`` is exactly the copy its manifest describes.  To be used BEFORE the first start; reads only."""
+def verify(root: Path, work: Path) -> Manifest:
+    """Refuse unless ``root`` is exactly the subject its manifest describes, secrets included.  To be used BEFORE the first
+    start; ``root`` is only read."""
 
     root = root.absolute()
     manifest = load(root)
     names = {entry.path for entry in manifest.files}
-    if not set(OUTSIDE) <= names or not all(name in OUTSIDE or name.startswith(f"{STATE}/") for name in names):
+    if not set(OUTSIDE) <= names or not all(n in OUTSIDE or n.startswith(f"{STATE}/") for n in names | {e.path for e in manifest.secrets}):
         raise BackupRefused("MANIFEST_DAMAGED", "it does not list the files of a copy")
-    difference = _difference(root, manifest)
-    for code, paths in (("FILE_MISSING", difference.missing), ("FILE_EXTRA", difference.extra), ("FILE_CHANGED", difference.changed)):
-        if paths:
-            raise BackupRefused(code, f"{len(paths)}: " + ", ".join(paths[:5]))
-    counts, open_work = count(root, _settings(root / CONFIG))
+    same_files(root, manifest)
+    counts, open_work = count(root, _settings(root / CONFIG), work)
     if different := _count_differences(manifest.counts, counts):
         raise BackupRefused("COUNT_DIFFERS", "; ".join(different))
     if open_work:
@@ -319,32 +339,76 @@ def verify(root: Path) -> Manifest:
     return manifest
 
 
-def restore(bundle: Path, target: Path) -> Manifest:
-    """Put a copy into ``target`` (absent or empty).  It appears there only after the check passed on the restored files."""
+def same_files(root: Path, manifest: Manifest) -> None:
+    difference = _difference(root, manifest)
+    for code, paths in (("FILE_MISSING", difference.missing), ("FILE_EXTRA", difference.extra), ("FILE_CHANGED", difference.changed)):
+        if paths:
+            raise BackupRefused(code, f"{len(paths)}: " + ", ".join(paths[:5]))
 
-    bundle, target = bundle.absolute(), target.absolute()
-    load(bundle)  # nothing is copied for a missing, damaged or unknown manifest
-    names = sorted(_walk(bundle))
-    with _staged(target) as staging:
-        _copy_tree(bundle, staging, names)
-        return verify(staging)
+
+def place(tree: Path, target: Path) -> Manifest:
+    """Put a VERIFIED tree into ``target`` (absent or empty).  It appears there complete or not at all."""
+
+    manifest = load(tree)
+    with staged(target.absolute()) as staging:
+        _copy_tree(tree, staging, sorted(_walk(tree)))
+        same_files(staging, manifest)
+    return manifest
+
+
+def refuse_leftovers(target: Path) -> None:
+    """A restore that was killed while it wrote leaves plain text beside the target: say so until a person removes it."""
+
+    left = sorted(target.absolute().parent.glob(f"{glob.escape(_partial(target))}*"))
+    if left:
+        raise BackupRefused("LEFTOVER", "a killed run left this, remove it first: " + ", ".join(str(path) for path in left))
 
 
 @dataclass(frozen=True)
 class AfterStart:
     files: Difference
-    counts: tuple[str, ...]
+    lost: tuple[str, ...]  # something of the copy is not there any more
+    changed: tuple[str, ...]  # the subject went on: its Scheduler and driver write Journal events without any talk
     open_work: tuple[str, ...]
 
 
-def after_start(root: Path) -> AfterStart:
-    """What a first start (and a normal stop, with no talk) changed in a restored directory."""
+# These may shrink: old rows are pruned (chat_turns), or the file is made again from the memories (memory_index).
+_DERIVED = ("private/chat_turns/", "private/memory_index/")
+
+
+def _numbers(counts: Counts) -> dict[str, int]:
+    body = counts.model_dump(exclude={"journal_last_record_hash", "journal_archive_alerts"})
+    chroma, sqlite = body.pop("chroma"), body.pop("sqlite")
+    return body | {f"chroma {k}": v for k, v in chroma.items()} | {f"{p} {t}": n for p, tables in sqlite.items() for t, n in tables.items()}
+
+
+def _journal_holds(root: Path, settings: Settings, record_hash: str) -> bool:
+    """Whether the copy's last record is still in this Journal (its chain was verified when it was counted)."""
+
+    journal = root / settings.event_journal.path
+    archive = root / (settings.event_journal.archive_dir or settings.event_journal.path.with_name(f"{journal.name}-archive"))
+    wanted = record_hash.encode()
+    if any(wanted in path.read_bytes() for path in journal.parent.glob(f"{glob.escape(journal.name)}*") if path.is_file()):
+        return True
+    return archive.is_dir() and any(wanted in gzip.decompress(path.read_bytes()) for path in archive.glob("*.gz"))
+
+
+def after_start(root: Path, work: Path) -> AfterStart:
+    """Whether a restored directory still holds all of the copy after a first start (and a normal stop), and what changed."""
 
     root = root.absolute()
     manifest, settings = load(root), _settings(root / CONFIG)
     with _stopped(root, settings):
         difference = _difference(root, manifest)
-        counts, open_work = count(root, settings)
+        counts, open_work = count(root, settings, work)
     lock = _lock_path(settings).as_posix()
     extra = tuple(name for name in difference.extra if name != lock)
-    return AfterStart(Difference(difference.missing, extra, difference.changed), tuple(_count_differences(manifest.counts, counts)), open_work)
+    old, new = _numbers(manifest.counts), _numbers(counts)
+    lost = [] if _journal_holds(root, settings, manifest.counts.journal_last_record_hash) else ["the last Journal record of the copy"]
+    changed: list[str] = []
+    for name in sorted(old.keys() | new.keys()):
+        before, now = old.get(name, 0), new.get(name, 0)
+        if before != now:
+            shrinks = name == "journal_live_records" or name.startswith(_DERIVED)  # a start may archive old records
+            (lost if now < before and not shrinks else changed).append(f"{name}: {before} -> {now}")
+    return AfterStart(Difference(difference.missing, extra, difference.changed), tuple(lost), tuple(changed), open_work)

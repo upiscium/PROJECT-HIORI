@@ -14,11 +14,11 @@ from hiori.backup.manifest import BackupRefused, Counts
 from hiori.config.schema import Settings
 
 
-def count(root: Path, settings: Settings) -> tuple[Counts, tuple[str, ...]]:
-    """The counts of ``root`` (a bundle or a restored directory) and the work the Journal has not finished."""
+def count(root: Path, settings: Settings, work: Path) -> tuple[Counts, tuple[str, ...]]:
+    """The counts of ``root`` (an opened copy or a restored directory) and the work the Journal has not finished."""
 
-    # beside the copy, never in a shared /tmp: the clone is the whole conversation in plain text (mkdtemp makes it 0700)
-    with tempfile.TemporaryDirectory(prefix=".hiori-count-", dir=root.parent) as scratch:
+    # the clone is the whole conversation in plain text: only in the private working place (hiori/backup/private.py)
+    with tempfile.TemporaryDirectory(prefix="count-", dir=work) as scratch:
         clone = Path(scratch)
         shutil.copytree(root / ".suzka", clone / ".suzka", symlinks=True)
         try:
