@@ -180,7 +180,11 @@ def _staged(target: Path) -> Iterator[Path]:
 def code_version(code: Path) -> tuple[str, bool]:
     def git(*args: str) -> str:
         # safe.directory: root copies a checkout that belongs to the service user; only this one directory is trusted
-        done = subprocess.run(["git", "-c", f"safe.directory={code.resolve()}", "-C", str(code), *args], capture_output=True, text=True, check=False)
+        line = ["git", "-c", f"safe.directory={code.resolve()}", "-C", str(code), *args]
+        try:
+            done = subprocess.run(line, capture_output=True, text=True, check=False, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            raise BackupRefused("CODE_VERSION_UNKNOWN", "git did not run") from None
         if done.returncode != 0:
             raise BackupRefused("CODE_VERSION_UNKNOWN", "git could not read the checkout")
         return done.stdout.strip()
