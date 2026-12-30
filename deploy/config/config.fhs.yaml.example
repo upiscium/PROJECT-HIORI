@@ -147,6 +147,13 @@ recall_ledger:
   path: /var/lib/project-hiori/recall_ledger/recall_ledger.sqlite3
   shadow_path: /var/lib/project-hiori/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
+read_url:
+  # Open the public web page whose address the owner writes in a message, for that reply and a few more; the page is not stored.
+  enabled: false
+  max_chars: 4000
+  timeout_seconds: 10
+  keep_turns: 3        # the page stays in memory (only there) for this many more turns; 0 = one reply only
+  keep_minutes: 30     # and not longer than this without a turn
 memory_index:
   # A separate similarity index for retrieving memories.  OFF by default; rebuildable; reads the local model cache only.
   enabled: false

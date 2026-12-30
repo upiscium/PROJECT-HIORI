@@ -732,6 +732,21 @@ class MemoryIndexSettings(StrictBaseModel):
     query_timeout_ms: StrictInt = Field(default=1000, ge=50, le=10_000)
 
 
+class ReadUrlSettings(StrictBaseModel):
+    """Open the web page whose address the owner writes in a message, for that reply and ``keep_turns`` more.
+
+    OFF by default: no address is ever opened.  Only public http(s) addresses; never this machine or the local network;
+    never for a guest.  The page is not stored anywhere: it stays in memory for the next ``keep_turns`` turns of the same
+    conversation, not longer than ``keep_minutes`` without a turn, and only until the next address.  ``keep_turns`` 0: one
+    reply only.  The time limit is for everything together (the reply waits)."""
+
+    enabled: StrictBool = False
+    max_chars: StrictInt = Field(default=4000, ge=500, le=20_000)
+    timeout_seconds: float = Field(default=10.0, gt=0.0, le=30.0)
+    keep_turns: StrictInt = Field(default=3, ge=0, le=10)
+    keep_minutes: StrictInt = Field(default=30, ge=1, le=1440)
+
+
 class StateWALSettings(StrictBaseModel):
     directory: Path = Path(".suzka/private/state_wal")
 
@@ -915,6 +930,7 @@ class Settings(StrictBaseModel):
     chat_turns: ChatTurnSettings = Field(default_factory=ChatTurnSettings)
     recall_ledger: RecallLedgerSettings = Field(default_factory=RecallLedgerSettings)
     memory_index: MemoryIndexSettings = Field(default_factory=MemoryIndexSettings)
+    read_url: ReadUrlSettings = Field(default_factory=ReadUrlSettings)
     conversation_trace: ConversationTraceSettings = Field(
         default_factory=ConversationTraceSettings
     )
@@ -965,6 +981,8 @@ class Settings(StrictBaseModel):
     def validate_prompt_composition(self) -> "Settings":
         composition = self.prompt_composition
         if composition.mode == "legacy":
+            if self.read_url.enabled:
+                raise ValueError("read_url.enabled requires a chat mode of prompt_composition.mode")
             return self
         trace = self.conversation_trace
         if not trace.enabled:

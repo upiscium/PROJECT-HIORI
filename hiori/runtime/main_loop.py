@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import inspect
 import logging
+import time
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 from hiori.attention.adapters import (
@@ -108,6 +109,20 @@ from hiori.persona.evidence_limit import limit_attention_text, limit_sections
 from hiori.persona.evidence_selection import select_evidence_rows
 from hiori.persona.participant_evidence import own_rows, participant_attention_text
 from hiori.persona.readable_rows import readable_sections
+from hiori.linked_page.fetch import Reason as PageReason
+from hiori.linked_page.fetch import Refused as PageRefused
+from hiori.linked_page.kept import KeptPage, own_links
+from hiori.linked_page.links import only_these_links
+from hiori.linked_page.quote import (
+    addresses,
+    not_read,
+    read_address,
+    shorter,
+    with_earlier_page,
+    with_kept_page,
+    with_page,
+)
+from hiori.linked_page.text import Page
 from hiori.runtime.chat_context import (
     ChatContextSelectors,
     is_participant_turn,
@@ -472,6 +487,7 @@ class HioriMainLoop:
         self._recall_ledger_last_error: str | None = None
         # Reasons for which a non-legacy prompt_composition mode already fell back (warn once).
         self._composition_fallbacks_logged: set[str] = set()
+        self._kept_page: KeptPage | None = None  # read_url: in memory only, never part of a snapshot
         self.working_memory = (
             working_memory
             if working_memory is not None
@@ -1622,6 +1638,12 @@ class HioriMainLoop:
         composed_messages: tuple[ChatMessage, ...] | None = None
         composition_report: CompositionReport | None = None
         evidence_numbers: dict[str, int | str | None] | None = None
+        linked = None if composition is None or capture_debug else self._linked_page(user_input)
+        kept = (
+            None
+            if composition is None or capture_debug
+            else self._page_still_kept(current_context.context_id, new_address=linked is not None)
+        )
         if composition is not None and sections is not None and trace_view is not None:
             # Only the pre-model composition may fall back; the model call is never retried.
             try:
@@ -1644,12 +1666,17 @@ class HioriMainLoop:
                         else None
                     ),
                     now=event.requested_at if event is not None else None,
+                    linked=linked,
+                    kept=kept,
                 )
             except (ValueError, TypeError):
                 self._warn_composition_fallback(composition.mode, "composition_error")
                 composed_messages = None
                 composition_report = None
                 evidence_numbers = None
+                if linked is not None:  # this path does not show the page: never let the reply sound as if it had
+                    why = linked[0].reason if isinstance(linked[0], PageRefused) else PageReason.TOO_LONG
+                    prompt = not_read(why) + "\n\n" + prompt
         # #489/#488: what ENTERED the model input, recorded best-effort (OFF by default; never raises).
         self._record_recall_events(
             event,
@@ -1707,6 +1734,21 @@ class HioriMainLoop:
             raw_response,
             plain_completion=continues_a_plain_prompt(getattr(self.agent, "provider", None)),
         )
+        linking_message = (
+            user_input
+            if linked is not None and isinstance(linked[0], Page)
+            else kept.message
+            if kept is not None and self._kept_page is not None and composed_messages is not None
+            else None
+        )
+        if linking_message is not None:
+            # Before anything is stored or shown: what is stored and what is shown are the same reply.
+            processed_response = replace(
+                processed_response,
+                visible_response=only_these_links(processed_response.visible_response, own_links(linking_message)),
+            )
+        if linked is not None and isinstance(linked[0], Page) and self.settings.read_url.keep_turns:
+            self._kept_page = KeptPage(linked[0], user_input, current_context.context_id, self._kept_until())
         memory_participant = MemoryEpisodicParticipant(
             self.memory_system,
             EpisodicWrite(
@@ -2604,6 +2646,8 @@ class HioriMainLoop:
         row_limit: _RowLimit | None = None,
         said: tuple[datetime | None, ...] | None = None,
         now: datetime | None = None,
+        linked: tuple[Page | PageRefused, int] | None = None,
+        kept: KeptPage | None = None,
     ) -> tuple[
         tuple[ChatMessage, ...],
         CompositionReport,
@@ -2649,24 +2693,55 @@ class HioriMainLoop:
             if turn.user_text.strip() and turn.response_text.strip()
         )
         entries = recent_history(usable, settings.history_window)
-        composition_input = composition_input_from_sections(
-            limited,
-            tuple(HistoryExchange(e.user_text, e.assistant_text) for e in entries),
-            user_input,
-            system_prefix=system_prefix,
-        )
+        history = tuple(HistoryExchange(e.user_text, e.assistant_text) for e in entries)
+        # Read from the stored messages, so "that page is gone" also holds after a restart.
+        with_address = sum(1 for e in entries if addresses(e.user_text)) if self.settings.read_url.enabled else 0
+        place = None if kept is None else kept.place([e.user_text for e in entries], self.settings.read_url.keep_turns)
+        old = None if kept is None or place is None else kept.page
         caps = self._composition_caps(settings)
+        limit = settings.max_input_tokens
         count_tokens = getattr(getattr(self.agent, "provider", None), "count_message_tokens", None)
-        if settings.max_input_tokens is None or not callable(count_tokens):
-            messages, report = compose_with_report(settings.mode, composition_input, caps)
-        else:
-            messages, report = compose_within_tokens(
-                settings.mode,
-                composition_input,
-                caps,
-                settings.max_input_tokens,
-                lambda sent: count_tokens([{"role": m.role, "content": m.content} for m in sent]),
-            )
+
+        def count(sent: tuple[ChatMessage, ...]) -> int:
+            assert callable(count_tokens)
+            return int(count_tokens([{"role": m.role, "content": m.content} for m in sent]))
+
+        def composed(
+            page: Page | PageRefused | None, old: Page | None
+        ) -> tuple[tuple[ChatMessage, ...], CompositionReport]:
+            """With ``page`` after this message, or ``old`` after the earlier message it belongs to."""
+
+            told, text, exchanges, bounds = limited, user_input, history, caps
+            if old is not None and place is not None:
+                message = history[place].user_text
+                told, quoted = with_kept_page(limited, message, old, len(addresses(message)), with_address > 1)
+                exchanges = (*history[:place], replace(history[place], user_text=quoted), *history[place + 1 :])
+                # The byte cap is for what was said: the page pushes no exchange out there, only in the token limit.
+                added = len(quoted[len(message) :].encode("utf-8", "surrogatepass"))
+                bounds = replace(caps, max_history_bytes=caps.max_history_bytes + added)
+            elif with_address:
+                told = with_earlier_page(limited)
+            if page is not None and linked is not None:
+                told, text = with_page(told, user_input, page, linked[1])
+            composition_input = composition_input_from_sections(told, exchanges, text, system_prefix=system_prefix)
+            if limit is None or not callable(count_tokens):
+                return compose_with_report(settings.mode, composition_input, bounds)
+            return compose_within_tokens(settings.mode, composition_input, bounds, limit, count)
+
+        page = None if linked is None else linked[0]
+        messages, report = composed(page, old)
+        # Too long: the exchanges before the kept page go first, then parts of the page; what was said after it stays.
+        while old is not None and place is not None and report.exchanges_used < len(entries) - place:
+            smaller = shorter(old)
+            old = smaller if isinstance(smaller, Page) else None
+            messages, report = composed(page, old)
+        if kept is not None and old is None:
+            self._kept_page = None  # too many turns ago, no room, or its message is not in the talk
+        if limit is not None and callable(count_tokens):
+            # Without a single earlier exchange left and still too long: give up part of the page, never the turn.
+            while page is not None and count(messages) > limit and (less := shorter(page)) is not None:
+                page = less
+                messages, report = composed(page, None)
         if report.exchanges_used:
             sent = tuple(entry.episode_id for entry in entries[len(entries) - report.exchanges_used :])
             sent_ids = frozenset(sent)
@@ -2696,6 +2771,44 @@ class HioriMainLoop:
                 diagnostics=ConversationTraceDiagnostics(trace_view.diagnostics.state, items),
             )
         return messages, report, dict(numbers), trace_view
+
+    def _kept_until(self) -> float:
+        return time.monotonic() + self.settings.read_url.keep_minutes * 60
+
+    def _page_still_kept(self, context_id: str, *, new_address: bool) -> KeptPage | None:
+        """The page of an earlier turn of this conversation, if it may still be shown (``read_url.keep_turns``).
+
+        Only called for a turn that can show it: the owner's, in a chat mode.  A new address ends it, also when that page
+        could not be read.  A turn of another conversation does not see it.
+        """
+
+        kept = self._kept_page
+        if kept is None:
+            return None
+        if new_address or time.monotonic() >= kept.until:
+            self._kept_page = None
+            return None
+        if kept.context_id != context_id:
+            return None
+        self._kept_page = replace(kept, until=self._kept_until())
+        return kept
+
+    def _linked_page(self, user_input: str) -> tuple[Page | PageRefused, int] | None:
+        """The page behind the first web address of the owner's message, and how many addresses it has (``read_url``).
+
+        Only called for a turn that can show it: the owner's, in a chat mode.  The page is never stored: what
+        is stored is the message as it was written and the reply.  Never raises; the log gets a closed reason, no address.
+        """
+
+        settings = self.settings.read_url
+        if not settings.enabled or parse_command(user_input) is not None:
+            return None
+        found = addresses(user_input)
+        if not found:
+            return None
+        result = read_address(found[0], settings.max_chars, settings.timeout_seconds)
+        LOGGER.info("read_url: %s", result.reason.value if isinstance(result, PageRefused) else "read")
+        return result, len(found)
 
     def _read_trace_episode(self, episode_id: str) -> tuple[str, EpisodicMemoryRecord | None]:
         """Read one DB1 episode, mapping each failure to a named status (D1 §4)."""
