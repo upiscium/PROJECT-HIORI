@@ -61,8 +61,9 @@ def _guidance(today: datetime) -> str:
     return (
         f"Today is {today.astimezone(TOKYO).date().isoformat()}. The WorkingMemory evidence is listed from the oldest to the "
         "newest; said_on is the day it was said, and a row without it has no known day. Only when two rows disagree about the "
-        "same thing, take the later row as the present state; you may then mention what it was before. Otherwise do not say "
-        "that anything has changed."
+        "same thing, take the later row as the present state; you may then mention what it was before. If the user asks whether "
+        "it has changed, say that it has and give both: what it was before and what it is now. Otherwise do not say that "
+        "anything has changed."
     )
 
 
