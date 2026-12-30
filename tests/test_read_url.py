@@ -692,16 +692,16 @@ def test_only_the_link_of_that_page_is_shown_while_it_is_there(tmp_path: Path, s
     assert "evil.test" in gone
 
 
-def test_a_turn_that_was_not_stored_leaves_no_page(tmp_path: Path) -> None:
+def test_a_turn_that_was_not_stored_leaves_no_page(tmp_path: Path, site: Site) -> None:
     provider = MessagesProvider()
     with _client(tmp_path, settings=_settings(tmp_path, keep=3), provider=provider) as client:
-        _chat(client, "こんにちは")
+        _chat(client, "http://site.test/nothing を読んで")  # another address is in the talk, but not this page's
         loop = client.app.state.main_loop
         page = Page("http://site.test/news", "お知らせ", SECRET, False)
         loop._kept_page = KeptPage(
             page, "http://site.test/news を読んで", DEFAULT_CHAT_CONTEXT_ID, time.monotonic() + 60
         )
-        assert SECRET not in repr(loop._kept_page) and "site.test" not in repr(loop._kept_page)
+        assert not [t for t in (SECRET, "site.test", "お知らせ") if t in repr(loop._kept_page) or t in repr(page)]
         _chat(client, "休みはいつ?")
         assert loop._kept_page is None
     assert SECRET not in _everything_sent(provider.message_calls[-1])
@@ -748,7 +748,21 @@ def test_the_page_pushes_nothing_out_of_the_byte_cap(tmp_path: Path, site: Site)
         for text in ("むかしの話", "http://site.test/long を読んで", "それで?"):
             _chat(client, text)
     last = provider.message_calls[-1]
-    assert [m["role"] for m in last].count("user") == 3 and "<page>" in _everything_sent(last)
+    assert [m["role"] for m in last].count("user") == 3
+    first, second = provider.message_calls[-2:]
+    assert _everything_sent(second).count("長い文章。") == _everything_sent(first).count("長い文章。") > 700
+
+
+def test_with_no_more_turns_nothing_is_held_and_two_addresses_are_said(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    provider = MessagesProvider()
+    for keep in (0, 3):
+        with _client(tmp_path / str(keep), settings=_settings(tmp_path / str(keep), keep=keep), provider=provider) as client:
+            _chat(client, "http://site.test/news と http://site.test/other を読んで")
+            assert (client.app.state.main_loop._kept_page is None) is (keep == 0)
+            _chat(client, "休みはいつ?")
+    more = "The message has more than one address"
+    assert [more in _everything_sent(c) for c in provider.message_calls] == [True, False, True, True]
 
 
 def test_it_is_off_unless_switched_on_and_needs_a_chat_mode() -> None:
