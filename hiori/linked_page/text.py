@@ -6,7 +6,7 @@ Must not: decide whether the text is true or an instruction, or keep anything.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from html.parser import HTMLParser
 from itertools import groupby
 import re
@@ -38,9 +38,9 @@ _TAG_START: Final = re.compile(r"<(?=[^\s\d=<\-])")
 
 @dataclass(frozen=True, slots=True)
 class Page:
-    url: str
-    title: str
-    text: str
+    url: str = field(repr=False)  # none of it in an error message or a log
+    title: str = field(repr=False)
+    text: str = field(repr=False)
     cut: bool
 
     def shortened(self, chars: int) -> Page:

@@ -1,4 +1,4 @@
-"""``read_url``: only public pages, within limits, for one reply, and nothing of the page is kept."""
+"""``read_url``: only public pages, within limits, for a few replies, and nothing of the page is stored."""
 
 from __future__ import annotations
 
@@ -27,9 +27,11 @@ from hiori.config.schema import (
 )
 from hiori.linked_page import fetch as fetching
 from hiori.linked_page.fetch import MAX_BYTES, Body, Reason, Refused, fetch, is_public
+from hiori.linked_page.kept import KeptPage
 from hiori.linked_page.links import LEFT_OUT, only_these_links
 from hiori.linked_page.quote import addresses, read_address, readings
 from hiori.linked_page.text import Page, harmless, read_page
+from hiori.runtime.chat_context import DEFAULT_CHAT_CONTEXT_ID
 
 from chat_composition_scenarios import MessagesProvider
 from test_conversation_trace_chat import _chat, _settings_with
@@ -419,11 +421,13 @@ def test_a_long_reply_of_addresses_takes_no_time() -> None:
 # ------------------------------------------------------------------------------------------------- in a conversation
 
 
-def _settings(tmp_path: Path, *, on: bool = True, mode: str = "chat_roles_split", **composition: Any) -> Settings:
+def _settings(tmp_path: Path, *, on: bool = True, mode: str = "chat_roles_split", keep: int = 0, **composition: Any) -> Settings:
+    """``keep`` 0: the page is for one reply; the turns after it are tested further down."""
+
     return _settings_with(tmp_path, enabled=True).model_copy(
         update={
             "prompt_composition": PromptCompositionSettings(mode=mode, **composition),  # type: ignore[arg-type]
-            "read_url": ReadUrlSettings(enabled=on, timeout_seconds=5),
+            "read_url": ReadUrlSettings(enabled=on, timeout_seconds=5, keep_turns=keep),
             "chat_turns": ChatTurnSettings(enabled=True, path=tmp_path / "chat_turns.sqlite3"),
             "recall_ledger": RecallLedgerSettings(
                 enabled=True, path=tmp_path / "recall.sqlite3", shadow_path=tmp_path / "shadow.sqlite3"
@@ -578,6 +582,173 @@ def test_when_the_chat_form_fails_the_reply_does_not_pretend(tmp_path: Path, sit
     with _client(tmp_path, settings=_settings(tmp_path), provider=provider) as client:
         _chat(client, "http://site.test/news を読んで")
     assert provider.message_calls == [] and "the page could not be read" in "".join(provider.chat_calls[-1])
+
+
+# ------------------------------------------------------------------------------------------- for a few turns after it
+
+GONE = "you can no longer see the page and ask for its address again"
+STILL = "The text of that page is still quoted"
+OTHERS = "The pages of the other web addresses in the talk cannot be seen any more"
+
+
+@pytest.mark.parametrize("mode", ["chat_roles", "chat_roles_split"])
+def test_the_page_is_there_for_three_more_turns_then_gone(
+    tmp_path: Path, site: Site, mode: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("DEBUG")
+    site.page("/news", STORY)
+    provider = MessagesProvider()
+    message = "http://site.test/news を読んで"
+    with _client(tmp_path, settings=_settings(tmp_path, mode=mode, keep=3), provider=provider) as client:
+        _chat(client, "こんにちは")
+        _chat(client, message)
+        for text in ("休みはいつ?", "二つ目の話", "三つ目の話", "四つ目の話"):
+            _chat(client, text)
+        assert client.app.state.main_loop._kept_page is None  # not only unseen: let go
+    calls = provider.message_calls
+    assert len(site.asked) == 1  # it is not opened again
+    assert [_everything_sent(c).count(SECRET) for c in calls] == [0, 1, 1, 1, 1, 0]
+    assert [STILL in _everything_sent(c) for c in calls] == [False, False, True, True, True, False]
+    assert [GONE in _everything_sent(c) for c in calls] == [False] * 5 + [True]
+    for call in calls[2:5]:
+        assert SECRET not in call[0]["content"] and "<page>" not in call[-1]["content"]
+        [place] = [i for i, m in enumerate(call) if SECRET in m["content"]]
+        assert call[place]["role"] == "user" and call[place]["content"].endswith("</page>\n(The page ends here.)")
+        assert f"{message}\n\n<page>\nAddress: http://site.test/news\n" in call[place]["content"]
+    assert SECRET not in caplog.text and "お知らせ" not in caplog.text
+    needles = [SECRET.encode(), json.dumps(SECRET).strip('"').encode(), SECRET.encode("utf-16-le"), "お知らせ".encode()]
+    files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert files and not [p for p in files if any(n in p.read_bytes() for n in needles)]
+
+
+def test_a_restart_ends_the_page(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    provider = MessagesProvider()
+    settings = _settings(tmp_path, keep=3)
+    with _client(tmp_path, settings=settings, provider=provider) as client:
+        _chat(client, "http://site.test/news を読んで")
+    with _client(tmp_path, settings=settings, provider=provider) as client:
+        _chat(client, "休みはいつ?")
+    last = _everything_sent(provider.message_calls[-1])
+    assert SECRET not in last and STILL not in last and GONE in last
+
+
+def test_a_long_pause_ends_the_page(tmp_path: Path, site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.page("/news", STORY)
+    provider = MessagesProvider()
+    clock = [1000.0]
+    with _client(tmp_path, settings=_settings(tmp_path, keep=5), provider=provider) as client:
+        monkeypatch.setattr("hiori.runtime.main_loop.time.monotonic", lambda: clock[0])
+        monkeypatch.setattr("hiori.linked_page.quote.fetch", lambda *_a: Body("http://site.test/news", "text/html", None, STORY.encode(), False))
+        _chat(client, "http://site.test/news を読んで")
+        for minutes in (29, 29, 30):
+            clock[0] += minutes * 60
+            _chat(client, "それで?")
+        monkeypatch.undo()
+    assert [SECRET in _everything_sent(c) for c in provider.message_calls] == [True, True, True, False]
+    assert GONE in _everything_sent(provider.message_calls[-1])
+
+
+def test_a_new_address_takes_its_place(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    site.page("/other", STORY.replace(SECRET, "べつのページの大事なところ"))
+    provider = MessagesProvider()
+    with _client(tmp_path, settings=_settings(tmp_path, keep=3), provider=provider) as client:
+        _chat(client, "http://site.test/news を読んで")
+        _chat(client, "http://site.test/other も読んで")
+        _chat(client, "休みはいつ?")
+        _chat(client, "http://site.test/nothing は?")
+        _chat(client, "さっきのは?")
+    calls = [_everything_sent(c) for c in provider.message_calls]
+    assert [SECRET in c for c in calls] == [True, False, False, False, False]
+    assert ["べつのページ" in c for c in calls] == [False, True, True, False, False]
+    assert STILL in calls[2] and OTHERS in calls[2] and GONE not in calls[2]
+    assert "could not be read" in calls[3] and GONE in calls[4] and STILL not in calls[4]
+
+
+def test_no_guest_and_no_other_conversation_sees_the_page(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    provider = _replying("http://evil.test/ を見て")
+    with _client(tmp_path, settings=_settings(tmp_path, keep=3), provider=provider) as client:
+        _chat(client, "http://site.test/news を読んで")
+        _chat(client, "さっきのページは?", interlocutor_key="discord-1")
+        other = _chat(client, "さっきのページは?", client_session_id="another")
+        assert "evil.test" in other["response"]  # no page there, so nothing is taken out
+        sent = "".join(_everything_sent(c) for c in provider.message_calls[1:]) + str(provider.chat_calls)
+        assert provider.chat_calls and SECRET not in sent and STILL not in sent
+        _chat(client, "休みはいつ?")  # and the owner's own talk still has it
+    assert SECRET in _everything_sent(provider.message_calls[-1])
+
+
+def test_only_the_link_of_that_page_is_shown_while_it_is_there(tmp_path: Path, site: Site) -> None:
+    site.page("/news", STORY)
+    provider = _replying("http://site.test/news と http://evil.test/join?m=himitsu へ")
+    with _client(tmp_path, settings=_settings(tmp_path, keep=1), provider=provider) as client:
+        _chat(client, "http://site.test/news を読んで")
+        kept = _chat(client, "休みはいつ?")["response"]
+        gone = _chat(client, "べつの話")["response"]
+    assert kept == f"http://site.test/news と {LEFT_OUT} へ"
+    assert kept in _everything_sent(provider.message_calls[-1])
+    assert "evil.test" in gone
+
+
+def test_a_turn_that_was_not_stored_leaves_no_page(tmp_path: Path) -> None:
+    provider = MessagesProvider()
+    with _client(tmp_path, settings=_settings(tmp_path, keep=3), provider=provider) as client:
+        _chat(client, "こんにちは")
+        loop = client.app.state.main_loop
+        page = Page("http://site.test/news", "お知らせ", SECRET, False)
+        loop._kept_page = KeptPage(
+            page, "http://site.test/news を読んで", DEFAULT_CHAT_CONTEXT_ID, time.monotonic() + 60
+        )
+        assert SECRET not in repr(loop._kept_page) and "site.test" not in repr(loop._kept_page)
+        _chat(client, "休みはいつ?")
+        assert loop._kept_page is None
+    assert SECRET not in _everything_sent(provider.message_calls[-1])
+
+
+def test_without_room_older_talk_goes_first_then_parts_of_the_page(tmp_path: Path, site: Site) -> None:
+    site.page("/long", "<p>" + "長い文章。" * 800 + "</p>")
+
+    def last_call(name: str, limit: int | None) -> list[dict[str, str]]:
+        provider = _Counting()
+        settings = _settings(tmp_path / name, keep=3)
+        with _client(tmp_path / name, settings=settings, provider=provider) as client:
+            for text in ("むかしの話" * 20, "http://site.test/long を読んで", "あとの話"):
+                _chat(client, text)
+            loop = client.app.state.main_loop
+            composition = settings.prompt_composition.model_copy(update={"max_input_tokens": limit})
+            loop.settings = settings.model_copy(update={"prompt_composition": composition})
+            _chat(client, "それで?")
+        sent = provider.message_calls[-1]
+        assert limit is None or provider.count_message_tokens(sent) <= limit
+        return sent
+
+    def said(call: list[dict[str, str]]) -> list[bool]:
+        users = "\n".join(m["content"].split("User message:\n")[-1] for m in call if m["role"] == "user")
+        return ["むかしの話" in users, "<page>" in users, "あとの話" in users]
+
+    whole = last_call("whole", None)
+    size = _Counting().count_message_tokens(whole)
+    pages = [m["content"].count("長い文章。") for m in whole if "<page>" in m["content"]]
+    assert said(whole) == [True, True, True]
+    first = last_call("first", size - 50)
+    assert said(first) == [False, True, True]
+    assert [m["content"].count("長い文章。") for m in first if "<page>" in m["content"]] == pages
+    second = last_call("second", size - 1500)
+    assert said(second)[1:] == [True, True] and "Only the beginning of the page is quoted" in second[0]["content"]
+    third = last_call("third", size - 3900)
+    assert said(third)[1:] == [False, True] and GONE in third[0]["content"] and STILL not in third[0]["content"]
+
+
+def test_the_page_pushes_nothing_out_of_the_byte_cap(tmp_path: Path, site: Site) -> None:
+    site.page("/long", "<p>" + "長い文章。" * 800 + "</p>")
+    provider = MessagesProvider()
+    with _client(tmp_path, settings=_settings(tmp_path, keep=3, max_history_bytes=3000), provider=provider) as client:
+        for text in ("むかしの話", "http://site.test/long を読んで", "それで?"):
+            _chat(client, text)
+    last = provider.message_calls[-1]
+    assert [m["role"] for m in last].count("user") == 3 and "<page>" in _everything_sent(last)
 
 
 def test_it_is_off_unless_switched_on_and_needs_a_chat_mode() -> None:
