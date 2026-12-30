@@ -368,6 +368,7 @@ GONE = LEFT_OUT
         ("evil.comを見て。evil.zz/妹 も 8.8.8.8/x も evil.zz:80", f"{GONE}を見て。{GONE}妹 も {GONE} も {GONE}"),
         ("http:\\/\\/evil.test/x", GONE),
         ("http://http://evil.test/x", GONE),
+        ("a-long-name.of-a-site.zzhttp://localhost/x", f"a-long-name.of-a-site.{GONE}"),
     ],
 )
 def test_other_links_are_left_out(reply: str, shown: str) -> None:
