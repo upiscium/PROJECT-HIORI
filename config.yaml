@@ -167,6 +167,13 @@ recall_ledger:
   shadow_path: .suzka/private/recall_ledger/retention_shadow.sqlite3
   max_page_count: 65536
 
+# Open the public web page whose address the owner writes in a message, for that one reply; the page is not stored.
+# Never for a guest, never an address in the local network.  OFF by default.  Needs a chat mode of prompt_composition.
+read_url:
+  enabled: false
+  max_chars: 4000
+  timeout_seconds: 10
+
 # A separate similarity index for retrieving memories (Japanese embedding model on the CPU).  OFF by default: retrieval
 # is unchanged and no model is loaded.  Rebuildable from the stored memories; the model must already be in the local
 # Hugging Face cache.  min_similarity belongs to the model.
