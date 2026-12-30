@@ -16,6 +16,7 @@ the cut is made on the decoded text).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 import json
 from typing import Final
@@ -173,6 +174,23 @@ def limit_attention_text(
         evidence_chars_after=sum(len(line) + 1 for line in new_rows),
     )
     return new_text, numbers
+
+
+def rewrite_evidence_rows(
+    text: str, rewrite: Callable[[list[dict[str, str]]], list[dict[str, str]] | None]
+) -> str | None:
+    """The rendered text with its WM evidence rows replaced by ``rewrite(rows)``; None on any doubt or when it gives None."""
+
+    parts = _split(text)
+    if isinstance(parts, str):
+        return None
+    head, row_lines, tail = parts
+    rows, reason = _parse_rows(row_lines)
+    new_rows = None if reason is not None else rewrite(rows)
+    if new_rows is None:
+        return None
+    lines = [canonical_json(row).decode("ascii") for row in new_rows]
+    return ATTENTION_PROMPT_AUTHORITY_INTRO + "\n".join([*head, *lines, *tail]) + "\n"
 
 
 def limit_sections(
