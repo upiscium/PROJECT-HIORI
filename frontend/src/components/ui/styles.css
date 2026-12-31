@@ -1,8 +1,8 @@
 /* Parts: buttons, fields, words, cards, alerts and waits. The colours are the variables in app/globals.css. */
 .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--control); background: var(--panel); font-weight: 700; }
 .btn:hover:enabled { background: var(--hover); }
-.btn.go { border-color: var(--red); background: var(--red); color: #fff; }
-.btn.go:hover:enabled { background: #c41414; }
+.btn.go { border-color: var(--text); background: var(--text); color: #000; }
+.btn.go:hover:enabled { background: #fff; }
 
 .field { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--control); background: var(--sky); }
 textarea.field { display: block; min-height: 76px; resize: vertical; }
