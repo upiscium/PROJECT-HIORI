@@ -34,6 +34,7 @@ from hiori.runtime.event_journal import EventLifecycle
 from hiori.runtime.main_loop import ChatResult
 
 from test_r16_ip4c_past_retention import app  # noqa: F401
+from test_fastapi_backend import _settings
 from test_r16_u2a_source_owner import _app
 
 EXP = "experience-00000000-0000-4000-8000-000000000001"
@@ -540,3 +541,34 @@ def test_stop_marks_pending_tickets_unavailable(fakes) -> None:  # type: ignore[
     driver.stop()
     view = driver.ticket(ticket.ticket_id)
     assert view.status is R16TicketStatus.UNAVAILABLE
+
+
+# --- what the screen is told about reviewing ---------------------------------------------
+
+
+@pytest.mark.parametrize("surprise", [True, False])
+def test_reviewing_is_offered_only_while_surprise_can_raise_an_interest(tmp_path, surprise: bool) -> None:  # type: ignore[no-untyped-def]
+    settings = _settings(tmp_path / "offer")
+    settings = settings.model_copy(update={
+        "emotion": settings.emotion.model_copy(update={"surprise_enabled": surprise}),
+        "chat_turns": settings.chat_turns.model_copy(update={"enabled": True, "path": tmp_path / "private" / "chat_turns.sqlite3"}),
+    })
+    with TestClient(_app(settings)) as client:
+        _activate(client)
+        incarnation = client.app.state.r16_driver.incarnation if surprise else None
+        x = _chat(client, "something wonderful happened today")
+        assert x["experience_id"] and x["incarnation"] == incarnation
+
+        # The same for a durable turn, which carries no ticket.
+        assert client.post("/api/chat/turns", json={"request_id": "offer-1", "message": "and today as well", "attachments": []}).status_code == 202
+        done = _until(lambda: (lambda b: b if b["state"] == "COMPLETED" else None)(client.get("/api/chat/turns/offer-1").json()))
+        assert done["command_ticket"] is None and done["incarnation"] == incarnation
+
+        if not surprise:  # why nothing is offered: the command itself still works, and ends on hold
+            command = _chat(client, f"REVIEW_EXPERIENCE:{x['experience_id']}")
+            assert command["incarnation"] is None
+            assert _settled(client, command["command_ticket"]["ticket_id"]) == {"status": "hold", "reason": "motivation_unavailable"}
+
+        # A turn that an earlier process completed offers nothing: its driver never saw it.
+        client.app.state.chat_turn_tickets.clear()
+        assert client.get("/api/chat/turns/offer-1").json()["incarnation"] is None

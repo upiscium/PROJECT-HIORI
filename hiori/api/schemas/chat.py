@@ -63,7 +63,8 @@ class ChatResponse(BaseModel):
     experience_id: str | None = None
     # IP-6b (#370 D1 2-1): a command turn's ticket, and the server
     # incarnation, so the screen can tell that earlier turns predate a
-    # restart (D2 addendum P2-3). Both None while the driver is inactive.
+    # restart (D2 addendum P2-3). Both None while the driver is inactive;
+    # the incarnation also while surprise is off (a review would only end on hold).
     command_ticket: CommandTicketSchema | None = None
     incarnation: str | None = None
     # Whether this turn was written to the request's chat_session_id
@@ -148,5 +149,6 @@ class ChatTurnResponse(BaseModel):
     # A COMPLETED turn whose reply could not be read back (the episode is unknown or the memory store is unavailable).
     result_unavailable: bool = False
     # IP-6b: a command turn's ticket; only for a turn completed in THIS process (tickets live in the driver's memory).
+    # ``incarnation`` too, and None while surprise is off: see ``review_incarnation``.
     command_ticket: CommandTicketSchema | None = None
     incarnation: str | None = None
