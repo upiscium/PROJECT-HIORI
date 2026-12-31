@@ -17,7 +17,6 @@ async function search(answer: () => Promise<unknown>) {
   fetchMock.mockImplementation(answer);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryClient /></QueryClientProvider>);
-  expect(screen.getByText("検索すると、ここに記憶が出ます")).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("記憶を探す言葉"), " tools ");
   await userEvent.click(screen.getByRole("button", { name: "検索" }));
 }
@@ -25,25 +24,29 @@ async function search(answer: () => Promise<unknown>) {
 const found = (db1: unknown[], db2: unknown[]) => Promise.resolve({ ok: true, status: 200, json: async () => ({ db1_results: db1, db2_results: db2 }) });
 
 describe("Memory page", () => {
-  it("shows what was found, how many, and which half found nothing", async () => {
+  it("shows what was found, and which half found nothing", async () => {
     await search(() => found([EPISODE], []));
     expect(await screen.findByText("said")).toBeInTheDocument();
     expect(screen.getByText("replied")).toBeInTheDocument();
     expect(screen.getByText("会話")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "意味の記憶" })).toHaveTextContent("0件");
+    expect(screen.getByRole("region", { name: "意味の記憶" })).toHaveTextContent("なし");
     expect(String(fetchMock.mock.calls[0][0])).toBe("/admin-proxy/memory/search?query=tools");
   });
 
   it("tells apart waiting, nothing found and a failure", async () => {
     let answer: (value: unknown) => void = () => {};
     await search(() => new Promise((r) => { answer = r; }));
-    expect(screen.getByRole("status", { name: "記憶を探しています" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "検索中" })).toBeInTheDocument();
     answer(await found([], []));
-    expect(await screen.findByText("「tools」に合う記憶はありません")).toBeInTheDocument();
+    expect(await screen.findByText("見つかりません")).toBeInTheDocument();
   });
 
   it("says when the search failed", async () => {
     await search(() => Promise.reject(new TypeError("Failed to fetch")));
-    expect(await screen.findByRole("alert")).toHaveTextContent("探せませんでした接続が切れました。");
+    expect(await screen.findByRole("alert")).toHaveTextContent("「tools」を探せませんでした灯織につながりません。");
+    fetchMock.mockImplementation(() => found([EPISODE], []));
+    await userEvent.click(screen.getByRole("button", { name: "検索" })); // the same words again
+    expect(await screen.findByText("said")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

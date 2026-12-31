@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-const TYPED = /確認のため、番号/;
+const TYPED = /番号/;
 
 /** Press a step's button and return the question it opens. */
 async function ask(label: string) {
@@ -58,7 +58,7 @@ describe("Adapters page", () => {
     const accept = await screen.findAllByRole("button", { name: "記録を受け入れる" });
     expect(accept).toHaveLength(2);
     expect(accept[1]).toBeDisabled(); // a FAIL record cannot even be offered (the server refuses it as well)
-    fireEvent.change(screen.getByLabelText(/^版/), { target: { value: REVISION } });
+    fireEvent.change(screen.getByLabelText(/^モデルの版/), { target: { value: REVISION } });
     fireEvent.click(accept[0]);
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]).toEqual(["/accept-evaluation", { revision: REVISION, record: `${ID}.eval-aaaaaaaaaaaaaaaa.json` }]);
@@ -127,14 +127,16 @@ describe("Adapters page", () => {
     const box = await ask("承認");
     fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
     fireEvent.click(box.getByRole("button", { name: "承認" }));
-    expect(await screen.findByText(new RegExp(`${ID}: .*EVIDENCE_CHANGED`))).toBeInTheDocument();
+    expect(await screen.findByText(`${ID} を承認できませんでした`)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("評価の記録が変わっています。");
+    expect(screen.getByRole("alert")).toHaveTextContent("EVIDENCE_CHANGED");
   });
 
   it("trims the typed revision, and a typed confirmation does not survive a move to the next stage", async () => {
     serve("trial_active");
     const first = renderPage();
-    fireEvent.change(await screen.findByLabelText(/^版/), { target: { value: `  ${REVISION}  ` } });
-    expect((screen.getByLabelText(/^版/) as HTMLInputElement).value).toBe(REVISION);
+    fireEvent.change(await screen.findByLabelText(/^モデルの版/), { target: { value: `  ${REVISION}  ` } });
+    expect((screen.getByLabelText(/^モデルの版/) as HTMLInputElement).value).toBe(REVISION);
     const box = await ask("承認");
     fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
     fireEvent.click(box.getByRole("button", { name: "承認" }));
@@ -149,7 +151,7 @@ describe("Adapters page", () => {
   it("tells the Human that evaluating is done with the CLI and has no evaluate button", async () => {
     serve("candidate");
     renderPage();
-    expect(await screen.findByText(/評価の記録がまだありません/)).toBeInTheDocument();
+    expect(await screen.findByText(/評価の記録はありません/)).toBeInTheDocument();
     expect(screen.getByText(/adapter_cli evaluate/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /evaluate|評価/i })).toBeNull();
   });
@@ -158,10 +160,33 @@ describe("Adapters page", () => {
     let answer: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(new Promise((r) => { answer = r; }));
     renderPage();
-    expect(screen.getByRole("status", { name: "一覧を読み込んでいます" })).toBeInTheDocument();
-    expect(screen.queryByText("ありません")).toBeNull();
+    expect(screen.getByRole("status", { name: "読み込み中" })).toBeInTheDocument();
+    expect(screen.queryByText("学習結果はありません")).toBeNull();
     answer({ ok: false, status: 503, statusText: "x", text: async () => "down" });
-    expect(await screen.findByText("一覧を読み込めませんでした")).toBeInTheDocument();
-    expect(screen.queryByText("ありません")).toBeNull();
+    expect(await screen.findByText("学習結果を読み込めませんでした")).toBeInTheDocument();
+    expect(screen.queryByText("学習結果はありません")).toBeNull();
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ adapters: [] }) });
+    fireEvent.click(screen.getByRole("button", { name: "読み直す" }));
+    expect(await screen.findByText("学習結果はありません")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByLabelText(/^モデルの版/)).toBeNull(); // nothing to move, nothing to fill in
+  });
+
+  it("shows only the groups that hold something", async () => {
+    serve("active");
+    renderPage();
+    expect(await screen.findByRole("region", { name: "使用中" })).toBeInTheDocument();
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+  });
+
+  it("closes a question with Escape and gives the focus back to the button that asked", async () => {
+    serve("active");
+    renderPage();
+    const box = await ask("取り下げる");
+    fireEvent.keyDown(box.getByLabelText(TYPED), { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "取り下げるの確認" })).toBeNull();
+    expect(screen.getByRole("button", { name: "取り下げる" })).toHaveFocus();
+    expect(posts()).toEqual([]);
   });
 });

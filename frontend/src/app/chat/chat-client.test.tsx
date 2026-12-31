@@ -44,7 +44,7 @@ async function send(text: string) {
   const user = vi.isFakeTimers()
     ? userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
     : userEvent.setup();
-  await user.type(screen.getByPlaceholderText("灯織に話す（Ctrl+Enterで送信）"), text);
+  await user.type(screen.getByLabelText("灯織への文"), text);
   await user.click(screen.getByRole("button", { name: "送信" }));
   return user;
 }
@@ -69,21 +69,29 @@ describe("ChatClient", () => {
     expect(screen.queryByRole("button", { name: "見直しを頼む" })).not.toBeInTheDocument();
   });
 
+  it("offers no review where the server says it could not get anywhere (no incarnation), though the turn has an experience", async () => {
+    fetchMock.mockResolvedValue(chatResponse({ experience_id: EXPERIENCE, incarnation: null }));
+    renderWithQuery();
+    await send("hello");
+    expect(await screen.findByText("Visible answer")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /見直/ })).toBeNull();
+    expect(screen.queryByText("今は使えません")).toBeNull();
+  });
+
   it("gives the draft back and marks the turn when a send fails", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500, statusText: "Server Error", text: async () => "boom" });
     renderWithQuery();
     await send("long message");
 
-    const alert = (await screen.findByText("送れませんでした")).closest("[role=alert]");
-    expect(alert).toHaveTextContent("500 Server Error: boom");
-    expect(alert).toHaveTextContent("書いた文は入力欄に戻しました。");
+    const alert = (await screen.findByText("文を送れませんでした")).closest("[role=alert]");
+    expect(alert).toHaveTextContent("500 Server Error: boom"); // an unknown cause: the server's own text stays readable
     expect(alert?.closest(".chat-bubble")).toHaveTextContent("long message"); // on the turn that failed
-    expect(screen.getByPlaceholderText("灯織に話す（Ctrl+Enterで送信）")).toHaveValue("long message");
+    expect(screen.getByLabelText("灯織への文")).toHaveValue("long message");
   });
 
   it("keeps plain Enter as a newline and ignores Ctrl+Enter while an IME is composing", async () => {
     renderWithQuery();
-    const box = screen.getByPlaceholderText("灯織に話す（Ctrl+Enterで送信）");
+    const box = screen.getByLabelText("灯織への文");
     await userEvent.type(box, "line one{Enter}line two");
     expect(box).toHaveValue("line one\nline two");
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, isComposing: true });
@@ -97,7 +105,7 @@ describe("ChatClient", () => {
     fetchMock.mockResolvedValue(chatResponse({ experience_id: EXPERIENCE, incarnation: "inc-1" }));
     renderWithQuery();
     const user = await send("hello");
-    const box = screen.getByPlaceholderText("灯織に話す（Ctrl+Enterで送信）");
+    const box = screen.getByLabelText("灯織への文");
     await user.type(box, "half-written");
     await user.click(await screen.findByRole("button", { name: "見直しを頼む" }));
     await waitFor(() => expect(sentBodies()).toContain(`REVIEW_EXPERIENCE:${EXPERIENCE}`));
@@ -108,16 +116,16 @@ describe("ChatClient", () => {
     let resolve: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(new Promise((r) => { resolve = r; }));
     renderWithQuery();
-    const box = screen.getByPlaceholderText("灯織に話す（Ctrl+Enterで送信）");
+    const box = screen.getByLabelText("灯織への文");
     await userEvent.type(box, "hi there{Control>}{Enter}{/Control}");
 
     expect(await screen.findByText("hi there")).toBeInTheDocument();
     expect(box).toHaveValue("");
-    expect(screen.getByRole("status", { name: "返事を待っています" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "返事を作成中" })).toBeInTheDocument();
 
     await act(async () => resolve(chatResponse({ response: "Reply" })));
     expect(await screen.findByText("Reply")).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "返事を待っています" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "返事を作成中" })).not.toBeInTheDocument();
   });
 
   it("builds the exact command text from a turn's experience", async () => {
@@ -184,7 +192,7 @@ describe("ChatClient", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(POLL_LIMIT_MS + 5_000);
     });
-    await waitFor(() => expect(notice).toHaveTextContent("まだ結果がありません"));
+    await waitFor(() => expect(notice).toHaveTextContent("（まだ結果がありません）"));
     const polls = fetchMock.mock.calls.filter(([u]) => String(u).includes("/commands/")).length;
     // 1 + 2 + 4 + 8 + 16 + 29 s: six polls within the 60 s limit.
     expect(polls).toBe(6);
@@ -208,7 +216,7 @@ describe("ChatClient", () => {
     const [old, fresh] = screen.getAllByRole("button", { name: "見直しを頼む" });
     expect(old).toBeDisabled();
     expect(fresh).toBeEnabled();
-    expect(screen.getByText("サーバーが再起動したので使えません。")).toBeInTheDocument();
+    expect(screen.getByText("サーバーの再起動前の会話です")).toBeInTheDocument();
   });
 });
 
@@ -260,8 +268,8 @@ describe("ChatClient ticket edge cases", () => {
     incarnation = null;
     await send("after deactivation");
     await waitFor(() => expect(screen.getByRole("button", { name: "見直しを頼む" })).toBeDisabled());
-    expect(screen.getByText("今は見直しを使えません。")).toBeInTheDocument();
-    expect(screen.queryByText("サーバーが再起動したので使えません。")).not.toBeInTheDocument();
+    expect(screen.getByText("今は使えません")).toBeInTheDocument();
+    expect(screen.queryByText("サーバーの再起動前の会話です")).not.toBeInTheDocument();
   });
 
   it("stops polling when the notice unmounts", async () => {
@@ -345,10 +353,11 @@ describe("ChatClient sessions", () => {
     });
     renderWithQuery();
 
-    expect(await screen.findByText("この会話はもうありません。")).toBeInTheDocument();
+    expect(await screen.findByText("この会話はもうありません")).toBeInTheDocument();
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "新しい会話" }));
-    expect(screen.getByText("まだ話していません")).toBeInTheDocument();
+    expect(screen.getByRole("log")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("does not let a late reopen replace a chat the user already started", async () => {
@@ -406,7 +415,7 @@ describe("ChatClient sessions", () => {
     });
     renderWithQuery();
     await send("hello");
-    expect(await screen.findByText("このやり取りは、会話の記録に残せませんでした。")).toBeInTheDocument();
+    expect(await screen.findByText("会話の記録に残せませんでした")).toBeInTheDocument();
   });
 
   function serveList(sessions: unknown[]) {
@@ -449,37 +458,70 @@ describe("ChatClient sessions", () => {
     expect(within(ask).getByRole("button", { name: "やめる" })).toHaveFocus();
     await userEvent.click(within(ask).getByRole("button", { name: "やめる" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "「Earlier chat」を削除" })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}"); // the same button again, and Escape instead of "やめる"
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "「Earlier chat」を削除" })).toHaveFocus();
     expect(deleted).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "「Earlier chat」を削除" }));
     await userEvent.click(screen.getByRole("button", { name: "削除する" }));
-    expect(await screen.findByText("まだ話していません")).toBeInTheDocument(); // the open chat was the deleted one
+    await waitFor(() => expect(screen.getByRole("log")).toBeEmptyDOMElement()); // the open chat was the deleted one
     expect(deleted).toEqual(["s-1"]);
-    expect(await screen.findByText("過去の会話はありません")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/^一覧/)).toBeNull()); // no chat left: no list
+    expect(screen.getByLabelText("灯織への文")).toHaveFocus();
   });
 
   it("tells apart a list that is loading, one that failed and one that is empty", async () => {
     let answer: (value: unknown) => void = () => {};
     fetchMock.mockReturnValue(new Promise((r) => { answer = r; }));
     renderWithQuery();
-    expect(screen.getByText("会話の一覧を読み込んでいます")).toBeInTheDocument();
-    expect(screen.queryByText("過去の会話はありません")).toBeNull();
+    expect(screen.getByRole("status", { name: "読み込み中" })).toBeInTheDocument();
     await act(async () => answer({ ok: false, status: 500, statusText: "Server Error", text: async () => "boom" }));
-    expect(await screen.findByText("一覧を読み込めませんでした")).toBeInTheDocument();
-    expect(screen.queryByText("過去の会話はありません")).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("会話の一覧を読み込めませんでした");
+    fetchMock.mockResolvedValue(json({ sessions: [] }));
+    await userEvent.click(screen.getByRole("button", { name: "読み直す" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.queryByRole("status", { name: "読み込み中" })).toBeNull();
+    expect(screen.queryByText(/^一覧/)).toBeNull(); // empty: there is nothing to unfold
   });
 
-  it("says that a chat is being opened, not that it is empty", async () => {
+  it("says that a chat is being opened", async () => {
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     let finish: (value: unknown) => void = () => {};
     fetchMock.mockImplementation(async (url: string) =>
       String(url).endsWith("/s-1") ? new Promise((r) => { finish = r; }) : json({ sessions: [SESSION] }));
     renderWithQuery();
-    expect(await screen.findByRole("status", { name: "会話を開いています" })).toBeInTheDocument();
-    expect(screen.queryByText("まだ話していません")).toBeNull();
+    expect(await screen.findByText("一覧 1")).toBeInTheDocument(); // the list is there; the chat is not yet
+    expect(within(screen.getByRole("log")).getByRole("status", { name: "読み込み中" })).toBeInTheDocument();
     await act(async () => finish(json({ session: SESSION, turns: [] })));
-    expect(await screen.findByText("まだ話していません")).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "会話を開いています" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("log")).toBeEmptyDOMElement());
+  });
+
+  it("folds the list with Escape and gives the focus back", async () => {
+    serveList([SESSION]);
+    renderWithQuery();
+    const summary = (await screen.findByText("一覧 1")).closest("summary") as HTMLElement;
+    await userEvent.click(summary);
+    await waitFor(() => expect(summary.closest("details")?.open).toBe(true));
+    act(() => screen.getByRole("button", { name: "Earlier chat" }).focus());
+    await userEvent.keyboard("{Escape}");
+    expect(summary.closest("details")?.open).toBe(false);
+    expect(summary).toHaveFocus();
+  });
+
+  it("tells the sending key only where there is a keyboard", async () => {
+    fetchMock.mockResolvedValue(json({ sessions: [] }));
+    for (const matches of [true, false]) {
+      vi.stubGlobal("matchMedia", () => ({ matches }));
+      const page = renderWithQuery();
+      expect(screen.getByLabelText("灯織への文")).toHaveAttribute("placeholder", matches ? "Ctrl+Enterで送信" : "");
+      page.unmount();
+    }
+    vi.unstubAllGlobals();
   });
 
   it("shows markup in a reply as the plain text it is", async () => {

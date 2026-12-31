@@ -5,11 +5,10 @@ import { usePathname } from "next/navigation";
 
 const VIEWS = [
   ["会話", "/chat"],
-  ["デバッグ", "/debug"],
   ["記憶", "/memory"],
   ["睡眠", "/sleep"],
   ["学習", "/adapters"],
-  ["評価", "/evaluations"],
+  ["デバッグ", "/debug"],
 ];
 
 export function Views() {

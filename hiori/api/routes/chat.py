@@ -91,7 +91,7 @@ def chat(
     )
     return response.model_copy(
         update={
-            "incarnation": driver.incarnation if driver.active else None,
+            "incarnation": review_incarnation(http, driver),
             "command_ticket": None
             if ticket is None
             else CommandTicketSchema(
@@ -215,6 +215,18 @@ def _session_schema(session: ChatSession) -> ChatSessionSchema:
 def _driver(http: Request) -> R16Driver | None:
     driver = getattr(http.app.state, "r16_driver", None)
     return driver if isinstance(driver, R16Driver) else None
+
+
+def review_incarnation(http: Request, driver: R16Driver) -> str | None:
+    """The incarnation a turn's review actions belong to, or None while a review could not get anywhere.
+
+    A review needs the INTEREST a turn raised, and with surprise switched off no turn raises one: every review would end on
+    hold.  The screen offers its review actions only where this is set, so they come back with surprise."""
+
+    settings = getattr(http.app.state, "settings", None)
+    if not driver.active or (settings is not None and not settings.emotion.surprise_enabled):
+        return None
+    return driver.incarnation
 
 
 def reject_unsupported_attachments(request: ChatRequest) -> None:

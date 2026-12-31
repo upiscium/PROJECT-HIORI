@@ -23,7 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from hiori.api.dependencies import open_chat_log
-from hiori.api.routes.chat import _save_exchange, _driver, reject_unsupported_attachments
+from hiori.api.routes.chat import _save_exchange, _driver, reject_unsupported_attachments, review_incarnation
 from hiori.api.schemas.chat import ChatTurnRequest, ChatTurnResponse, ChatTurnResultSchema, CommandTicketSchema
 from hiori.chat_log import ChatLogUnavailable, ChatSessionNotFound
 from hiori.runtime import (
@@ -67,7 +67,7 @@ def _refusal_to_http(refusal: ChatTurnRefusal) -> HTTPException:
 
 
 def _tickets(http: Request) -> OrderedDict[str, Any]:
-    """The command tickets of turns completed in THIS process (bounded; created at start-up, or here under a lock)."""
+    """The turns completed in THIS process, each with its command ticket or None (bounded; created at start-up, or here under a lock)."""
 
     tickets = getattr(http.app.state, "chat_turn_tickets", None)
     if tickets is None:
@@ -106,11 +106,12 @@ def _response(http: Request, turn: ChatTurn) -> ChatTurnResponse:
     result, unavailable = _read_result(http, turn)
     ticket = _tickets(http).get(turn.request_id)
     driver = _driver(http)
+    completed_here = turn.request_id in _tickets(http)  # an earlier process's turn cannot be reviewed any more
     return ChatTurnResponse(
         request_id=turn.request_id, attempt=turn.attempt, state=turn.state.value, reason=turn.reason, cancel_requested=turn.cancel_requested,
         created_at=turn.created_utc, updated_at=turn.updated_utc, result=result, result_unavailable=unavailable,
         command_ticket=None if ticket is None else CommandTicketSchema(ticket_id=ticket.ticket_id, kind=ticket.kind.value, status=ticket.status.value),
-        incarnation=None if driver is None or ticket is None else (driver.incarnation if driver.active else None),
+        incarnation=review_incarnation(http, driver) if driver is not None and completed_here else None,
     )
 
 
@@ -127,12 +128,11 @@ def _completion_hook(http: Request, request_id: str, message: str, chat_session_
         driver = _driver(http)
         if driver is not None:
             ticket = driver.notify_chat_terminal(outcome, message)
-            if ticket is not None:
-                tickets = _tickets(http)
-                with _TICKETS_LOCK:
-                    tickets[request_id] = ticket
-                    while len(tickets) > MAX_REMEMBERED_TICKETS:
-                        tickets.popitem(last=False)
+            tickets = _tickets(http)
+            with _TICKETS_LOCK:
+                tickets[request_id] = ticket
+                while len(tickets) > MAX_REMEMBERED_TICKETS:
+                    tickets.popitem(last=False)
 
     return hook
 

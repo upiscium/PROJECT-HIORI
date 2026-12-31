@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { api, ApiError, describeApiError } from "./api";
+import { api, ApiError, serverDetail } from "./api";
 
 const fetchMock = vi.fn();
 
@@ -66,20 +66,18 @@ describe("api client", () => {
 });
 
 describe("API error text", () => {
-  it("shows the hint of a guard refusal in plain words", async () => {
-    const detail = '{"status":"refused","reason":"api_host_not_accepted","hint":"add this host name to api.allowed_hosts"}';
-    fetchMock.mockReturnValue(Promise.resolve({ ok: false, status: 403, statusText: "Forbidden", text: () => Promise.resolve(detail) }));
+  it("keeps the server's own words, taken out of its JSON", async () => {
+    const body = '{"status":"refused","reason":"api_host_not_accepted","hint":"add this host name to api.allowed_hosts"}';
+    fetchMock.mockReturnValue(Promise.resolve({ ok: false, status: 403, statusText: "Forbidden", text: () => Promise.resolve(body) }));
 
     const error = await api.chatSessions().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).message).toBe("403 サーバーがこの要求を断りました。直し方: add this host name to api.allowed_hosts.");
+    expect(error).toMatchObject({ status: 403, detail: "add this host name to api.allowed_hosts", message: "403 Forbidden: add this host name to api.allowed_hosts" });
   });
 
-  it("keeps the existing text for other errors", () => {
-    expect(describeApiError(500, "Server Error", "boom")).toBe("500 Server Error: boom");
-    expect(describeApiError(403, "Forbidden", '{"status":"refused","reason":"x"}')).toBe('403 Forbidden: {"status":"refused","reason":"x"}');
-    expect(describeApiError(400, "Bad", '{"hint":"h"}')).toBe('400 Bad: {"hint":"h"}');
-    expect(describeApiError(400, "Bad", "null")).toBe("400 Bad: null");
+  it("keeps the text as it came when there is nothing to take out", () => {
+    expect(serverDetail('{"detail":"no such adapter"}')).toBe("no such adapter");
+    for (const body of ["boom", "null", '{"hint":"h"}', '{"status":"refused","reason":"x"}', '{"detail":[{"msg":"m"}]}']) expect(serverDetail(body)).toBe(body);
   });
 });

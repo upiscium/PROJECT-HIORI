@@ -23,9 +23,3 @@ export const ADAPTER_STATUS: Record<string, string> = {
   rejected: "却下",
   archived: "保管",
 };
-
-/** What a failed request says: a dropped connection gets plain words, an answer from the server its own text. */
-export function errorText(error: unknown): string {
-  if (error instanceof TypeError) return "接続が切れました。";
-  return error instanceof Error ? error.message : String(error);
-}
