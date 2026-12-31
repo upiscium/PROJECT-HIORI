@@ -1,8 +1,11 @@
 /* Parts: buttons, fields, words, cards, alerts and waits. The colours are the variables in app/globals.css. */
 .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--control); background: var(--panel); font-weight: 700; }
 .btn:hover:enabled { background: var(--hover); }
-.btn.go { border-color: var(--text); background: var(--text); color: #000; }
-.btn.go:hover:enabled { background: #fff; }
+/* The thick lower edge says "press me"; pressed or not usable, the edge is thin and the padding keeps the height. */
+.btn.go { border-color: var(--go-line); border-bottom-width: 4px; background: var(--go); color: var(--go-ink); }
+.btn.go:hover:enabled { background: var(--go-hover); }
+.btn.go:active:enabled { border-bottom-width: 1px; padding-top: 3px; }
+.btn.go:disabled { border-color: var(--control); border-bottom-width: 1px; padding-bottom: 3px; color: var(--muted); opacity: 1; }
 
 .field { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--control); background: var(--sky); }
 textarea.field { display: block; min-height: 76px; resize: vertical; }

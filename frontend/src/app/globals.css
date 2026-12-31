@@ -3,6 +3,8 @@
 :root {
   --red: #af0d0d; --warn: #f08724; --control: #9a5a1e; --line: #3d240f; --run: #5ee39b;
   --sky: #060405; --panel: #0b0607; --hover: #1c0a0a; --track: #2a1212;
+  /* The main button of a page (.btn.go): ground, words and frame, ground under the pointer. */
+  --go: #0b0607; --go-ink: #f08724; --go-line: #f08724; --go-hover: #2a1212;
   --text: #f4e8dc; --muted: #aaa198; --star: #f4e8dc;
   --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --digits: "Barlow Condensed", "Arial Narrow", "Noto Sans JP", "Hiragino Sans", sans-serif;
