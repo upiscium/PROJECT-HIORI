@@ -33,6 +33,12 @@ describe("Memory page", () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe("/admin-proxy/memory/search?query=tools");
   });
 
+  it("takes the Markdown marks out of the stored reply, not out of what the user said", async () => {
+    await search(() => found([{ ...EPISODE, user_input: "- **said**", response: "- **replied**" }], []));
+    expect(await screen.findByText("・replied")).toBeInTheDocument();
+    expect(screen.getByText("- **said**")).toBeInTheDocument();
+  });
+
   it("tells apart waiting, nothing found and a failure", async () => {
     let answer: (value: unknown) => void = () => {};
     await search(() => new Promise((r) => { answer = r; }));
