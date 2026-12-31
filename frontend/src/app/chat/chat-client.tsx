@@ -354,7 +354,8 @@ export function ChatClient() {
 
   useEffect(() => {
     if (moved > 0) endRef.current?.scrollIntoView?.({ block: "end" });
-  }, [moved, mutation.isPending]);
+    // activeRequest: the cancel button appears a moment after the message, and makes the page longer.
+  }, [moved, mutation.isPending, activeRequest]);
 
   const latest = [...history]
     .reverse()

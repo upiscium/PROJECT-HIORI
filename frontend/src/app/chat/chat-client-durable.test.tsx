@@ -106,6 +106,31 @@ describe("Chat page with durable turns", () => {
     await waitFor(() => expect(calls(`POST /api/chat/turns/${id}/cancel`)).toHaveLength(1));
   });
 
+  it("moves to the newest turn when a message is sent and again when its reply arrives, but not when a chat is only opened", async () => {
+    window.localStorage.setItem("hiori.chat.session", "s1");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    let state = "RUNNING";
+    serve(baseRoutes({
+      "GET /api/chat/sessions/*": () => ({ session: { session_id: "s1", title: "t", created_at: "t", updated_at: "t" }, turns: [{ role: "user", content: "old", episode_id: null, created_at: "t" }] }),
+      "POST /api/chat/turns": () => turn("RUNNING"),
+      "GET /api/chat/turns/*": () => turn(state, state === "COMPLETED" ? { result: RESULT } : {}),
+    }));
+    POLL.every = 5;
+    renderPage();
+    await screen.findByText("old");
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    await screen.findByRole("button", { name: "取り消す" });
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockClear();
+    state = "COMPLETED";
+    await screen.findByText("Durable answer");
+    expect(scroll).toHaveBeenCalled();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it("a cancelled turn is marked and its text returns to the composer, but not over something written meanwhile", async () => {
     let state = "RUNNING";
     serve(baseRoutes({ "POST /api/chat/turns": () => turn("RUNNING"), "GET /api/chat/turns/*": () => turn(state) }));
