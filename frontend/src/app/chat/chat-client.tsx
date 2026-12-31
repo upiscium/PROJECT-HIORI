@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
 import { Alert, Wait } from "@/components/ui/notice";
+import { plainReply } from "@/lib/plain-reply";
 import { PageTop } from "@/components/page-top";
 import { failure, type Failure } from "@/lib/failure";
 import { formatNumber } from "@/lib/format";
@@ -485,7 +486,7 @@ export function ChatClient() {
             <Fragment key={`${turn.role}-${index}`}>
               <div className={`chat-bubble ${turn.role}`}>
                 <span className="spoken">{turn.role === "user" ? "あなた" : "灯織"}</span>
-                <p>{turn.content}</p>
+                <p>{turn.role === "assistant" ? plainReply(turn.content) : turn.content}</p>
                 {turn.failed ? <Alert failure={turn.failed} /> : null}
                 {turn.role === "assistant" && turn.result?.transcript_saved === false ? (
                   <span className="muted">会話の記録に残せませんでした</span>

@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { api, type MemorySearchResponse } from "@/lib/api";
 import { failure } from "@/lib/failure";
 import { recordType } from "@/lib/format";
+import { plainReply } from "@/lib/plain-reply";
 import { PageTop } from "@/components/page-top";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyCard } from "@/components/ui/card";
@@ -52,7 +53,7 @@ function Found({ result }: { result: MemorySearchResponse }) {
   return (
     <div className="cards">
       <Half title="出来事の記憶">
-        {episodes.map((item) => <li key={item.id}><span className="muted">{recordType(item.record_type)}</span><b>{item.user_input}</b><p className="plain">{item.response}</p></li>)}
+        {episodes.map((item) => <li key={item.id}><span className="muted">{recordType(item.record_type)}</span><b>{item.user_input}</b><p className="plain">{plainReply(item.response)}</p></li>)}
       </Half>
       <Half title="意味の記憶">
         {meanings.map((item) => <li key={item.id}><span className="muted">{recordType(item.record_type)}</span>{item.text}</li>)}

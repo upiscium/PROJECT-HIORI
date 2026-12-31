@@ -524,11 +524,33 @@ describe("ChatClient sessions", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows markup in a reply as the plain text it is", async () => {
+  it("shows a reply as plain text: Markdown marks go away, markup stays the text it is", async () => {
     fetchMock.mockResolvedValue(chatResponse({ response: "**bold** <b>x</b> [a](https://example.com)" }));
     renderWithQuery();
     await send("hello");
-    const reply = await screen.findByText("**bold** <b>x</b> [a](https://example.com)");
+    const reply = await screen.findByText("bold <b>x</b> [a](https://example.com)");
     expect(reply.children).toHaveLength(0);
+  });
+
+  it("changes only what the screen shows of a reply: the user's own words keep their marks, on the screen and in what is sent", async () => {
+    const said = "*   **mine**";
+    fetchMock.mockResolvedValue(chatResponse({ response: "*   **theirs**: 2**3" }));
+    renderWithQuery();
+    await send(said);
+    expect(await screen.findByText("・theirs: 2**3")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === said)).toBeInTheDocument();
+    expect(sentBodies()).toEqual([said]);
+  });
+
+  it("shows saved replies the same way", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    fetchMock.mockImplementation(async (url: string) => String(url).endsWith("/api/chat/sessions")
+      ? json({ sessions: [SESSION] })
+      : json({ session: SESSION, turns: [
+          { role: "user", content: "- **old**", episode_id: null, created_at: "t0" },
+          { role: "assistant", content: "- **answer**", episode_id: "ep", created_at: "t0" }] }));
+    renderWithQuery();
+    expect(await screen.findByText("・answer")).toBeInTheDocument();
+    expect(screen.getByText("- **old**")).toBeInTheDocument();
   });
 });
