@@ -66,8 +66,8 @@ describe("Chat page with durable turns", () => {
       "GET /api/chat/turns/*": () => (++polled < 2 ? turn("RUNNING") : turn("COMPLETED", { result: RESULT })),
     }));
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/Send a message/), { target: { value: "hello" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     expect(calls("POST /api/chat/turns")).toHaveLength(1);
     expect(calls("POST /api/chat ")).toHaveLength(0); // never the synchronous route
@@ -81,10 +81,10 @@ describe("Chat page with durable turns", () => {
   it("a failed turn says so, gives the draft back and clears the pending record", async () => {
     serve(baseRoutes({ "POST /api/chat/turns": () => turn("FAILED", { reason: "INTERRUPTED" }) }));
     renderPage();
-    const box = screen.getByPlaceholderText(/Send a message/) as HTMLTextAreaElement;
+    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "try again" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(await screen.findAllByText(/could not be made \(INTERRUPTED\)/)).not.toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    expect(await screen.findAllByText(/返事を作れませんでした（INTERRUPTED）/)).not.toHaveLength(0);
     await waitFor(() => expect(box.value).toBe("try again"));
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
@@ -100,10 +100,57 @@ describe("Chat page with durable turns", () => {
     POLL.first = 20;
     POLL.cap = 20;
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/Send a message/), { target: { value: "slow one" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "slow one" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    fireEvent.click(await screen.findByRole("button", { name: "取り消す" }));
     await waitFor(() => expect(calls(`POST /api/chat/turns/${id}/cancel`)).toHaveLength(1));
+  });
+
+  it("moves to the newest turn when a message is sent and again when its reply arrives, but not when a chat is only opened", async () => {
+    window.localStorage.setItem("hiori.chat.session", "s1");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    let state = "RUNNING";
+    serve(baseRoutes({
+      "GET /api/chat/sessions/*": () => ({ session: { session_id: "s1", title: "t", created_at: "t", updated_at: "t" }, turns: [{ role: "user", content: "old", episode_id: null, created_at: "t" }] }),
+      "POST /api/chat/turns": () => turn("RUNNING"),
+      "GET /api/chat/turns/*": () => turn(state, state === "COMPLETED" ? { result: RESULT } : {}),
+    }));
+    POLL.every = 5;
+    renderPage();
+    await screen.findByText("old");
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    await screen.findByRole("button", { name: "取り消す" });
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockClear();
+    state = "COMPLETED";
+    await screen.findByText("Durable answer");
+    expect(scroll).toHaveBeenCalled();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("a cancelled turn is marked and its text returns to the composer, but not over something written meanwhile", async () => {
+    let state = "RUNNING";
+    serve(baseRoutes({ "POST /api/chat/turns": () => turn("RUNNING"), "GET /api/chat/turns/*": () => turn(state) }));
+    POLL.every = 5;
+    renderPage();
+    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "first" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    await screen.findByRole("status", { name: "返事を待っています" });
+    state = "CANCELLED";
+    expect(await screen.findByText("返事を取り消しました。 書いた文は入力欄に戻しました。")).toBeInTheDocument();
+    expect(box.value).toBe("first");
+
+    state = "RUNNING";
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    await screen.findByRole("status", { name: "返事を待っています" });
+    fireEvent.change(box, { target: { value: "newer words" } });
+    state = "CANCELLED";
+    expect(await screen.findByText("返事を取り消しました。")).toBeInTheDocument(); // no claim that the text came back
+    expect(box.value).toBe("newer words");
   });
 
   it("after a reload the pending message is fetched by its id, the chat is reloaded and the composer waits", async () => {
@@ -116,30 +163,30 @@ describe("Chat page with durable turns", () => {
         { role: "assistant", content: "Durable answer", episode_id: "episode-1", created_at: "t" }] }),
     }));
     renderPage();
-    expect(await screen.findByLabelText("Resuming your last message")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(await screen.findByLabelText("前の文の返事を取り直しています")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "送信中" })).toBeDisabled();
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull());
     expect(calls("POST /api/chat/turns")).toHaveLength(0); // nothing is sent again: the same id is only fetched
-    expect(screen.queryByLabelText("Resuming your last message")).toBeNull();
+    expect(screen.queryByLabelText("前の文の返事を取り直しています")).toBeNull();
   });
 
   it("a pending message the server no longer knows is dropped with a note, and the text returns to the composer", async () => {
     window.localStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ request_id: "r-gone", message: "lost words", session_id: null }));
     serve(baseRoutes({ "GET /api/chat/turns/*": () => ({ __status: 404, body: "Chat turn not found" }) }));
     renderPage();
-    expect(await screen.findByText(/no longer known to the server/)).toBeInTheDocument();
-    expect((screen.getByPlaceholderText(/Send a message/) as HTMLTextAreaElement).value).toBe("lost words");
+    expect(await screen.findByText(/もうサーバーに残っていません/)).toBeInTheDocument();
+    expect((screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement).value).toBe("lost words");
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
 
   it("with durable turns off on the server, the page says so and keeps the chat (a 404 is not 'deleted elsewhere')", async () => {
     serve(baseRoutes({ "POST /api/chat/turns": () => ({ __status: 404, body: "Chat turns are not enabled" }) }));
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/Send a message/), { target: { value: "hello" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect((await screen.findAllByText(/Durable chat turns are not enabled on the server/)).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/deleted elsewhere/)).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    expect((await screen.findAllByText(/返事を残す設定が有効になっていません/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/別の所で削除されました/)).toBeNull();
     expect(window.localStorage.getItem("hiori.chat.session")).toBe("s1"); // the chat the send opened is kept
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
@@ -153,12 +200,12 @@ describe("Chat page with durable turns", () => {
     }));
     POLL.giveUpAfterErrors = 2;
     renderPage();
-    const box = screen.getByPlaceholderText(/Send a message/) as HTMLTextAreaElement;
+    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "once only" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await waitFor(() => expect(box.value).toBe("once only")); // the draft came back
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).not.toBeNull(); // kept: a reload could still fetch the reply
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
@@ -171,11 +218,11 @@ describe("Chat page with durable turns", () => {
       "POST /api/chat/turns": (_url, init) => { ids.push(JSON.parse(String(init?.body)).request_id); return ++attempt === 1 ? turn("FAILED", { reason: "INTERRUPTED" }) : turn("COMPLETED", { result: RESULT }); },
     }));
     renderPage();
-    const box = screen.getByPlaceholderText(/Send a message/) as HTMLTextAreaElement;
+    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "again" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await waitFor(() => expect(box.value).toBe("again"));
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     expect(ids[1]).not.toBe(ids[0]); // FAILED means it never committed: a fresh turn
   });
@@ -185,10 +232,10 @@ describe("Chat page with durable turns", () => {
     serve(baseRoutes({ "GET /api/chat/turns/*": () => new TypeError("network down") }));
     POLL.giveUpAfterErrors = 2;
     renderPage();
-    expect(await screen.findByText(/Could not reach the server to fetch the reply/)).toBeInTheDocument();
+    expect(await screen.findByText(/サーバーにつながらず、前の文の返事を受け取れませんでした/)).toBeInTheDocument();
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).not.toBeNull();
-    expect(screen.queryByLabelText("Resuming your last message")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByLabelText("前の文の返事を取り直しています")).toBeNull();
+    expect(screen.queryByRole("button", { name: "取り消す" })).toBeNull();
   });
 
   it("resuming under React StrictMode (effects run twice) still finishes once and releases the composer", async () => {
@@ -201,10 +248,10 @@ describe("Chat page with durable turns", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     render(<React.StrictMode><QueryClientProvider client={client}><ChatClient /></QueryClientProvider></React.StrictMode>);
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByLabelText("Resuming your last message")).toBeNull());
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled(); // empty composer: disabled by emptiness, not stuck
-    fireEvent.change(screen.getByPlaceholderText(/Send a message/), { target: { value: "next" } });
-    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await waitFor(() => expect(screen.queryByLabelText("前の文の返事を取り直しています")).toBeNull());
+    expect(screen.getByRole("button", { name: "送信" })).toBeDisabled(); // empty composer: disabled by emptiness, not stuck
+    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "next" } });
+    expect(screen.getByRole("button", { name: "送信" })).toBeEnabled();
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
 

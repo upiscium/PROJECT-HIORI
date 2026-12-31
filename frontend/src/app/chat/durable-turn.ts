@@ -19,7 +19,7 @@ export class TurnEnded extends Error {
     readonly state: "FAILED" | "CANCELLED",
     readonly reason: string,
   ) {
-    super(state === "CANCELLED" ? "The reply was cancelled." : `The reply could not be made (${reason}). Send the message again.`);
+    super(state === "CANCELLED" ? "返事を取り消しました。" : `返事を作れませんでした（${reason}）。もう一度送ってください。`);
   }
 }
 
@@ -84,7 +84,7 @@ export async function waitForTurn(requestId: string, signal?: AbortSignal): Prom
 /** What a COMPLETED turn looks like to the rest of the screen (the same shape the synchronous reply has). */
 export function asChatResponse(turn: ChatTurnResponse): ChatResponse {
   const result = turn.result;
-  if (!result) throw new TurnLost("The reply was kept but could not be read back. Reload the chat to see it.");
+  if (!result) throw new TurnLost("返事は残っていますが、読み出せませんでした。会話を開き直すと見られます。");
   return {
     episode_id: result.episode_id,
     response: result.response,
@@ -100,7 +100,7 @@ export function asChatResponse(turn: ChatTurnResponse): ChatResponse {
 export async function sendTurn(body: ChatRequest, requestId: string, signal?: AbortSignal): Promise<ChatResponse> {
   const first = await api.submitChatTurn({ ...body, request_id: requestId });
   const turn = FINAL_STATES.has(first.state) ? first : await waitForTurn(requestId, signal);
-  if (turn === null) throw new TurnLost("The server no longer knows this message. Send it again.");
+  if (turn === null) throw new TurnLost("サーバーにこの文が残っていません。もう一度送ってください。");
   if (turn.state !== "COMPLETED") throw new TurnEnded(turn.state as "FAILED" | "CANCELLED", turn.reason);
   return asChatResponse(turn);
 }

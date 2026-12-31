@@ -17,9 +17,8 @@ function renderWithQuery() {
   return render(<QueryClientProvider client={client}><DebugClient /></QueryClientProvider>);
 }
 
-describe("DebugClient", () => {
-  it("renders debug-only fields", async () => {
-    fetchMock.mockResolvedValue({
+function reply(extra: Record<string, unknown> = {}) {
+  return {
       ok: true,
       json: async () => ({
         episode_id: "episode-1",
@@ -31,15 +30,29 @@ describe("DebugClient", () => {
         model: { model_id: "google/gemma-4-E4B", adapter_id: null },
         retrieved_memory: { db1_results: [], db2_results: [] },
         generation_params: { max_new_tokens: 8, temperature: 0.7, top_p: 0.95, do_sample: true },
+        ...extra,
       }),
-    });
+  };
+}
+
+describe("DebugClient", () => {
+  it("renders debug-only fields", async () => {
+    fetchMock.mockResolvedValue(reply());
     renderWithQuery();
 
-    await userEvent.type(screen.getByPlaceholderText("Debug a message"), "hello");
-    await userEvent.click(screen.getByRole("button", { name: "Run Debug Chat" }));
+    await userEvent.type(screen.getByPlaceholderText("調べる文"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "実行" }));
 
     expect(await screen.findByText("internal thought")).toBeInTheDocument();
     expect(screen.getByText("raw prompt")).toBeInTheDocument();
-    expect(screen.getByText(/Loss 1.250/)).toBeInTheDocument();
+    expect(screen.getByText("損失").nextElementSibling).toHaveTextContent("1.250");
+  });
+
+  it("says that the loss is off when the server measures none", async () => {
+    fetchMock.mockResolvedValue(reply({ loss: null }));
+    renderWithQuery();
+    await userEvent.type(screen.getByPlaceholderText("調べる文"), "hello");
+    await userEvent.click(screen.getByRole("button", { name: "実行" }));
+    expect((await screen.findByText("損失")).nextElementSibling).toHaveTextContent("無効");
   });
 });

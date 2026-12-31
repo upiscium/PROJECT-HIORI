@@ -25,10 +25,11 @@ import {
   type PendingTurn,
 } from "./durable-turn";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { EmotionMeter } from "@/components/emotion-meter";
+import { Textarea } from "@/components/ui/input";
+import { Alert, Wait } from "@/components/ui/notice";
+import { PageTop } from "@/components/page-top";
+import { errorText, formatNumber } from "@/lib/format";
 
 type ChatTurn =
   | { role: "user" | "assistant"; content: string; result?: ChatResponse; turnId?: number; failed?: string }
@@ -39,22 +40,22 @@ export const FIRST_POLL_MS = 1_000;
 export const POLL_LIMIT_MS = 60_000;
 
 const KIND_LABEL: Record<CommandKind, string> = {
-  REVIEW_EXPERIENCE: "Review request",
-  COMMIT_REVIEW_EXPERIENCE: "Review commitment",
+  REVIEW_EXPERIENCE: "見直しの依頼",
+  COMMIT_REVIEW_EXPERIENCE: "見直す約束",
 };
 
 // Settled statuses end polling; "pending" keeps it going.
 const FINAL = new Set(["adopted", "accepted", "hold", "unavailable", "dropped", "unknown_after_restart", "not_found"]);
 
 const STATUS_LABEL: Record<string, string> = {
-  not_found: "not found (the result is no longer kept)",
-  pending: "in progress",
-  adopted: "adopted as a Goal",
-  accepted: "accepted as a Commitment",
-  hold: "on hold",
-  unavailable: "unavailable",
-  dropped: "dropped",
-  unknown_after_restart: "unknown (the server restarted)",
+  not_found: "見つかりません（結果はもう残っていません）",
+  pending: "受け付けました（進行中）",
+  adopted: "目標にしました",
+  accepted: "約束として記録しました",
+  hold: "保留",
+  unavailable: "今は使えません",
+  dropped: "取りやめました",
+  unknown_after_restart: "不明（サーバーが再起動しました）",
 };
 
 // Per-viewer convenience: which session to reopen. Not authoritative state.
@@ -100,6 +101,17 @@ export function ChatClient() {
   // already-rendered turn still post to the current session.
   const sessionRef = useRef<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  // The folded list of chats, and the chat whose deletion is being asked about.
+  const [listOpen, setListOpen] = useState(false);
+  const [deleting, setDeleting] = useState<ChatSession | null>(null);
+  const listRef = useRef<HTMLElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // Bumped when a message is sent or answered: the page then moves to the newest turn.
+  const [moved, setMoved] = useState(0);
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const draftRef = useRef("");
+  draftRef.current = message;
   // R23 (#555): the id of the turn being waited for (to cancel it), and a turn picked up again after a reload.
   const requestRef = useRef<string | null>(null);
   const [activeRequest, setActiveRequest] = useState<string | null>(null);
@@ -124,6 +136,7 @@ export function ChatClient() {
   const openSession = async (id: string): Promise<boolean> => {
     const token = ++loadToken.current;
     setLoadError(null);
+    setOpening(true);
     try {
       const detail = await api.chatSession(id);
       if (token !== loadToken.current) return false;
@@ -134,11 +147,13 @@ export function ChatClient() {
       if (token !== loadToken.current) return false;
       if (error instanceof ApiError && error.status === 404) {
         if (storedSession() === id) storeSession(null);
-        setLoadError("That chat no longer exists.");
+        setLoadError("この会話はもうありません。");
       } else {
-        setLoadError(error instanceof Error ? error.message : "Could not load the chat.");
+        setLoadError(errorText(error));
       }
       return false;
+    } finally {
+      if (token === loadToken.current) setOpening(false);
     }
   };
 
@@ -153,15 +168,23 @@ export function ChatClient() {
     selectSession(null);
     setHistory([]);
     setLoadError(null);
+    setOpening(false);
+    setListOpen(false);
+    setDeleting(null);
+  };
+
+  const closeQuestion = () => {
+    setDeleting(null);
+    listRef.current?.focus();
   };
 
   const deleteSession = async (session: ChatSession) => {
-    if (!window.confirm(`Delete the chat "${session.title || "Untitled"}"? Only its transcript is removed; HIORI's memory is not.`)) return;
+    closeQuestion();
     try {
       await api.deleteChatSession(session.session_id);
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) {
-        setLoadError(error instanceof Error ? error.message : "Could not delete the chat.");
+        setLoadError(errorText(error));
         return;
       }
     }
@@ -192,17 +215,17 @@ export function ChatClient() {
           if (!reloaded && here && reply) {
             setHistory((current) => [...current, { role: "user", content: pending.message }, { role: "assistant", content: reply.response, result: reply }]);
           } else if (!reply && here) {
-            setLoadError("The reply to your last message was kept but could not be read back. Reload the chat to see it.");
+            setLoadError("前の文の返事は残っていますが、読み出せませんでした。会話を開き直すと見られます。");
           }
           writePending(null);
           void queryClient.invalidateQueries({ queryKey: ["chat-sessions"] });
         } else {
           writePending(null);
-          setLoadError(turn === null ? "Your last message is no longer known to the server." : turn.state === "CANCELLED" ? "Your last message was cancelled." : "Your last message could not be answered. Send it again.");
+          setLoadError(turn === null ? "前の文は、もうサーバーに残っていません。" : turn.state === "CANCELLED" ? "前の文は取り消されました。" : "前の文に返事を作れませんでした。もう一度送ってください。");
           setMessage((draft) => draft || pending.message);
         }
       } catch {
-        if (!cancelled) setLoadError("Could not reach the server to fetch the reply to your last message. Reload to try again.");
+        if (!cancelled) setLoadError("サーバーにつながらず、前の文の返事を受け取れませんでした。画面を開き直すと、もう一度試します。");
       } finally {
         if (!cancelled) {
           requestRef.current = null;
@@ -271,12 +294,12 @@ export function ChatClient() {
       } catch (error) {
         if (durableTurns() && error instanceof ApiError && error.status === 404 && /not enabled/i.test(error.message)) {
           // Built for durable turns but the server has them off: say so, and keep the chat.
-          throw new TurnLost("Durable chat turns are not enabled on the server (chat_turns.enabled is off).");
+          throw new TurnLost("サーバーで、返事を残す設定が有効になっていません（chat_turns.enabled がオフ）。");
         }
         // The session was deleted elsewhere: leave it, so the next send opens a new one.
         if (id && error instanceof ApiError && error.status === 404) {
           selectSession(null);
-          throw new Error("This chat was deleted elsewhere. Send again to start a new chat.");
+          throw new Error("この会話は別の所で削除されました。もう一度送ると、新しい会話が始まります。");
         }
         throw error;
       }
@@ -285,6 +308,8 @@ export function ChatClient() {
     // The user's turn shows as soon as it is sent; the reply follows it.
     onMutate: (variables) => {
       loadToken.current += 1;
+      setOpening(false);
+      setMoved((count) => count + 1);
       const turnId = ++nextTurnId.current;
       setHistory((current) => [...current, { role: "user", content: variables.message, turnId }]);
       return { turnId };
@@ -292,11 +317,14 @@ export function ChatClient() {
     onError: (error, variables, context) => {
       // A refusal or a settled failure ends the turn; a dropped connection leaves it for a reload to pick up again.
       if (error instanceof TurnEnded || error instanceof TurnLost || error instanceof ApiError) writePending(null);
-      // Mark the turn that did not get through, and give the draft back.
+      // Mark the turn that did not get through, and give the draft back (unless something new was written meanwhile).
+      const back = sentDraft.current === variables.message && !draftRef.current;
+      const failed = `${errorText(error)}${back ? " 書いた文は入力欄に戻しました。" : ""}`;
+      setMoved((count) => count + 1);
       if (context) {
         setHistory((current) =>
           current.map((turn) =>
-            "turnId" in turn && turn.turnId === context.turnId ? { ...turn, failed: error.message } : turn,
+            "turnId" in turn && turn.turnId === context.turnId ? { ...turn, failed } : turn,
           ),
         );
       }
@@ -312,6 +340,7 @@ export function ChatClient() {
     },
     onSuccess: (result) => {
       writePending(null);
+      setMoved((count) => count + 1);
       const ticket = result.command_ticket;
       setHistory((current) => [
         ...current,
@@ -322,6 +351,11 @@ export function ChatClient() {
       ]);
     },
   });
+
+  useEffect(() => {
+    if (moved > 0) endRef.current?.scrollIntoView?.({ block: "end" });
+    // activeRequest: the cancel button appears a moment after the message, and makes the page longer.
+  }, [moved, mutation.isPending, activeRequest]);
 
   const latest = [...history]
     .reverse()
@@ -338,58 +372,68 @@ export function ChatClient() {
     setMessage("");
   };
 
-  return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">Chat</h1>
-          <p className="page-subtitle">Normal chat shows only user-facing answers and emotion state.</p>
-        </div>
-        {latest ? <Badge>{latest.model.model_id}</Badge> : null}
-      </header>
+  const chats = sessions.data?.sessions ?? [];
+  const title = (session: ChatSession) => session.title || "無題の会話";
+  const current = chats.find((session) => session.session_id === sessionId);
+  const count = sessions.data ? chats.length : sessions.isPending ? "…" : "?";
+  const waiting = mutation.isPending || !!resuming;
 
-      <Card className="chat-sessions" aria-label="Chats">
-        <div className="chat-sessions-header">
-          <CardTitle>Chats</CardTitle>
-          <Button type="button" disabled={mutation.isPending} onClick={startNewChat}>New chat</Button>
-        </div>
-        <ul className="chat-session-list">
-          {(sessions.data?.sessions ?? []).map((session) => (
-            <li key={session.session_id} className={session.session_id === sessionId ? "active" : undefined}>
-              <button
-                type="button"
-                className="chat-session-open"
-                disabled={mutation.isPending}
-                aria-current={session.session_id === sessionId ? "true" : undefined}
-                onClick={() => void openSession(session.session_id)}
-              >
-                {session.title || "Untitled"}
-              </button>
-              <button
-                type="button"
-                className="chat-session-delete"
-                disabled={mutation.isPending}
-                aria-label={`Delete ${session.title || "Untitled"}`}
-                onClick={() => void deleteSession(session)}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-        {loadError ? <p className="error">{loadError}</p> : null}
-      </Card>
+  return (
+    <>
+      <PageTop title="会話">
+        <Button type="button" disabled={mutation.isPending} onClick={() => { startNewChat(); composerRef.current?.focus(); }}>新しい会話</Button>
+      </PageTop>
+
+      <details className="chats" open={listOpen} onToggle={(event) => setListOpen(event.currentTarget.open)}>
+        <summary ref={listRef}><b>{current ? title(current) : sessionId ? "会話" : "新しい会話"}</b><Badge tone="plain">一覧 {count}</Badge></summary>
+        {deleting ? (
+          <div className="ask" role="alertdialog" aria-label="削除の確認">
+            <p>「{title(deleting)}」の会話の記録を削除しますか？</p>
+            <p className="muted">灯織の記憶は消えません。</p>
+            <div className="row">
+              <Button type="button" disabled={mutation.isPending} onClick={() => void deleteSession(deleting)}>削除する</Button>
+              <Button type="button" autoFocus onClick={closeQuestion}>やめる</Button>
+            </div>
+          </div>
+        ) : null}
+        {sessions.isPending ? <Wait>会話の一覧を読み込んでいます</Wait> : null}
+        {sessions.error ? <Alert title="一覧を読み込めませんでした">{errorText(sessions.error)}</Alert> : null}
+        {sessions.data ? (
+          <ul aria-label="過去の会話">
+            {chats.map((session) => (
+              <li key={session.session_id}>
+                <button
+                  type="button"
+                  className="pick"
+                  disabled={mutation.isPending}
+                  aria-current={session.session_id === sessionId ? "true" : undefined}
+                  onClick={() => { setListOpen(false); setDeleting(null); listRef.current?.focus(); void openSession(session.session_id); }}
+                >
+                  {title(session)}
+                </button>
+                <button type="button" className="del" disabled={mutation.isPending} aria-label={`「${title(session)}」を削除`} onClick={() => setDeleting(session)}>×</button>
+              </li>
+            ))}
+            {chats.length === 0 ? <li className="none">過去の会話はありません</li> : null}
+          </ul>
+        ) : null}
+      </details>
+      {loadError ? <Alert title="うまくいきませんでした">{loadError}</Alert> : null}
 
       {latest ? (
-        <Card>
-          <CardTitle>Current Model</CardTitle>
-          <div className="metadata-row"><span>{latest.model.model_id}</span><span>Adapter: {latest.model.adapter_id ?? "none"}</span></div>
-          <EmotionMeter emotion={latest.emotion} />
-        </Card>
+        <div className="device">
+          <dl>
+            <div><dt>モデル</dt><dd>{latest.model.model_id}</dd></div>
+            <div><dt>学習</dt><dd>{latest.model.adapter_id ?? "なし"}</dd></div>
+            <div><dt>快・不快</dt><dd>{formatNumber(latest.emotion.valence)}</dd></div>
+            <div><dt>高ぶり</dt><dd>{formatNumber(latest.emotion.arousal)}</dd></div>
+          </dl>
+        </div>
       ) : null}
 
-      <Card className="chat-history" aria-label="Chat history">
-        {history.length === 0 ? <p className="muted">No messages yet.</p> : null}
+      <div className="talk" role="log" aria-label="会話の内容">
+        {opening ? <Wait>会話を開いています</Wait> : null}
+        {history.length === 0 && !opening && !waiting ? <p className="none">まだ話していません</p> : null}
         {history.map((turn, index) =>
           turn.role === "system" ? (
             <TicketNotice
@@ -400,11 +444,11 @@ export function ChatClient() {
             />
           ) : (
             <div key={`${turn.role}-${index}`} className={`chat-bubble ${turn.role}`}>
-              <strong>{turn.role === "user" ? "You" : "HIORI"}</strong>
+              <span className="who">{turn.role === "user" ? "あなた" : "灯織"}</span>
               <p>{turn.content}</p>
-              {turn.failed ? <span className="error">Not sent: {turn.failed}</span> : null}
+              {turn.failed ? <Alert title="送れませんでした">{turn.failed}</Alert> : null}
               {turn.role === "assistant" && turn.result?.transcript_saved === false ? (
-                <span className="muted">This turn was not saved to the chat history.</span>
+                <span className="muted">このやり取りは、会話の記録に残せませんでした。</span>
               ) : null}
               {turn.role === "assistant" && turn.result ? (
                 <ReviewActions
@@ -418,29 +462,30 @@ export function ChatClient() {
           ),
         )}
         {resuming ? (
-          <div className="chat-bubble user" role="status" aria-label="Resuming your last message">
-            <strong>You</strong>
+          <div className="chat-bubble user" role="status" aria-label="前の文の返事を取り直しています">
+            <span className="who">あなた</span>
             <p>{resuming.message}</p>
           </div>
         ) : null}
-        {mutation.isPending || resuming ? (
-          <div className="chat-bubble assistant pending" role="status" aria-label="HIORI is responding">
-            <strong>HIORI</strong>
-            <span className="spinner" aria-hidden="true" />
-            <span className="sr-only">HIORI is responding…</span>
-            {durableTurns() && activeRequest ? <Button type="button" onClick={cancelTurn}>Cancel</Button> : null}
+        {waiting ? (
+          <div className="chat-bubble assistant">
+            <span className="who">灯織</span>
+            <Wait>返事を待っています</Wait>
+            {durableTurns() && activeRequest ? <div className="row"><Button type="button" onClick={cancelTurn}>取り消す</Button></div> : null}
           </div>
         ) : null}
-      </Card>
+      </div>
 
       <form
-        className="composer"
+        className="send"
         onSubmit={(event) => {
           event.preventDefault();
           submitDraft();
         }}
       >
         <Textarea
+          ref={composerRef}
+          rows={2}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={(event) => {
@@ -451,13 +496,13 @@ export function ChatClient() {
               submitDraft();
             }
           }}
-          placeholder="Send a message to PROJECT-HIORI (Ctrl+Enter to send)"
+          aria-label="灯織への文"
+          placeholder="灯織に話す（Ctrl+Enterで送信）"
         />
-        <Button disabled={mutation.isPending || !!resuming || !message.trim()} type="submit">{mutation.isPending ? "Sending" : "Send"}</Button>
+        <Button go disabled={waiting || !message.trim()} aria-busy={waiting} type="submit">{waiting ? "送信中" : "送信"}</Button>
       </form>
-
-      {mutation.error ? <p className="error">{mutation.error.message}</p> : null}
-    </div>
+      <div ref={endRef} className="talk-end" />
+    </>
   );
 }
 
@@ -478,22 +523,22 @@ function ReviewActions({
   const stale = result.incarnation !== current;
   // A null current incarnation means the driver is now inactive, not that
   // the server restarted (review P2-2).
-  const note = current === null ? "Review is unavailable right now." : "Unavailable after a server restart.";
+  const note = current === null ? "今は見直しを使えません。" : "サーバーが再起動したので使えません。";
   return (
-    <div className="review-actions">
+    <div className="row">
       <Button
         type="button"
         disabled={disabled || stale}
         onClick={() => onSend(reviewCommand("REVIEW_EXPERIENCE", experienceId))}
       >
-        Review this
+        見直しを頼む
       </Button>
       <Button
         type="button"
         disabled={disabled || stale}
         onClick={() => onSend(reviewCommand("COMMIT_REVIEW_EXPERIENCE", experienceId))}
       >
-        Commit to review
+        見直す約束にする
       </Button>
       {stale ? <span className="muted">{note}</span> : null}
     </div>
@@ -553,12 +598,12 @@ function TicketNotice({
 
   const label = STATUS_LABEL[status.status] ?? status.status;
   return (
-    <div className="system-notice" role="status" aria-label="System notice">
-      <strong>System</strong>
+    <div className="system-notice" role="status" aria-label="システムの知らせ">
       <p>
-        {KIND_LABEL[kind] ?? "Command"}: {label}
-        {status.reason ? ` (${status.reason})` : ""}
-        {gaveUp && status.status === "pending" ? " — no result yet; resend the request later." : ""}
+        システム:{" "}
+        {KIND_LABEL[kind] ?? "依頼"}: {label}
+        {status.reason ? `（${status.reason}）` : ""}
+        {gaveUp && status.status === "pending" ? "。まだ結果がありません。後でもう一度頼んでください。" : ""}
       </p>
     </div>
   );

@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import type { ButtonHTMLAttributes } from "react";
 
-export function Button({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button className={clsx("ui-button", className)} {...props} />;
+/** `go` marks the one main action of a page. */
+export function Button({ className, go, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { go?: boolean }) {
+  return <button className={clsx("btn", go && "go", className)} {...props} />;
 }

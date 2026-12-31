@@ -51,7 +51,7 @@ describe("durable turns", () => {
 
   it("a failed or cancelled turn ends with a message that says what to do", async () => {
     respond(turn("RUNNING"), turn("FAILED"));
-    await expect(sendTurn({ message: "hi" }, "r1")).rejects.toMatchObject({ state: "FAILED", message: expect.stringContaining("Send the message again") });
+    await expect(sendTurn({ message: "hi" }, "r1")).rejects.toMatchObject({ state: "FAILED", message: expect.stringContaining("もう一度送ってください") });
     respond(turn("QUEUED"), turn("CANCELLED"));
     await expect(sendTurn({ message: "hi" }, "r1")).rejects.toBeInstanceOf(TurnEnded);
   });
@@ -70,7 +70,7 @@ describe("durable turns", () => {
   });
 
   it("a completed turn whose reply cannot be read back says so", () => {
-    expect(() => asChatResponse(turn("COMPLETED", { result_unavailable: true }) as never)).toThrow(/could not be read back/);
+    expect(() => asChatResponse(turn("COMPLETED", { result_unavailable: true }) as never)).toThrow(/読み出せませんでした/);
   });
 
   it("request ids are fresh, and the pending record survives a reload but is cleared on request", () => {
