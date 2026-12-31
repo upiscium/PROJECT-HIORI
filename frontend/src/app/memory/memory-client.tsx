@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { api, type MemorySearchResponse } from "@/lib/api";
-import { errorText, recordType } from "@/lib/format";
+import { failure } from "@/lib/failure";
+import { recordType } from "@/lib/format";
 import { PageTop } from "@/components/page-top";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyCard } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,43 +20,47 @@ export function MemoryClient() {
     enabled: submitted.length > 0,
   });
   const waiting = submitted.length > 0 && search.isPending;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const words = query.trim();
+    if (!words || waiting) return;
+    if (words === submitted) void search.refetch(); // the same words again: after a failure, or to look once more
+    else setSubmitted(words);
+  };
 
   return (
     <>
       <PageTop title="記憶" />
-      <form className="line" onSubmit={(event) => { event.preventDefault(); setSubmitted(query.trim()); }}>
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="記憶を探す言葉" placeholder="記憶を探す言葉" />
+      <form className="line" onSubmit={submit}>
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="記憶を探す言葉" />
         <Button go disabled={waiting || !query.trim()} aria-busy={waiting} type="submit">検索</Button>
       </form>
       {waiting ? (
-        <div className="cards"><Card title="結果" wide><Wait>記憶を探しています</Wait></Card></div>
+        <div className="cards"><Card title="結果" wide><Wait>検索中</Wait></Card></div>
       ) : search.error ? (
-        <Alert title="探せませんでした">{errorText(search.error)}</Alert>
+        <Alert failure={failure(`「${submitted}」を探せませんでした`, search.error)} />
       ) : search.data ? (
-        <Found query={submitted} result={search.data} />
-      ) : (
-        <EmptyCard>検索すると、ここに記憶が出ます</EmptyCard>
-      )}
+        <Found result={search.data} />
+      ) : null}
     </>
   );
 }
 
-function Found({ query, result }: { query: string; result: MemorySearchResponse }) {
+function Found({ result }: { result: MemorySearchResponse }) {
   const { db1_results: episodes, db2_results: meanings } = result;
-  if (episodes.length + meanings.length === 0) return <EmptyCard>「{query}」に合う記憶はありません</EmptyCard>;
-  const none = <p className="muted">合う記憶はありません</p>;
+  if (episodes.length + meanings.length === 0) return <EmptyCard>見つかりません</EmptyCard>;
   return (
     <div className="cards">
-      <Card title="出来事の記憶" aside={<span className="muted">{episodes.length}件</span>}>
-        {episodes.length ? (
-          <ul className="found">
-            {episodes.map((item) => <li key={item.id}><Badge>{recordType(item.record_type)}</Badge><b>{item.user_input}</b><p className="plain">{item.response}</p></li>)}
-          </ul>
-        ) : none}
-      </Card>
-      <Card title="意味の記憶" aside={<span className="muted">{meanings.length}件</span>}>
-        {meanings.length ? <ul className="found">{meanings.map((item) => <li key={item.id}><Badge>{recordType(item.record_type)}</Badge>{item.text}</li>)}</ul> : none}
-      </Card>
+      <Half title="出来事の記憶">
+        {episodes.map((item) => <li key={item.id}><span className="muted">{recordType(item.record_type)}</span><b>{item.user_input}</b><p className="plain">{item.response}</p></li>)}
+      </Half>
+      <Half title="意味の記憶">
+        {meanings.map((item) => <li key={item.id}><span className="muted">{recordType(item.record_type)}</span>{item.text}</li>)}
+      </Half>
     </div>
   );
+}
+
+function Half({ title, children }: { title: string; children: ReactNode[] }) {
+  return <Card title={title}>{children.length ? <ul className="found">{children}</ul> : <p className="muted">なし</p>}</Card>;
 }

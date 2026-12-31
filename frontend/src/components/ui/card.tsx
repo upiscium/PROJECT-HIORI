@@ -12,5 +12,5 @@ export function Card({ title, aside, wide, children }: { title: string; aside?: 
 
 /** The one line a page shows where its results will be. */
 export function EmptyCard({ children }: { children: ReactNode }) {
-  return <div className="cards"><p className="card none wide">{children}</p></div>;
+  return <div className="cards"><p className="card none wide" role="status">{children}</p></div>;
 }

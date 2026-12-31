@@ -24,6 +24,10 @@ textarea.field { display: block; min-height: 76px; resize: vertical; }
 .alert::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 28px; background: repeating-linear-gradient(-45deg, var(--red) 0 12px, #000 12px 24px); }
 .alert b { display: block; font: 800 20px/1.4 var(--mincho); }
 
+.alert details { margin-top: 4px; font-size: 14px; }
+.alert summary { width: fit-content; min-height: 32px; cursor: pointer; }
+.alert .btn { margin-top: 10px; color: var(--text); }
+
 .ask { margin-top: 10px; padding: 12px 14px; border: 2px solid var(--warn); background: var(--sky); overflow-wrap: anywhere; }
 .ask .field { margin-top: 8px; }
 

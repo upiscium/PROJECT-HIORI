@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,7 +66,7 @@ describe("Chat page with durable turns", () => {
       "GET /api/chat/turns/*": () => (++polled < 2 ? turn("RUNNING") : turn("COMPLETED", { result: RESULT })),
     }));
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.change(screen.getByLabelText("灯織への文"), { target: { value: "hello" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     expect(calls("POST /api/chat/turns")).toHaveLength(1);
@@ -75,16 +75,18 @@ describe("Chat page with durable turns", () => {
     expect(body).toMatchObject({ message: "hello", chat_session_id: "s1" });
     expect(typeof body.request_id).toBe("string");
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
-    expect(screen.getAllByText("gemma").length).toBeGreaterThan(0); // the model name comes from the turn's result
+    expect(screen.getByText("快・不快").nextElementSibling).toHaveTextContent("0.100"); // from the turn's result
+    expect(screen.getByText("高ぶり").nextElementSibling).toHaveTextContent("0.200");
+    expect(screen.queryByText("gemma")).toBeNull(); // the model is on the debug page only
   });
 
   it("a failed turn says so, gives the draft back and clears the pending record", async () => {
     serve(baseRoutes({ "POST /api/chat/turns": () => turn("FAILED", { reason: "INTERRUPTED" }) }));
     renderPage();
-    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
+    const box = screen.getByLabelText("灯織への文") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "try again" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
-    expect(await screen.findAllByText(/返事を作れませんでした（INTERRUPTED）/)).not.toHaveLength(0);
+    expect(await screen.findByRole("alert")).toHaveTextContent("返事を作れませんでした途中で止まりました。");
     await waitFor(() => expect(box.value).toBe("try again"));
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
@@ -100,7 +102,7 @@ describe("Chat page with durable turns", () => {
     POLL.first = 20;
     POLL.cap = 20;
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "slow one" } });
+    fireEvent.change(screen.getByLabelText("灯織への文"), { target: { value: "slow one" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     fireEvent.click(await screen.findByRole("button", { name: "取り消す" }));
     await waitFor(() => expect(calls(`POST /api/chat/turns/${id}/cancel`)).toHaveLength(1));
@@ -120,7 +122,7 @@ describe("Chat page with durable turns", () => {
     renderPage();
     await screen.findByText("old");
     expect(scroll).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.change(screen.getByLabelText("灯織への文"), { target: { value: "hello" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await screen.findByRole("button", { name: "取り消す" });
     expect(scroll).toHaveBeenCalled();
@@ -131,25 +133,26 @@ describe("Chat page with durable turns", () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
-  it("a cancelled turn is marked and its text returns to the composer, but not over something written meanwhile", async () => {
+  it("a cancelled turn says so and its text returns to the composer, but not over something written meanwhile", async () => {
     let state = "RUNNING";
     serve(baseRoutes({ "POST /api/chat/turns": () => turn("RUNNING"), "GET /api/chat/turns/*": () => turn(state) }));
     POLL.every = 5;
     renderPage();
-    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
+    const box = screen.getByLabelText("灯織への文") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "first" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
-    await screen.findByRole("status", { name: "返事を待っています" });
+    await screen.findByRole("status", { name: "返事を作成中" });
     state = "CANCELLED";
-    expect(await screen.findByText("返事を取り消しました。 書いた文は入力欄に戻しました。")).toBeInTheDocument();
+    expect(await screen.findByText("取り消しました")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull(); // what was asked for is not a failure
     expect(box.value).toBe("first");
 
     state = "RUNNING";
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
-    await screen.findByRole("status", { name: "返事を待っています" });
+    await screen.findByRole("status", { name: "返事を作成中" });
     fireEvent.change(box, { target: { value: "newer words" } });
     state = "CANCELLED";
-    expect(await screen.findByText("返事を取り消しました。")).toBeInTheDocument(); // no claim that the text came back
+    await waitFor(() => expect(screen.getAllByText("取り消しました")).toHaveLength(2));
     expect(box.value).toBe("newer words");
   });
 
@@ -164,7 +167,7 @@ describe("Chat page with durable turns", () => {
     }));
     renderPage();
     expect(await screen.findByLabelText("前の文の返事を取り直しています")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "送信中" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "送信" })).toBeDisabled();
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull());
     expect(calls("POST /api/chat/turns")).toHaveLength(0); // nothing is sent again: the same id is only fetched
@@ -175,17 +178,17 @@ describe("Chat page with durable turns", () => {
     window.localStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ request_id: "r-gone", message: "lost words", session_id: null }));
     serve(baseRoutes({ "GET /api/chat/turns/*": () => ({ __status: 404, body: "Chat turn not found" }) }));
     renderPage();
-    expect(await screen.findByText(/もうサーバーに残っていません/)).toBeInTheDocument();
-    expect((screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement).value).toBe("lost words");
+    expect(await screen.findByText(/前の文がサーバーに残っていません/)).toBeInTheDocument();
+    expect((screen.getByLabelText("灯織への文") as HTMLTextAreaElement).value).toBe("lost words");
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });
 
   it("with durable turns off on the server, the page says so and keeps the chat (a 404 is not 'deleted elsewhere')", async () => {
     serve(baseRoutes({ "POST /api/chat/turns": () => ({ __status: 404, body: "Chat turns are not enabled" }) }));
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "hello" } });
+    fireEvent.change(screen.getByLabelText("灯織への文"), { target: { value: "hello" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
-    expect((await screen.findAllByText(/返事を残す設定が有効になっていません/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/chat_turns.enabled がオフ/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/別の所で削除されました/)).toBeNull();
     expect(window.localStorage.getItem("hiori.chat.session")).toBe("s1"); // the chat the send opened is kept
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
@@ -200,7 +203,7 @@ describe("Chat page with durable turns", () => {
     }));
     POLL.giveUpAfterErrors = 2;
     renderPage();
-    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
+    const box = screen.getByLabelText("灯織への文") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "once only" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await waitFor(() => expect(box.value).toBe("once only")); // the draft came back
@@ -218,7 +221,7 @@ describe("Chat page with durable turns", () => {
       "POST /api/chat/turns": (_url, init) => { ids.push(JSON.parse(String(init?.body)).request_id); return ++attempt === 1 ? turn("FAILED", { reason: "INTERRUPTED" }) : turn("COMPLETED", { result: RESULT }); },
     }));
     renderPage();
-    const box = screen.getByPlaceholderText(/灯織に話す/) as HTMLTextAreaElement;
+    const box = screen.getByLabelText("灯織への文") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "again" } });
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await waitFor(() => expect(box.value).toBe("again"));
@@ -232,7 +235,9 @@ describe("Chat page with durable turns", () => {
     serve(baseRoutes({ "GET /api/chat/turns/*": () => new TypeError("network down") }));
     POLL.giveUpAfterErrors = 2;
     renderPage();
-    expect(await screen.findByText(/サーバーにつながらず、前の文の返事を受け取れませんでした/)).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("前の文の返事を受け取れませんでした灯織につながりません。");
+    expect(within(alert).getByRole("button", { name: "読み直す" })).toBeInTheDocument(); // a reload tries again
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).not.toBeNull();
     expect(screen.queryByLabelText("前の文の返事を取り直しています")).toBeNull();
     expect(screen.queryByRole("button", { name: "取り消す" })).toBeNull();
@@ -250,7 +255,7 @@ describe("Chat page with durable turns", () => {
     expect(await screen.findByText("Durable answer")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByLabelText("前の文の返事を取り直しています")).toBeNull());
     expect(screen.getByRole("button", { name: "送信" })).toBeDisabled(); // empty composer: disabled by emptiness, not stuck
-    fireEvent.change(screen.getByPlaceholderText(/灯織に話す/), { target: { value: "next" } });
+    fireEvent.change(screen.getByLabelText("灯織への文"), { target: { value: "next" } });
     expect(screen.getByRole("button", { name: "送信" })).toBeEnabled();
     expect(window.localStorage.getItem(PENDING_STORAGE_KEY)).toBeNull();
   });

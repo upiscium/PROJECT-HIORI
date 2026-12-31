@@ -116,27 +116,26 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly detail: string = message,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-// The API's guard refusal is {"status":"refused","reason":...,"hint":...}; show the
-// hint in plain words when present, otherwise keep the generic text.
-export function describeApiError(status: number, statusText: string, detail: string): string {
+/** The server's own words: `detail` of its JSON answer, the hint of a guard refusal, or the text as it came. */
+export function serverDetail(body: string): string {
   try {
-    const body: unknown = JSON.parse(detail);
-    if (body !== null && typeof body === "object") {
-      const { status: kind, hint } = body as { status?: unknown; hint?: unknown };
-      if (kind === "refused" && typeof hint === "string" && hint !== "") {
-        return `${status} サーバーがこの要求を断りました。直し方: ${hint}.`;
-      }
+    const parsed: unknown = JSON.parse(body);
+    if (parsed !== null && typeof parsed === "object") {
+      const { status, hint, detail } = parsed as { status?: unknown; hint?: unknown; detail?: unknown };
+      if (status === "refused" && typeof hint === "string" && hint !== "") return hint;
+      if (typeof detail === "string" && detail !== "") return detail;
     }
   } catch {
-    // not JSON: fall through to the generic text
+    // not JSON: the text itself
   }
-  return `${status} ${statusText}: ${detail}`;
+  return body;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -153,8 +152,8 @@ async function requestUrl<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new ApiError(response.status, describeApiError(response.status, response.statusText, detail));
+    const detail = serverDetail(await response.text());
+    throw new ApiError(response.status, `${response.status} ${response.statusText}: ${detail}`, detail);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

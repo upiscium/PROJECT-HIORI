@@ -51,7 +51,7 @@ describe("durable turns", () => {
 
   it("a failed or cancelled turn ends with a message that says what to do", async () => {
     respond(turn("RUNNING"), turn("FAILED"));
-    await expect(sendTurn({ message: "hi" }, "r1")).rejects.toMatchObject({ state: "FAILED", message: expect.stringContaining("もう一度送ってください") });
+    await expect(sendTurn({ message: "hi" }, "r1")).rejects.toMatchObject({ state: "FAILED", message: expect.stringContaining("返事を作れませんでした") });
     respond(turn("QUEUED"), turn("CANCELLED"));
     await expect(sendTurn({ message: "hi" }, "r1")).rejects.toBeInstanceOf(TurnEnded);
   });
