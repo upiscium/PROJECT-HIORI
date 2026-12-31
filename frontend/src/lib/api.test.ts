@@ -73,7 +73,7 @@ describe("API error text", () => {
     const error = await api.chatSessions().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).message).toBe("403 The API refused this request. To fix: add this host name to api.allowed_hosts.");
+    expect((error as ApiError).message).toBe("403 サーバーがこの要求を断りました。直し方: add this host name to api.allowed_hosts.");
   });
 
   it("keeps the existing text for other errors", () => {

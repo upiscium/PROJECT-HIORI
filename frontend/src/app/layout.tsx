@@ -1,39 +1,23 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { QueryProvider } from "@/components/query-provider";
+import { Views } from "@/components/views";
 import "./globals.css";
 import "@/components/ui/styles.css";
 
 export const metadata: Metadata = {
-  title: "PROJECT-HIORI",
-  description: "Subjective AI runtime interface",
+  title: "HIORI",
+  description: "灯織（HIORI）の画面",
 };
-
-const navItems = [
-  ["Chat", "/chat"],
-  ["Debug", "/debug"],
-  ["Memory", "/memory"],
-  ["Sleep", "/sleep"],
-  ["Adapters", "/adapters"],
-  ["Evaluations", "/evaluations"],
-];
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="ja">
       <body>
         <QueryProvider>
-          <div className="app-shell">
-            <aside className="sidebar">
-              <div className="brand">PROJECT-HIORI</div>
-              <nav className="nav" aria-label="Primary navigation">
-                {navItems.map(([label, href]) => (
-                  <Link key={href} href={href}>{label}</Link>
-                ))}
-              </nav>
-            </aside>
-            <main className="main">{children}</main>
+          <div className="app">
+            <header className="rail"><h1>HIORI</h1><Views /></header>
+            <main>{children}</main>
           </div>
         </QueryProvider>
       </body>

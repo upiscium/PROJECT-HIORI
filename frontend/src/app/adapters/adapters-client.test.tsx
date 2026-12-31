@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,14 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
+const TYPED = /確認のため、番号/;
+
+/** Press a step's button and return the question it opens. */
+async function ask(label: string) {
+  fireEvent.click(await screen.findByRole("button", { name: label }));
+  return within(screen.getByRole("group", { name: `${label}の確認` }));
+}
+
 describe("Adapters page", () => {
   it("accepts a PASS evaluation record by name with the typed revision, and offers no accept for a FAIL record", async () => {
     serve("candidate", [
@@ -47,10 +55,10 @@ describe("Adapters page", () => {
       { record: `${ID}.eval-bbbbbbbbbbbbbbbb.json`, overall: "FAIL", verdicts: { capability: "FAIL" }, record_sha256: "y", base_model_revision: REVISION },
     ]);
     renderPage();
-    const accept = await screen.findAllByRole("button", { name: "Accept this record" });
+    const accept = await screen.findAllByRole("button", { name: "記録を受け入れる" });
     expect(accept).toHaveLength(2);
     expect(accept[1]).toBeDisabled(); // a FAIL record cannot even be offered (the server refuses it as well)
-    fireEvent.change(screen.getByPlaceholderText("40-hex revision"), { target: { value: REVISION } });
+    fireEvent.change(screen.getByLabelText(/^版/), { target: { value: REVISION } });
     fireEvent.click(accept[0]);
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]).toEqual(["/accept-evaluation", { revision: REVISION, record: `${ID}.eval-aaaaaaaaaaaaaaaa.json` }]);
@@ -59,11 +67,13 @@ describe("Adapters page", () => {
   it("approves only after the adapter id is typed, and sends the typed text as the confirmation", async () => {
     serve("trial_active");
     renderPage();
-    const approve = await screen.findByRole("button", { name: "Approve" });
+    const box = await ask("承認");
+    expect(posts()).toEqual([]); // the first press only asks
+    const approve = box.getByRole("button", { name: "承認" });
     expect(approve).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText(ID), { target: { value: "other" } });
+    fireEvent.change(box.getByLabelText(TYPED), { target: { value: "other" } });
     expect(approve).toBeDisabled();
-    fireEvent.change(screen.getByPlaceholderText(ID), { target: { value: ID } });
+    fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
     expect(approve).toBeEnabled();
     fireEvent.click(approve);
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -73,32 +83,36 @@ describe("Adapters page", () => {
   it("activates an approved adapter after confirmation, and rolls an active one back only with a reason", async () => {
     serve("approved");
     const first = renderPage();
-    fireEvent.change(await screen.findByPlaceholderText(ID), { target: { value: ID } });
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    const activate = await ask("有効にする");
+    expect(activate.getByRole("button", { name: "有効にする" })).toBeDisabled();
+    fireEvent.change(activate.getByLabelText(TYPED), { target: { value: ID } });
+    fireEvent.click(activate.getByRole("button", { name: "有効にする" }));
     await waitFor(() => expect(posts()).toEqual([["/activate", { confirm: ID }]]));
     first.unmount();
 
     fetchMock.mockReset();
     serve("active");
     renderPage();
-    fireEvent.change(await screen.findByPlaceholderText(ID), { target: { value: ID } });
-    const rollback = screen.getByRole("button", { name: "Roll back" });
+    const box = await ask("取り下げる");
+    fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
+    const rollback = box.getByRole("button", { name: "取り下げる" });
     expect(rollback).toBeDisabled(); // no reason yet
-    fireEvent.change(screen.getByLabelText("Reason for rolling back"), { target: { value: " too chatty " } });
+    fireEvent.change(box.getByLabelText("取り下げる理由"), { target: { value: " too chatty " } });
     fireEvent.click(rollback);
     await waitFor(() => expect(posts()).toEqual([["/rollback", { confirm: ID, reason: "too chatty" }]]));
   });
 
   it("asks before rejecting, and rejects only when the Human agrees", async () => {
     serve("approved");
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderPage();
-    const reject = await screen.findByRole("button", { name: "Reject" });
-    fireEvent.click(reject);
+    const first = await ask("却下");
+    fireEvent.click(first.getByRole("button", { name: "やめる" }));
+    expect(screen.queryByRole("group", { name: "却下の確認" })).toBeNull();
     expect(posts()).toEqual([]);
-    fireEvent.click(reject);
+    const second = await ask("却下");
+    expect(posts()).toEqual([]);
+    fireEvent.click(second.getByRole("button", { name: "却下" }));
     await waitFor(() => expect(posts()).toEqual([["/reject", {}]]));
-    expect(confirmSpy).toHaveBeenCalledTimes(2);
   });
 
   it("shows a refusal with the adapter it belongs to", async () => {
@@ -110,31 +124,44 @@ describe("Adapters page", () => {
       throw new Error(`unexpected ${path}`);
     });
     renderPage();
-    fireEvent.change(await screen.findByPlaceholderText(ID), { target: { value: ID } });
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const box = await ask("承認");
+    fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
+    fireEvent.click(box.getByRole("button", { name: "承認" }));
     expect(await screen.findByText(new RegExp(`${ID}: .*EVIDENCE_CHANGED`))).toBeInTheDocument();
   });
 
   it("trims the typed revision, and a typed confirmation does not survive a move to the next stage", async () => {
     serve("trial_active");
     const first = renderPage();
-    fireEvent.change(await screen.findByPlaceholderText("40-hex revision"), { target: { value: `  ${REVISION}  ` } });
-    expect((screen.getByPlaceholderText("40-hex revision") as HTMLInputElement).value).toBe(REVISION);
-    fireEvent.change(screen.getByPlaceholderText(ID), { target: { value: ID } });
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.change(await screen.findByLabelText(/^版/), { target: { value: `  ${REVISION}  ` } });
+    expect((screen.getByLabelText(/^版/) as HTMLInputElement).value).toBe(REVISION);
+    const box = await ask("承認");
+    fireEvent.change(box.getByLabelText(TYPED), { target: { value: ID } });
+    fireEvent.click(box.getByRole("button", { name: "承認" }));
     await waitFor(() => expect(posts()).toEqual([["/approve", { revision: REVISION, confirm: ID }]]));
     first.unmount();
     fetchMock.mockReset();
     serve("approved");
     renderPage();
-    expect(await screen.findByRole("button", { name: "Activate" })).toBeDisabled(); // a fresh row starts with nothing typed
+    expect((await ask("有効にする")).getByRole("button", { name: "有効にする" })).toBeDisabled(); // a fresh row starts with nothing typed
   });
 
   it("tells the Human that evaluating is done with the CLI and has no evaluate button", async () => {
     serve("candidate");
     renderPage();
-    expect(await screen.findByText(/No evaluation record yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/評価の記録がまだありません/)).toBeInTheDocument();
     expect(screen.getByText(/adapter_cli evaluate/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /evaluate/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /evaluate|評価/i })).toBeNull();
+  });
+
+  it("does not call the list empty while it loads or after it failed", async () => {
+    let answer: (value: unknown) => void = () => {};
+    fetchMock.mockReturnValue(new Promise((r) => { answer = r; }));
+    renderPage();
+    expect(screen.getByRole("status", { name: "一覧を読み込んでいます" })).toBeInTheDocument();
+    expect(screen.queryByText("ありません")).toBeNull();
+    answer({ ok: false, status: 503, statusText: "x", text: async () => "down" });
+    expect(await screen.findByText("一覧を読み込めませんでした")).toBeInTheDocument();
+    expect(screen.queryByText("ありません")).toBeNull();
   });
 });

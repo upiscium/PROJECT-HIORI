@@ -50,7 +50,7 @@ export type RetrievedMemory = {
 
 export type DebugChatResponse = ChatResponse & {
   hidden_thought: string;
-  loss: number;
+  loss: number | null;
   prompt: string;
   retrieved_memory: RetrievedMemory;
   generation_params: { max_new_tokens: number; temperature: number; top_p: number; do_sample: boolean };
@@ -130,7 +130,7 @@ export function describeApiError(status: number, statusText: string, detail: str
     if (body !== null && typeof body === "object") {
       const { status: kind, hint } = body as { status?: unknown; hint?: unknown };
       if (kind === "refused" && typeof hint === "string" && hint !== "") {
-        return `${status} The API refused this request. To fix: ${hint}.`;
+        return `${status} サーバーがこの要求を断りました。直し方: ${hint}.`;
       }
     }
   } catch {
