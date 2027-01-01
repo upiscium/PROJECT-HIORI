@@ -1,0 +1,8 @@
+/* 本物の夜空。星は sky.js が置き、明るい星だけがゆっくり点滅する */
+html { background: #060405; }
+body { isolation: isolate; } /* bodyには背景を付けない。付けると空が隠れる */
+.sky { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.sky canvas { display: block; }
+.sky i { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, currentColor 45%, transparent); animation: twinkle 5s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .sky i { animation: none; } }
