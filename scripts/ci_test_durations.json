@@ -199,6 +199,7 @@
  "tests/test_r20_ip22d_kill.py": 287.3,
  "tests/test_r20_ip23a_config_caps.py": 1.5,
  "tests/test_r20_ip23a_launch.py": 17.0,
+ "tests/test_read_aloud.py": 14.0,
  "tests/test_read_file.py": 10.0,
  "tests/test_read_url.py": 35.0,
  "tests/test_response_postprocessor.py": 1.0,

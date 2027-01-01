@@ -9,6 +9,7 @@ import {
   type ChatResponse,
   type ChatSession,
   type CommandKind,
+  type Voice,
   type CommandStatus,
 } from "@/lib/api";
 import {
@@ -28,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
 import { Alert, Wait } from "@/components/ui/notice";
 import { plainReply } from "@/lib/plain-reply";
-import { useReadAloud, type ReadAloud } from "@/lib/read-aloud";
+import { useChosenVoice, useReadAloud, voiceLabel, type ReadAloud } from "@/lib/read-aloud";
 import { PageTop } from "@/components/page-top";
 import { failure, type Failure } from "@/lib/failure";
 import { formatNumber } from "@/lib/format";
@@ -146,8 +147,11 @@ export function ChatClient() {
   const lostRef = useRef<{ message: string; data?: string; sessionId: string | null; requestId: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [resuming, setResuming] = useState<PendingTurn | null>(null);
-  const aloud = useReadAloud();
   const queryClient = useQueryClient();
+  // Off, or an older server: only the device's voice, and nothing to choose.
+  const tsumgi = useQuery({ queryKey: ["voices"], queryFn: api.voices, retry: false, staleTime: 60_000 });
+  const [chosen, choose] = useChosenVoice();
+  const aloud = useReadAloud(tsumgi.data?.enabled ? chosen : null);
   const sessions = useQuery({ queryKey: ["chat-sessions"], queryFn: api.chatSessions });
   // No types: the server does not take files (or is older than they are), and the screen does not offer it.
   const fileTypes = useQuery({ queryKey: ["file-types"], queryFn: api.fileTypes, retry: false, staleTime: Infinity });
@@ -495,6 +499,8 @@ export function ChatClient() {
         </dl>
       ) : null}
 
+      {tsumgi.data?.enabled ? <VoicePicker voices={tsumgi.data.voices} chosen={chosen} device={aloud.device} choose={choose} /> : null}
+
       <div className="talk" role="log" aria-label="会話の内容">
         {opening ? <Wait>読み込み中</Wait> : null}
         {history.map((turn, index) =>
@@ -607,8 +613,23 @@ export function ChatClient() {
   );
 }
 
+function VoicePicker({ voices, chosen, device, choose }: { voices: Voice[]; chosen: Voice | null; device: boolean; choose: (voice: Voice | null) => void }) {
+  const same = (one: Voice) => one.model === chosen?.model && one.name === chosen.name;
+  // The chosen one stays in the list while TSUMGI does not answer.
+  const all = chosen && !voices.some(same) ? [...voices, chosen] : voices;
+  return (
+    <label className="voice">
+      声
+      <select className="field" value={all.findIndex(same)} onChange={(event) => choose(all[Number(event.target.value)] ?? null)}>
+        <option value={-1}>{device ? "端末の声" : "端末の声（なし）"}</option>
+        {all.map((voice, index) => <option key={`${voice.model}/${voice.name}`} value={index}>{voiceLabel(voice, all)}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function ReadButton({ aloud, turn, text }: { aloud: ReadAloud; turn: number; text: string }) {
-  const { ready, reading, failed, start, stop } = aloud;
+  const { ready, reading, waiting, failed, changed, start, stop } = aloud;
   // The reply leaves the screen (another chat, a new one): its voice stops with it.
   useEffect(() => () => stop(turn), [stop, turn, text]);
   if (!ready) return null;
@@ -617,7 +638,9 @@ function ReadButton({ aloud, turn, text }: { aloud: ReadAloud; turn: number; tex
     <>
       {/* aria-live: the changed word must not be read out over the voice. */}
       <Button type="button" className="say" aria-live="off" onClick={() => (on ? stop() : start(turn, text))}>{on ? "止める" : "読み上げ"}</Button>
+      {on && waiting ? <span className="muted">声を用意しています</span> : null}
       {failed === turn ? <span className="muted">読み上げられませんでした</span> : null}
+      {changed === turn ? <span className="muted">TSUMGIが使えないため、端末の声です</span> : null}
     </>
   );
 }

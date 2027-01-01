@@ -8,6 +8,10 @@ export type Attachment = { type: string; url?: string; name?: string; content_ty
 export type FileRead = { shown: number; total: number };
 export type FileTypes = { types: string[]; max_bytes: number };
 
+/** A voice of TSUMGI. ``credit``: who must be named when it is used. */
+export type Voice = { model: string; name: string; credit: string | null };
+export type Voices = { enabled: boolean; voices: Voice[] };
+
 // chat_session_id names a display-only transcript session; it never selects a Context.
 export type ChatRequest = { message: string; attachments?: Attachment[]; debug?: boolean; chat_session_id?: string };
 export type ChatSession = { session_id: string; title: string; created_at: string; updated_at: string };
@@ -164,12 +168,20 @@ async function requestUrl<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+async function sound(url: string, body: unknown, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!response.ok) throw new ApiError(response.status, `${response.status}`, serverDetail(await response.text()));
+  return response.blob();
+}
+
 export const api = {
   chat: (body: ChatRequest) => request<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify(body) }),
   submitChatTurn: (body: ChatRequest & { request_id: string }) => request<ChatTurnResponse>("/api/chat/turns", { method: "POST", body: JSON.stringify(body) }),
   chatTurn: (requestId: string) => request<ChatTurnResponse>(`/api/chat/turns/${encodeURIComponent(requestId)}`),
   cancelChatTurn: (requestId: string) => request<ChatTurnResponse>(`/api/chat/turns/${encodeURIComponent(requestId)}/cancel`, { method: "POST" }),
   fileTypes: () => request<FileTypes>("/api/chat/file-types"),
+  voices: () => request<Voices>("/api/speech/voices"),
+  speech: (body: { model: string; voice: string; text: string }, signal: AbortSignal) => sound(`${API_BASE_URL}/api/speech`, body, signal),
   chatSessions: () => request<{ sessions: ChatSession[] }>("/api/chat/sessions"),
   createChatSession: () => request<ChatSession>("/api/chat/sessions", { method: "POST", body: JSON.stringify({}) }),
   chatSession: (sessionId: string) => request<ChatSessionDetail>(`/api/chat/sessions/${encodeURIComponent(sessionId)}`),
