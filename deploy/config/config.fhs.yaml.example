@@ -160,6 +160,13 @@ read_file:
   max_chars: 4000      # only the beginning of a longer file is read, and the screen says so
   keep_turns: 3        # as read_url; a new file or address ends the last one
   keep_minutes: 30
+# Voices of TSUMGI for reading a reply aloud, beside the voice of the device.  OFF by default.  The sentences go to ``url`` only
+# when such a voice was chosen on the screen and the button is pressed; nothing is stored.
+read_aloud:
+  enabled: false
+  url: null            # http(s)://host[:port] of TSUMGI
+  token_file: null     # a file with its key, if it asks for one; readable only by its owner (chmod 600)
+  timeout_seconds: 20  # for one piece; then the device's voice goes on
 memory_index:
   # A separate similarity index for retrieving memories.  OFF by default; rebuildable; reads the local model cache only.
   enabled: false

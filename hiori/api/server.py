@@ -28,6 +28,7 @@ from hiori.api.routes import (
     memory,
     r16,
     sleep,
+    speech,
     training,
     values,
 )
@@ -1953,6 +1954,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(debug.router)
     app.include_router(memory.router)
     app.include_router(sleep.router)
+    app.include_router(speech.router)
     app.include_router(training.router)
     app.include_router(adapters.router)
     app.include_router(values.router)

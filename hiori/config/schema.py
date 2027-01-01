@@ -760,6 +760,34 @@ class ReadFileSettings(StrictBaseModel):
     keep_minutes: StrictInt = Field(default=30, ge=1, le=1440)
 
 
+class ReadAloudSettings(StrictBaseModel):
+    """Voices of TSUMGI for reading a reply aloud on the WebUI, beside the voice of the device.
+
+    OFF by default: the screen then knows only the device's voice.  With it on, the sentences of a reply go to ``url`` when the
+    owner has chosen one of its voices and presses the button; nothing is stored.  ``token_file`` holds the key, if TSUMGI asks
+    for one; only its owner may be able to read it."""
+
+    enabled: StrictBool = False
+    url: str | None = None
+    token_file: Path | None = None
+    timeout_seconds: float = Field(default=20.0, ge=1, le=120)
+
+    @model_validator(mode="after")
+    def _validate_url(self) -> "ReadAloudSettings":
+        if self.url is None:
+            if self.enabled:
+                raise ValueError("read_aloud.enabled requires read_aloud.url")
+            return self
+        try:
+            parts = urlsplit(self.url)
+            usable = parts.scheme in ("http", "https") and parts.hostname and parts.port != 0
+        except ValueError:
+            usable = False
+        if not usable or parts.username is not None or parts.query or parts.fragment or not self.url.isprintable() or " " in self.url:
+            raise ValueError("read_aloud.url must be http(s)://host[:port][/path], without a user or a key")
+        return self
+
+
 class StateWALSettings(StrictBaseModel):
     directory: Path = Path(".suzka/private/state_wal")
 
@@ -945,6 +973,7 @@ class Settings(StrictBaseModel):
     memory_index: MemoryIndexSettings = Field(default_factory=MemoryIndexSettings)
     read_url: ReadUrlSettings = Field(default_factory=ReadUrlSettings)
     read_file: ReadFileSettings = Field(default_factory=ReadFileSettings)
+    read_aloud: ReadAloudSettings = Field(default_factory=ReadAloudSettings)
     conversation_trace: ConversationTraceSettings = Field(
         default_factory=ConversationTraceSettings
     )

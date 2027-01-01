@@ -89,6 +89,10 @@ main { padding-bottom: 40px; }
 .mood dt { color: var(--muted); font-size: 14px; }
 .mood dd { font: 600 18px/1.3 var(--digits); }
 
+/* Which voice reads a reply aloud. */
+.voice { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 10px 0 0 auto; padding-inline-start: 10px; background: var(--sky); color: var(--muted); font-size: 14px; }
+.voice .field { min-width: 0; min-height: 44px; color: var(--text); font: 16px var(--sans); }
+
 /* The conversation: no decoration and no stars where one reads. */
 .talk { display: grid; gap: 22px; margin-top: 12px; padding: 24px 22px 28px; background: var(--panel); border: 1px solid var(--line); border-bottom: 0; }
 .chat-bubble { justify-self: start; max-width: min(80%, 42rem); line-height: 1.85; }
