@@ -151,7 +151,7 @@ export function ChatClient() {
   const sessions = useQuery({ queryKey: ["chat-sessions"], queryFn: api.chatSessions });
   // No types: the server does not take files (or is older than they are), and the screen does not offer it.
   const fileTypes = useQuery({ queryKey: ["file-types"], queryFn: api.fileTypes, retry: false, staleTime: Infinity });
-  const takes = fileTypes.data?.types?.length ? fileTypes.data : null;
+  const takes = Object.keys(fileTypes.data?.types ?? {}).length ? fileTypes.data! : null;
 
   const selectSession = (id: string | null) => {
     sessionRef.current = id;
@@ -591,7 +591,7 @@ export function ChatClient() {
               type="file"
               hidden
               aria-label="渡すファイル"
-              accept={[...takes.types, "text/plain", "text/markdown"].join(",")}
+              accept={[...Object.keys(takes.types), "text/plain", "text/markdown"].join(",")}
               onChange={(event) => {
                 pick(event.target.files?.[0]);
                 event.target.value = ""; // the same file can be picked again

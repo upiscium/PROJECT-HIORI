@@ -32,7 +32,8 @@ from hiori.api.schemas.chat import (
     ModelSchema,
 )
 from hiori.attached_file.quote import marked
-from hiori.attached_file.read import MAX_BYTES, TYPES, FileText, Reason, read_file
+from hiori.attached_file.read import FileText, Reason
+from hiori.attached_file.take import take_file, taken
 from hiori.chat_log import ChatLogStore, ChatLogUnavailable, ChatSession, ChatSessionNotFound
 from hiori.r16.driver import R16Driver
 from hiori.runtime import (
@@ -137,7 +138,7 @@ def command_status(ticket_id: str, http: Request) -> CommandTicketStatusResponse
 def file_types(http: Request) -> FileTypesResponse:
     """What the screen may offer to send with a message."""
 
-    return FileTypesResponse(types=list(TYPES) if _reads_files(http) else [], max_bytes=MAX_BYTES)
+    return FileTypesResponse(types=taken() if _reads_files(http) else {})
 
 
 @router.get("/chat/sessions", response_model=ChatSessionListResponse)
@@ -269,20 +270,25 @@ def given_file(request: ChatRequest, http: Request) -> GivenFile | None:
     [first, *more] = request.attachments
     if more or first.type != "file" or first.data is None:
         raise HTTPException(status_code=422, detail="FILE_ONE_ONLY")
-    if len(first.data) > MAX_BYTES * 4 // 3 + 4:
+    if len(first.data) > max(taken().values()) * 4 // 3 + 4:
         raise HTTPException(status_code=422, detail=Reason.TOO_LARGE.value)
     try:
         data = base64.b64decode(first.data, validate=True)
     except (binascii.Error, ValueError):
         raise HTTPException(status_code=422, detail="FILE_BAD_DATA") from None
-    file = read_file(first.name or "", data, http.app.state.settings.read_file.max_chars)
+    file = take_file(first.name or "", data, http.app.state.settings.read_file.max_chars)
     if isinstance(file, Reason):
         raise HTTPException(status_code=422, detail=file.value)
     return GivenFile(file, hashlib.sha256(data).hexdigest())
 
 
 def file_read_schema(result: ChatResult) -> FileReadSchema | None:
-    return None if result.file_read is None else FileReadSchema(shown=result.file_read.shown, total=result.file_read.total)
+    read = result.file_read
+    if read is None:
+        return None
+    return FileReadSchema(
+        shown=read.shown, total=read.total, cut=read.cut, unit="pages" if read.pages else "chars", no_text=read.no_text
+    )
 
 
 def reject_unsupported_attachments(request: ChatRequest) -> None:

@@ -7,10 +7,11 @@ const MARK = "［ファイル 1つ］";
 export const withMark = (message: string): string => `${MARK}\n${message}`;
 
 /** Why this file cannot be sent, or null. What only its contents tell (an unknown encoding), the server says. */
-export function fileProblem(file: File, { types, max_bytes }: FileTypes): string | null {
-  if (!types.some((type) => file.name.toLowerCase().endsWith(type))) return `選べるのは ${types.join(" と ")} です`;
+export function fileProblem(file: File, { types }: FileTypes): string | null {
+  const most = Object.entries(types).find(([type]) => file.name.toLowerCase().endsWith(type))?.[1];
+  if (most === undefined) return `選べるのは ${Object.keys(types).join("、")} です`;
   if (file.size === 0) return "ファイルが空です";
-  if (file.size > max_bytes) return `ファイルが大きすぎます（${Math.floor(max_bytes / 1_000_000)} MBまで）`;
+  if (file.size > most) return `ファイルが大きすぎます（${Math.floor(most / 1_000_000)} MBまで）`;
   return null;
 }
 
@@ -25,7 +26,15 @@ export function asAttachment(file: File): Promise<Attachment> {
 
 /** Said under a reply that did not see the whole file. */
 export function partRead(read: FileRead | null | undefined): string | null {
-  if (!read || read.shown >= read.total) return null;
+  if (!read) return null;
   if (read.shown === 0) return "ファイルを読めませんでした";
+  if (read.unit === "pages") {
+    const said = [
+      read.cut ? `PDFの${read.total}ページのうち、${read.shown}ページ目の途中まで読みました` : null,
+      read.no_text ? `${read.no_text}ページは文字がなく、読めていません` : null,
+    ].filter(Boolean);
+    return said.length ? said.join("。") : null;
+  }
+  if (!read.cut) return null;
   return `ファイルの${read.total.toLocaleString("ja-JP")}字のうち、最初の${read.shown.toLocaleString("ja-JP")}字を読みました`;
 }
