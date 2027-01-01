@@ -451,6 +451,7 @@ def test_cp7_registered_http_get_routes_match_source_audited_inventory(
             # Exposure is the same as POST /api/chat: any client that can chat
             # can list, read and delete past conversations (Human decision
             # 2026-11-16, #416 review P2-2).
+            "/api/chat/file-types",  # fixed names and a number; no state is read
             "/api/chat/sessions",
             "/api/chat/sessions/{session_id}",
             # R23 (#546): a durable chat turn's state, and the reply of a COMPLETED one read by its committed episode id

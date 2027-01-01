@@ -747,6 +747,19 @@ class ReadUrlSettings(StrictBaseModel):
     keep_minutes: StrictInt = Field(default=30, ge=1, le=1440)
 
 
+class ReadFileSettings(StrictBaseModel):
+    """Read the text file that the owner gives with a message on the WebUI, for that reply and ``keep_turns`` more.
+
+    OFF by default: a file is refused, as before.  One file a message (``.md``, ``.txt``); never for a guest.  The file is not
+    stored anywhere, only the mark that there was one; it stays in memory as ``read_url`` keeps a page, and the two share the one
+    place: a new file or address ends the last one."""
+
+    enabled: StrictBool = False
+    max_chars: StrictInt = Field(default=4000, ge=500, le=20_000)
+    keep_turns: StrictInt = Field(default=3, ge=0, le=10)
+    keep_minutes: StrictInt = Field(default=30, ge=1, le=1440)
+
+
 class StateWALSettings(StrictBaseModel):
     directory: Path = Path(".suzka/private/state_wal")
 
@@ -931,6 +944,7 @@ class Settings(StrictBaseModel):
     recall_ledger: RecallLedgerSettings = Field(default_factory=RecallLedgerSettings)
     memory_index: MemoryIndexSettings = Field(default_factory=MemoryIndexSettings)
     read_url: ReadUrlSettings = Field(default_factory=ReadUrlSettings)
+    read_file: ReadFileSettings = Field(default_factory=ReadFileSettings)
     conversation_trace: ConversationTraceSettings = Field(
         default_factory=ConversationTraceSettings
     )
@@ -983,6 +997,8 @@ class Settings(StrictBaseModel):
         if composition.mode == "legacy":
             if self.read_url.enabled:
                 raise ValueError("read_url.enabled requires a chat mode of prompt_composition.mode")
+            if self.read_file.enabled:
+                raise ValueError("read_file.enabled requires a chat mode of prompt_composition.mode")
             return self
         trace = self.conversation_trace
         if not trace.enabled:

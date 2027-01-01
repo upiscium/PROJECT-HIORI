@@ -6,7 +6,6 @@ import {
   ApiError,
   api,
   type ChatLogTurn,
-  type ChatRequest,
   type ChatResponse,
   type ChatSession,
   type CommandKind,
@@ -33,6 +32,9 @@ import { useReadAloud, type ReadAloud } from "@/lib/read-aloud";
 import { PageTop } from "@/components/page-top";
 import { failure, type Failure } from "@/lib/failure";
 import { formatNumber } from "@/lib/format";
+import { asAttachment, fileProblem, partRead, withMark } from "@/lib/given-file";
+
+type Sent = { message: string; file: File | null };
 
 type ChatTurn =
   | { role: "user" | "assistant"; content: string; result?: ChatResponse; turnId?: number; failed?: Failure; cancelled?: boolean }
@@ -115,6 +117,10 @@ export function ChatClient() {
   const [history, setHistory] = useState<ChatTurn[]>([]);
   // The composer text that was just sent, so a failed send can put it back.
   const sentDraft = useRef<string | null>(null);
+  // One file for the next message, and why the last one picked was not taken.
+  const [file, setFile] = useState<File | null>(null);
+  const [fileNote, setFileNote] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLInputElement | null>(null);
   const nextTurnId = useRef(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
   // The mutation reads the session through a ref so review buttons on an
@@ -137,12 +143,15 @@ export function ChatClient() {
   const [activeRequest, setActiveRequest] = useState<string | null>(null);
   // After a dropped connection the turn may still be running on the server: sending the same message again reuses its id, so
   // it is never run twice (the server returns the turn it already has).
-  const lostRef = useRef<{ message: string; sessionId: string | null; requestId: string } | null>(null);
+  const lostRef = useRef<{ message: string; data?: string; sessionId: string | null; requestId: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [resuming, setResuming] = useState<PendingTurn | null>(null);
   const aloud = useReadAloud();
   const queryClient = useQueryClient();
   const sessions = useQuery({ queryKey: ["chat-sessions"], queryFn: api.chatSessions });
+  // No types: the server does not take files (or is older than they are), and the screen does not offer it.
+  const fileTypes = useQuery({ queryKey: ["file-types"], queryFn: api.fileTypes, retry: false, staleTime: Infinity });
+  const takes = fileTypes.data?.types?.length ? fileTypes.data : null;
 
   const selectSession = (id: string | null) => {
     sessionRef.current = id;
@@ -242,7 +251,7 @@ export function ChatClient() {
           const reloaded = pending.session_id && here ? await openSession(pending.session_id) : false;
           if (cancelled) return;
           if (!reloaded && here && reply) {
-            setHistory((current) => [...current, { role: "user", content: pending.message }, { role: "assistant", content: reply.response, result: reply }]);
+            setHistory((current) => [...current, { role: "user", content: pending.file ? withMark(pending.message) : pending.message }, { role: "assistant", content: reply.response, result: reply }]);
           } else if (!reply && here) {
             setLoadError({ title: "前の文の返事を読み出せませんでした" });
           }
@@ -252,6 +261,7 @@ export function ChatClient() {
           writePending(null);
           setLoadError(turn === null ? { title: "前の文がサーバーに残っていません" } : turn.state === "CANCELLED" ? { title: "前の文は取り消されました" } : replyFailure("前の文の返事を作れませんでした", turn.reason));
           setMessage((draft) => draft || pending.message);
+          if (pending.file) setFileNote("ファイルを選び直してください");
         }
       } catch (error) {
         if (!cancelled) setLoadError({ ...failure("前の文の返事を受け取れませんでした", error), reload: true });
@@ -280,7 +290,9 @@ export function ChatClient() {
   };
 
   const mutation = useMutation({
-    mutationFn: async (body: ChatRequest) => {
+    mutationFn: async ({ message: text, file: given }: Sent) => {
+      const body = { message: text, attachments: given ? [await asAttachment(given)] : [], debug: false };
+      const data = body.attachments[0]?.data;
       let id = sessionRef.current;
       let unsaved = false;
       if (!id) {
@@ -302,18 +314,18 @@ export function ChatClient() {
         if (durableTurns()) {
           // The server keeps this turn under our own id: closing or reloading the page does not lose the reply.
           const lost = lostRef.current;
-          const requestId = lost && lost.message === body.message && lost.sessionId === id ? lost.requestId : newRequestId();
+          const requestId = lost && lost.message === body.message && lost.data === data && lost.sessionId === id ? lost.requestId : newRequestId();
           lostRef.current = null;
           requestRef.current = requestId;
           setActiveRequest(requestId);
-          writePending({ request_id: requestId, message: body.message, session_id: id });
+          writePending({ request_id: requestId, message: body.message, session_id: id, ...(given ? { file: true } : {}) });
           abortRef.current = new AbortController();
           try {
             result = await sendTurn(full, requestId, abortRef.current.signal);
           } catch (error) {
             // Not a refusal and not a settled failure: the connection dropped, the turn may be alive on the server.
             if (!(error instanceof TurnEnded || error instanceof TurnLost || error instanceof ApiError)) {
-              lostRef.current = { message: body.message, sessionId: id, requestId };
+              lostRef.current = { message: body.message, data, sessionId: id, requestId };
             }
             throw error;
           }
@@ -340,7 +352,7 @@ export function ChatClient() {
       setOpening(false);
       setMoved((count) => count + 1);
       const turnId = ++nextTurnId.current;
-      setHistory((current) => [...current, { role: "user", content: variables.message, turnId }]);
+      setHistory((current) => [...current, { role: "user", content: variables.file ? withMark(variables.message) : variables.message, turnId }]);
       return { turnId };
     },
     onError: (error, variables, context) => {
@@ -358,6 +370,7 @@ export function ChatClient() {
       }
       if (sentDraft.current === variables.message) {
         setMessage((draft) => draft || variables.message);
+        setFile((picked) => picked ?? variables.file);
       }
     },
     onSettled: () => {
@@ -392,12 +405,20 @@ export function ChatClient() {
   // the server restarted, so earlier turns can no longer be reviewed.
   const incarnation = latest?.incarnation ?? null;
 
-  const send = (text: string) => mutation.mutate({ message: text, attachments: [], debug: false });
+  const send = (text: string, given: File | null = null) => mutation.mutate({ message: text, file: given });
+  const pick = (picked: File | undefined) => {
+    if (!picked || !takes) return;
+    const problem = fileProblem(picked, takes);
+    setFileNote(problem);
+    if (!problem) setFile(picked);
+  };
   const submitDraft = () => {
     if (!message.trim() || mutation.isPending || resuming) return;
     sentDraft.current = message;
-    send(message);
+    send(message, file);
     setMessage("");
+    setFile(null);
+    setFileNote(null);
   };
 
   const chats = sessions.data?.sessions ?? [];
@@ -493,6 +514,9 @@ export function ChatClient() {
                 {turn.role === "assistant" && turn.result?.transcript_saved === false ? (
                   <span className="muted">会話の記録に残せませんでした</span>
                 ) : null}
+                {turn.role === "assistant" && partRead(turn.result?.file_read) ? (
+                  <p className="muted">{partRead(turn.result?.file_read)}</p>
+                ) : null}
                 {turn.role === "assistant" ? (
                   <div className="row">
                     <ReadButton aloud={aloud} turn={index} text={plainReply(turn.content)} />
@@ -514,7 +538,7 @@ export function ChatClient() {
         {resuming ? (
           <div className="chat-bubble user" role="status" aria-label="前の文の返事を取り直しています">
             <span className="spoken">あなた</span>
-            <p>{resuming.message}</p>
+            <p>{resuming.file ? withMark(resuming.message) : resuming.message}</p>
           </div>
         ) : null}
         {waiting ? (
@@ -533,6 +557,17 @@ export function ChatClient() {
           submitDraft();
         }}
       >
+        {file || fileNote ? (
+          <div className="given">
+            {file ? (
+              <>
+                <b>{file.name}</b>
+                <button type="button" className="del" aria-label={`「${file.name}」を外す`} onClick={() => { setFile(null); composerRef.current?.focus(); }}>×</button>
+              </>
+            ) : null}
+            {fileNote ? <span role="alert">{fileNote}</span> : null}
+          </div>
+        ) : null}
         <Textarea
           ref={composerRef}
           rows={2}
@@ -549,6 +584,22 @@ export function ChatClient() {
           aria-label="灯織への文"
           placeholder={keyHint}
         />
+        {takes ? (
+          <>
+            <input
+              ref={pickerRef}
+              type="file"
+              hidden
+              aria-label="渡すファイル"
+              accept={[...takes.types, "text/plain", "text/markdown"].join(",")}
+              onChange={(event) => {
+                pick(event.target.files?.[0]);
+                event.target.value = ""; // the same file can be picked again
+              }}
+            />
+            <Button type="button" className="give" onClick={() => pickerRef.current?.click()}>ファイル</Button>
+          </>
+        ) : null}
         <Button go disabled={waiting || !message.trim()} aria-busy={waiting} type="submit">送信</Button>
       </form>
       <div ref={endRef} className="talk-end" />

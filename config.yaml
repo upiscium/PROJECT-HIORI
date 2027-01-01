@@ -176,6 +176,14 @@ read_url:
   keep_turns: 3        # the page stays in memory (only there) for this many more turns; 0 = one reply only
   keep_minutes: 30     # and not longer than this without a turn
 
+# Read the text file (.md, .txt) that the owner gives with a message on the WebUI, for that reply and a few more; the file is
+# not stored.  Never for a guest.  OFF by default.  Needs a chat mode of prompt_composition.
+read_file:
+  enabled: false
+  max_chars: 4000      # only the beginning of a longer file is read, and the screen says so
+  keep_turns: 3        # as read_url; a new file or address ends the last one
+  keep_minutes: 30
+
 # A separate similarity index for retrieving memories (Japanese embedding model on the CPU).  OFF by default: retrieval
 # is unchanged and no model is loaded.  Rebuildable from the stored memories; the model must already be in the local
 # Hugging Face cache.  min_similarity belongs to the model.

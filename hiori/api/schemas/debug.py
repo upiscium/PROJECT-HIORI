@@ -134,10 +134,11 @@ class DebugChatResponse(ChatResponse):
     def _omit_unset_composition_fields(
         self, handler: SerializerFunctionWrapHandler
     ) -> dict[str, Any]:
-        # Legacy turns must serialise exactly as before: drop ONLY these three keys when None
+        # Legacy turns must serialise exactly as before: drop ONLY these keys when None
+        # (`file_read` never has a value here: this route takes no file)
         # (other fields such as `loss` are legitimately null and stay).
         data: dict[str, Any] = handler(self)
-        for name in ("composed_messages", "composition_report", "evidence_limit"):
+        for name in ("composed_messages", "composition_report", "evidence_limit", "file_read"):
             if data.get(name, 0) is None:
                 del data[name]
         return data

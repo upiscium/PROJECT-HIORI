@@ -3,7 +3,10 @@ const ADMIN_PROXY_BASE_URL = "/admin-proxy";
 
 export type Emotion = { valence: number; arousal: number; optimal_loss: number };
 export type ModelInfo = { model_id: string; adapter_id: string | null };
-export type Attachment = { type: string; url?: string; name?: string; content_type?: string };
+export type Attachment = { type: string; url?: string; name?: string; content_type?: string; data?: string };
+/** Characters of a file: shown to the model for this reply, and in all. */
+export type FileRead = { shown: number; total: number };
+export type FileTypes = { types: string[]; max_bytes: number };
 
 // chat_session_id names a display-only transcript session; it never selects a Context.
 export type ChatRequest = { message: string; attachments?: Attachment[]; debug?: boolean; chat_session_id?: string };
@@ -25,6 +28,7 @@ export type ChatResponse = {
   incarnation?: string | null;
   // Whether the turn reached the chat_session_id transcript; null without one.
   transcript_saved?: boolean | null;
+  file_read?: FileRead | null;
 };
 
 // R23 durable chat turns (#555): the same reply, kept by the server under the client's own request id.
@@ -41,6 +45,7 @@ export type ChatTurnResponse = {
   result_unavailable: boolean;
   command_ticket: CommandTicket | null;
   incarnation: string | null;
+  file_read?: FileRead | null;
 };
 
 export type RetrievedMemory = {
@@ -164,6 +169,7 @@ export const api = {
   submitChatTurn: (body: ChatRequest & { request_id: string }) => request<ChatTurnResponse>("/api/chat/turns", { method: "POST", body: JSON.stringify(body) }),
   chatTurn: (requestId: string) => request<ChatTurnResponse>(`/api/chat/turns/${encodeURIComponent(requestId)}`),
   cancelChatTurn: (requestId: string) => request<ChatTurnResponse>(`/api/chat/turns/${encodeURIComponent(requestId)}/cancel`, { method: "POST" }),
+  fileTypes: () => request<FileTypes>("/api/chat/file-types"),
   chatSessions: () => request<{ sessions: ChatSession[] }>("/api/chat/sessions"),
   createChatSession: () => request<ChatSession>("/api/chat/sessions", { method: "POST", body: JSON.stringify({}) }),
   chatSession: (sessionId: string) => request<ChatSessionDetail>(`/api/chat/sessions/${encodeURIComponent(sessionId)}`),

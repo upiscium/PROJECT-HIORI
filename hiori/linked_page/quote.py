@@ -11,6 +11,7 @@ import re
 import time
 from typing import Final
 
+from hiori.attached_file.read import FileText
 from hiori.linked_page.fetch import Body, Reason, Refused, fetch
 from hiori.linked_page.text import Page, read_page
 from hiori.persona.prompt_builder import PromptSection, PromptSections
@@ -157,7 +158,7 @@ def _quoted(user_text: str, page: Page, end: str) -> str:
     return f"{user_text}\n\n<page>\nAddress: {page.url}\n{title}{page.text}\n</page>\n{end}"
 
 
-def shorter(result: Page | Refused) -> Page | Refused | None:
+def shorter(result: Page | FileText | Refused) -> Page | FileText | Refused | None:
     """The next smaller thing to send when the input is too long; None when there is nothing left to leave out."""
 
     if isinstance(result, Refused):

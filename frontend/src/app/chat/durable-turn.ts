@@ -6,7 +6,7 @@ import { ApiError, api, type ChatRequest, type ChatResponse, type ChatTurnRespon
 export const durableTurns = (): boolean => process.env.NEXT_PUBLIC_CHAT_TURNS === "1";
 
 export const PENDING_STORAGE_KEY = "hiori.chat.pending";
-export type PendingTurn = { request_id: string; message: string; session_id: string | null };
+export type PendingTurn = { request_id: string; message: string; session_id: string | null; file?: boolean };
 
 // Mutable on purpose: tests shorten the waits.  `every` is the wait while the server answers: a reply shows at most that long
 // after it is kept.  `first` doubling up to `cap` is the wait after a failed request, so a server that restarts is not given up early.
@@ -45,7 +45,7 @@ export function readPending(): PendingTurn | null {
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<PendingTurn>;
     return typeof value.request_id === "string" && typeof value.message === "string"
-      ? { request_id: value.request_id, message: value.message, session_id: typeof value.session_id === "string" ? value.session_id : null }
+      ? { request_id: value.request_id, message: value.message, session_id: typeof value.session_id === "string" ? value.session_id : null, ...(value.file === true ? { file: true } : {}) }
       : null;
   } catch {
     return null;
@@ -100,6 +100,7 @@ export function asChatResponse(turn: ChatTurnResponse): ChatResponse {
     experience_id: result.experience_id,
     command_ticket: turn.command_ticket,
     incarnation: turn.incarnation,
+    file_read: turn.file_read,
   };
 }
 
