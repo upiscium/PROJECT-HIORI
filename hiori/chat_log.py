@@ -20,6 +20,8 @@ import sqlite3
 import threading
 import uuid
 
+from hiori.attached_file.quote import words_of
+
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +165,7 @@ class ChatLogStore:
             )
             connection.execute(
                 "UPDATE chat_sessions SET title = ?, updated_at = ? WHERE session_id = ?",
-                (row[0] or _title(user_text), now, session_id),
+                (row[0] or _title(words_of(user_text)), now, session_id),
             )
 
     def last_activity(self) -> str | None:

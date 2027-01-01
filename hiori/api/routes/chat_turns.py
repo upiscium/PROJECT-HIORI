@@ -23,8 +23,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from hiori.api.dependencies import open_chat_log
-from hiori.api.routes.chat import _save_exchange, _driver, reject_unsupported_attachments, review_incarnation
-from hiori.api.schemas.chat import ChatTurnRequest, ChatTurnResponse, ChatTurnResultSchema, CommandTicketSchema
+from hiori.api.routes.chat import _save_exchange, _driver, file_read_schema, given_file, review_incarnation
+from hiori.api.schemas.chat import ChatTurnRequest, ChatTurnResponse, ChatTurnResultSchema, CommandTicketSchema, FileReadSchema
+from hiori.attached_file.quote import marked
 from hiori.chat_log import ChatLogUnavailable, ChatSessionNotFound
 from hiori.runtime import (
     AgentRuntimeAdmissionBlocked,
@@ -79,6 +80,16 @@ def _tickets(http: Request) -> OrderedDict[str, Any]:
     return tickets  # type: ignore[no-any-return]
 
 
+def _file_reads(http: Request) -> OrderedDict[str, FileReadSchema]:
+    """How much of a file the turns completed in THIS process read (numbers only); bounded and locked like the tickets."""
+
+    with _TICKETS_LOCK:
+        reads = getattr(http.app.state, "chat_turn_file_reads", None)
+        if reads is None:
+            reads = http.app.state.chat_turn_file_reads = OrderedDict()
+        return reads  # type: ignore[no-any-return]
+
+
 def _read_result(http: Request, turn: ChatTurn) -> tuple[ChatTurnResultSchema | None, bool]:
     """The reply of a COMPLETED turn, read from the memory store by episode id.  ``(None, True)`` when it cannot be read."""
 
@@ -112,6 +123,7 @@ def _response(http: Request, turn: ChatTurn) -> ChatTurnResponse:
         created_at=turn.created_utc, updated_at=turn.updated_utc, result=result, result_unavailable=unavailable,
         command_ticket=None if ticket is None else CommandTicketSchema(ticket_id=ticket.ticket_id, kind=ticket.kind.value, status=ticket.status.value),
         incarnation=review_incarnation(http, driver) if driver is not None and completed_here else None,
+        file_read=_file_reads(http).get(turn.request_id),
     )
 
 
@@ -120,6 +132,13 @@ def _completion_hook(http: Request, request_id: str, message: str, chat_session_
     driver (enqueue only).  Runs once, on the runtime worker, for a turn completed in this process; failures are logged."""
 
     def hook(turn: ChatTurn, outcome: Any) -> None:
+        read = file_read_schema(outcome.value)
+        if read is not None:
+            reads = _file_reads(http)
+            with _TICKETS_LOCK:
+                reads[request_id] = read
+                while len(reads) > MAX_REMEMBERED_TICKETS:
+                    reads.popitem(last=False)
         if chat_session_id is not None:
             try:
                 _save_exchange(open_chat_log(http), chat_session_id, message, outcome.value)
@@ -140,7 +159,8 @@ def _completion_hook(http: Request, request_id: str, message: str, chat_session_
 @router.post("/chat/turns", response_model=ChatTurnResponse, status_code=202)
 def submit_turn(request: ChatTurnRequest, http: Request, response: Response) -> ChatTurnResponse:
     service = _service(http)
-    reject_unsupported_attachments(request)  # type: ignore[arg-type]
+    given = given_file(request, http)
+    message = request.message if given is None else marked(request.message)
     if request.chat_session_id is not None:  # an unknown transcript session fails BEFORE the turn is admitted
         try:
             open_chat_log(http).get_session(request.chat_session_id)
@@ -152,8 +172,10 @@ def submit_turn(request: ChatTurnRequest, http: Request, response: Response) -> 
         selectors = ChatContextSelectors(context_id=request.context_id, client_session_id=request.client_session_id,
                                          interlocutor_key=request.interlocutor_key)
         turn, started = service.submit(
-            request.request_id, request.message, selectors, scope={"chat_session_id": request.chat_session_id},
-            on_completed=_completion_hook(http, request.request_id, request.message, request.chat_session_id),
+            request.request_id, message, selectors,
+            scope={"chat_session_id": request.chat_session_id} | ({} if given is None else {"file": given.digest}),
+            on_completed=_completion_hook(http, request.request_id, message, request.chat_session_id),
+            file=None if given is None else given.file,
         )
     except ChatTurnRefusal as refusal:
         raise _refusal_to_http(refusal) from None

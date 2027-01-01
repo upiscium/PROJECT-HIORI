@@ -102,9 +102,15 @@ main { padding-bottom: 40px; }
 .talk:empty { padding: 0; border: 0; }
 /* IP-7: system notices are not the subject's speech (#370 D1 2-4). */
 .system-notice { justify-self: center; max-width: 90%; padding: 6px 14px; border: 1px dashed var(--control); color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.send { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: flex-end; padding: 12px; border: 1px solid var(--control); background: var(--panel); }
+.send { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px; border: 1px solid var(--control); background: var(--panel); }
 .send .field { flex: 1; min-height: 56px; max-height: 40vh; }
 .send .btn { min-height: 56px; min-width: 88px; }
+/* The file that goes with the next message, above the field. */
+.given { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 14px; }
+.given b { max-width: calc(100% - 56px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.given .del { width: 44px; min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 20px; }
+.given .del:hover { background: var(--hover); }
+.given [role="alert"] { color: var(--warn); }
 .talk-end { scroll-margin-bottom: 100px; }
 
 @media (max-width: 760px) {
@@ -118,4 +124,9 @@ main { padding-bottom: 40px; }
   .talk { margin-inline: -16px; padding: 20px 16px 24px; border-inline: 0; }
   .chat-bubble { max-width: 92%; }
   .send { bottom: 56px; margin-inline: -16px; border-inline: 0; }
+  /* Two buttons beside the field would leave it a few characters wide: they stand one above the other. */
+  .send:has(.give) { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: stretch; gap: 8px 10px; }
+  .send:has(.give) .field { grid-row: span 2; }
+  .send .give { min-height: 44px; padding: 0; }
+  .given { grid-column: 1 / -1; }
 }

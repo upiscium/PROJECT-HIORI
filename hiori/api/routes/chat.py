@@ -1,7 +1,10 @@
 """Chat routes."""
 
+import base64
+import binascii
+import hashlib
 import logging
-from typing import cast
+from typing import NamedTuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -24,8 +27,12 @@ from hiori.api.schemas.chat import (
     CommandTicketSchema,
     CommandTicketStatusResponse,
     EmotionSchema,
+    FileReadSchema,
+    FileTypesResponse,
     ModelSchema,
 )
+from hiori.attached_file.quote import marked
+from hiori.attached_file.read import MAX_BYTES, TYPES, FileText, Reason, read_file
 from hiori.chat_log import ChatLogStore, ChatLogUnavailable, ChatSession, ChatSessionNotFound
 from hiori.r16.driver import R16Driver
 from hiori.runtime import (
@@ -49,7 +56,8 @@ def chat(
     main_loop: HioriMainLoop = Depends(get_main_loop),
     runtime: AgentRuntime = Depends(get_agent_runtime),
 ) -> ChatResponse:
-    reject_unsupported_attachments(request)
+    given = given_file(request, http)
+    message = request.message if given is None else marked(request.message)
     # The transcript is opened only for a request that names a session, and
     # an unusable store never blocks the turn (it is display-only).
     chat_log: ChatLogStore | None = None
@@ -70,7 +78,9 @@ def chat(
         runtime,
         AgentEventType.CHAT,
         AgentEventSource.API_CHAT,
-        lambda: main_loop.chat(request.message, selectors=selectors),
+        lambda: main_loop.chat(message, selectors=selectors)
+        if given is None
+        else main_loop.chat(message, selectors=selectors, file=given.file),
     )
     result = cast(ChatResult, outcome.value)
     response = chat_response_from_result(result)
@@ -78,7 +88,7 @@ def chat(
         response = response.model_copy(
             update={
                 "transcript_saved": chat_log is not None
-                and _save_exchange(chat_log, request.chat_session_id, request.message, result)
+                and _save_exchange(chat_log, request.chat_session_id, message, result)
             }
         )
     driver = _driver(http)
@@ -87,7 +97,7 @@ def chat(
     # The one CHAT hook (#370 D0 §1): enqueue only, right before responding.
     ticket = driver.notify_chat_terminal(
         outcome,  # type: ignore[arg-type]
-        request.message,
+        message,
     )
     return response.model_copy(
         update={
@@ -121,6 +131,13 @@ def command_status(ticket_id: str, http: Request) -> CommandTicketStatusResponse
         status=view.status.value,
         reason=None if view.reason is None else view.reason.value,
     )
+
+
+@router.get("/chat/file-types", response_model=FileTypesResponse)
+def file_types(http: Request) -> FileTypesResponse:
+    """What the screen may offer to send with a message."""
+
+    return FileTypesResponse(types=list(TYPES) if _reads_files(http) else [], max_bytes=MAX_BYTES)
 
 
 @router.get("/chat/sessions", response_model=ChatSessionListResponse)
@@ -229,6 +246,45 @@ def review_incarnation(http: Request, driver: R16Driver) -> str | None:
     return driver.incarnation
 
 
+class GivenFile(NamedTuple):
+    file: FileText
+    digest: str  # of the bytes: tells a resend from another file under the same request id
+
+
+def _reads_files(http: Request) -> bool:
+    settings = getattr(http.app.state, "settings", None)
+    return settings is not None and settings.read_file.enabled
+
+
+def given_file(request: ChatRequest, http: Request) -> GivenFile | None:
+    """The file of a message (``read_file``), or None without one.  Refused before the turn is admitted, so nothing is stored.
+
+    The answer to a file that cannot be read is a code of ``Reason``; no part of the file is in it, or in a log."""
+
+    if not request.attachments or not _reads_files(http):
+        reject_unsupported_attachments(request)
+        return None
+    if request.interlocutor_key is not None:  # a guest; one named by context_id is never shown it (``_run_chat``)
+        raise HTTPException(status_code=403, detail="FILE_OWNER_ONLY")
+    [first, *more] = request.attachments
+    if more or first.type != "file" or first.data is None:
+        raise HTTPException(status_code=422, detail="FILE_ONE_ONLY")
+    if len(first.data) > MAX_BYTES * 4 // 3 + 4:
+        raise HTTPException(status_code=422, detail=Reason.TOO_LARGE.value)
+    try:
+        data = base64.b64decode(first.data, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="FILE_BAD_DATA") from None
+    file = read_file(first.name or "", data, http.app.state.settings.read_file.max_chars)
+    if isinstance(file, Reason):
+        raise HTTPException(status_code=422, detail=file.value)
+    return GivenFile(file, hashlib.sha256(data).hexdigest())
+
+
+def file_read_schema(result: ChatResult) -> FileReadSchema | None:
+    return None if result.file_read is None else FileReadSchema(shown=result.file_read.shown, total=result.file_read.total)
+
+
 def reject_unsupported_attachments(request: ChatRequest) -> None:
     if request.attachments:
         raise HTTPException(
@@ -249,4 +305,5 @@ def chat_response_from_result(result: ChatResult) -> ChatResponse:
         model=ModelSchema(model_id=result.model_id, adapter_id=result.adapter_id),
         experience_id=result.experience_id,
         truncated=result.truncated,
+        file_read=file_read_schema(result),
     )

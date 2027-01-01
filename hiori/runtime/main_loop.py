@@ -40,7 +40,7 @@ from hiori.cognition import (
 )
 from hiori.attention.common import canonical_json
 from hiori.config import Settings
-from hiori.config.schema import PromptCompositionSettings
+from hiori.config.schema import PromptCompositionSettings, ReadFileSettings, ReadUrlSettings
 from hiori.identity import (
     IdentityOrigin,
     OriginActor,
@@ -109,6 +109,16 @@ from hiori.persona.evidence_limit import limit_attention_text, limit_sections
 from hiori.persona.evidence_selection import select_evidence_rows
 from hiori.persona.participant_evidence import own_rows, participant_attention_text
 from hiori.persona.readable_rows import readable_sections
+from hiori.attached_file.quote import (
+    as_gone,
+    has_mark,
+    not_shown,
+    with_earlier_file,
+    with_file,
+    with_kept_file,
+    words_of,
+)
+from hiori.attached_file.read import FileText
 from hiori.linked_page.fetch import Reason as PageReason
 from hiori.linked_page.fetch import Refused as PageRefused
 from hiori.linked_page.kept import KeptPage, own_links
@@ -208,6 +218,14 @@ _PRIVATE_STATUS_CLASSES = frozenset(
 )
 
 
+@dataclass(frozen=True, slots=True)
+class FileRead:
+    """Characters of a file: shown to the model, and in all."""
+
+    shown: int
+    total: int
+
+
 @dataclass(frozen=True)
 class ChatResult:
     """Visible/structured result safe to pass to ordinary callers."""
@@ -235,7 +253,9 @@ class ChatResult:
     # The generation stopped at ``generation.max_new_tokens``: the reply is cut mid-way.  Display-only (the stored
     # response is unchanged); known only to the process that generated it.
     truncated: bool = False
-
+    # How much of the owner's file the model input showed (``read_file``): with the file itself, and in a later turn that had
+    # room for less of it.  Display-only, like ``truncated``.
+    file_read: FileRead | None = None
 
 
 LOGGER = logging.getLogger(__name__)
@@ -324,6 +344,7 @@ class _ComputedChat:
     experience_participant: MemoryExperienceParticipant | None
     session_participant: SessionTurnParticipant
     truncated: bool = False
+    file_read: FileRead | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -487,7 +508,7 @@ class HioriMainLoop:
         self._recall_ledger_last_error: str | None = None
         # Reasons for which a non-legacy prompt_composition mode already fell back (warn once).
         self._composition_fallbacks_logged: set[str] = set()
-        self._kept_page: KeptPage | None = None  # read_url: in memory only, never part of a snapshot
+        self._kept_page: KeptPage | None = None  # read_url, read_file: in memory only, never part of a snapshot
         self.working_memory = (
             working_memory
             if working_memory is not None
@@ -1287,13 +1308,18 @@ class HioriMainLoop:
         self,
         user_input: str,
         selectors: ChatContextSelectors | None = None,
+        file: FileText | None = None,
     ) -> CoordinatedResult[ChatResult]:
-        """Compute one live turn inside the serialized AgentRuntime handler."""
+        """Compute one live turn inside the serialized AgentRuntime handler.
+
+        ``file``: what the owner gave with it (``read_file``); ``user_input`` then starts with its mark and is stored like that.
+        """
 
         return self._chat_plan(
             user_input,
             capture_debug=False,
             selectors=selectors,
+            file=file,
         )
 
     def _chat_plan(
@@ -1302,6 +1328,7 @@ class HioriMainLoop:
         *,
         capture_debug: bool,
         selectors: ChatContextSelectors | None,
+        file: FileText | None = None,
     ) -> CoordinatedResult[ChatResult]:
         computed = self._run_chat(
             user_input,
@@ -1310,6 +1337,7 @@ class HioriMainLoop:
             context_registry=self.context_registry,
             working_memory=self.working_memory,
             emotion_engine=self.emotion_engine,
+            file=file,
         )
         return CoordinatedResult(
             TransactionBoundValue(
@@ -1372,6 +1400,7 @@ class HioriMainLoop:
         context_registry: ContextRegistry,
         working_memory: WorkingMemory,
         emotion_engine: EmotionEngineAllostasis,
+        file: FileText | None = None,
     ) -> _ComputedChat:
         from hiori.memory.episodic_participant import (
             EpisodicWrite,
@@ -1460,7 +1489,9 @@ class HioriMainLoop:
             retrieval_options["known_episode_ids"] = history_ids
         if left_out:
             retrieval_options["left_out"] = left_out
-        memory_context = self.memory_system.retrieve_context(user_input, **retrieval_options)
+        memory_context = self.memory_system.retrieve_context(
+            user_input if file is None else words_of(user_input), **retrieval_options
+        )
         quote_dates = (
             self.settings.prompt_composition.quote_dates
             and self.settings.prompt_composition.mode != "legacy"
@@ -1638,11 +1669,12 @@ class HioriMainLoop:
         composed_messages: tuple[ChatMessage, ...] | None = None
         composition_report: CompositionReport | None = None
         evidence_numbers: dict[str, int | str | None] | None = None
-        linked = None if composition is None or capture_debug else self._linked_page(user_input)
+        shown_file: FileText | None = None
+        linked = None if composition is None or capture_debug or file is not None else self._linked_page(user_input)
         kept = (
             None
             if composition is None or capture_debug
-            else self._page_still_kept(current_context.context_id, new_address=linked is not None)
+            else self._page_still_kept(current_context.context_id, brings_new=linked is not None or file is not None)
         )
         if composition is not None and sections is not None and trace_view is not None:
             # Only the pre-model composition may fall back; the model call is never retried.
@@ -1652,6 +1684,7 @@ class HioriMainLoop:
                     composition_report,
                     evidence_numbers,
                     trace_view,
+                    shown_file,
                 ) = self._compose_chat_messages(
                     composition,
                     sections,
@@ -1668,6 +1701,7 @@ class HioriMainLoop:
                     now=event.requested_at if event is not None else None,
                     linked=linked,
                     kept=kept,
+                    file=file,
                 )
             except (ValueError, TypeError):
                 self._warn_composition_fallback(composition.mode, "composition_error")
@@ -1677,6 +1711,9 @@ class HioriMainLoop:
                 if linked is not None:  # this path does not show the page: never let the reply sound as if it had
                     why = linked[0].reason if isinstance(linked[0], PageRefused) else PageReason.TOO_LONG
                     prompt = not_read(why) + "\n\n" + prompt
+        if file is not None and composed_messages is None:  # the same for a file; also a guest's turn, which never shows one
+            shown_file = None
+            prompt = not_shown() + "\n\n" + prompt
         # #489/#488: what ENTERED the model input, recorded best-effort (OFF by default; never raises).
         self._record_recall_events(
             event,
@@ -1736,7 +1773,7 @@ class HioriMainLoop:
         )
         linking_message = (
             user_input
-            if linked is not None and isinstance(linked[0], Page)
+            if file is not None or (linked is not None and isinstance(linked[0], Page))
             else kept.message
             if kept is not None and self._kept_page is not None and composed_messages is not None
             else None
@@ -1745,10 +1782,21 @@ class HioriMainLoop:
             # Before anything is stored or shown: what is stored and what is shown are the same reply.
             processed_response = replace(
                 processed_response,
-                visible_response=only_these_links(processed_response.visible_response, own_links(linking_message)),
+                visible_response=only_these_links(
+                    processed_response.visible_response, [*own_links(linking_message), *own_links(user_input)]
+                ),
             )
         if linked is not None and isinstance(linked[0], Page) and self.settings.read_url.keep_turns:
-            self._kept_page = KeptPage(linked[0], user_input, current_context.context_id, self._kept_until())
+            self._kept_page = KeptPage(linked[0], user_input, current_context.context_id, self._kept_until(linked[0]))
+        file_read: FileRead | None = None
+        if file is not None:
+            LOGGER.info("read_file: %s", "no_room" if shown_file is None else "read")
+            file_read = FileRead(0 if shown_file is None else len(shown_file.text), file.total)
+            if composed_messages is not None and self.settings.read_file.keep_turns:
+                before = frozenset() if trace_view is None else frozenset(t.item.episode_id for t in trace_view.readable_turns)
+                self._kept_page = KeptPage(file, user_input, current_context.context_id, self._kept_until(file), before)
+        elif shown_file is not None and kept is not None and len(shown_file.text) < len(kept.page.text):
+            file_read = FileRead(len(shown_file.text), shown_file.total)
         memory_participant = MemoryEpisodicParticipant(
             self.memory_system,
             EpisodicWrite(
@@ -1896,6 +1944,7 @@ class HioriMainLoop:
             )
         return _ComputedChat(
             truncated=truncated,
+            file_read=file_read,
             response=processed_response.visible_response,
             loss=measurement.raw_loss,
             valence=emotion_state.valence,
@@ -2648,13 +2697,15 @@ class HioriMainLoop:
         now: datetime | None = None,
         linked: tuple[Page | PageRefused, int] | None = None,
         kept: KeptPage | None = None,
+        file: FileText | None = None,
     ) -> tuple[
         tuple[ChatMessage, ...],
         CompositionReport,
         dict[str, int | str | None],
         _TraceTurnView,
+        FileText | None,
     ]:
-        """The model-input messages of a chat mode, plus the trace view the reinforce uses.
+        """The model-input messages of a chat mode, plus the trace view the reinforce uses and the file it shows.
 
         Only the model input is transformed here; nothing stored changes. ``system_prefix`` is
         fixed code text only. History is the readable turns of this Context from DB1 (raw text);
@@ -2696,7 +2747,14 @@ class HioriMainLoop:
         history = tuple(HistoryExchange(e.user_text, e.assistant_text) for e in entries)
         # Read from the stored messages, so "that page is gone" also holds after a restart.
         with_address = sum(1 for e in entries if addresses(e.user_text)) if self.settings.read_url.enabled else 0
-        place = None if kept is None else kept.place([e.user_text for e in entries], self.settings.read_url.keep_turns)
+        with_mark = sum(1 for e in entries if has_mark(e.user_text)) if self.settings.read_file.enabled else 0
+        place = (
+            None
+            if kept is None
+            else kept.place([e.user_text for e in entries], self._keep_settings(kept.page).keep_turns, self._brings_new)
+        )
+        if kept is not None and place is not None and entries[place].episode_id in kept.before:
+            place = None
         old = None if kept is None or place is None else kept.page
         caps = self._composition_caps(settings)
         limit = settings.max_input_tokens
@@ -2706,34 +2764,52 @@ class HioriMainLoop:
             assert callable(count_tokens)
             return int(count_tokens([{"role": m.role, "content": m.content} for m in sent]))
 
+        def size(exchanges: tuple[HistoryExchange, ...]) -> int:
+            return sum(len(e.user_text.encode("utf-8", "surrogatepass")) for e in exchanges)
+
         def composed(
-            page: Page | PageRefused | None, old: Page | None
+            page: Page | FileText | PageRefused | None, old: Page | FileText | None
         ) -> tuple[tuple[ChatMessage, ...], CompositionReport]:
             """With ``page`` after this message, or ``old`` after the earlier message it belongs to."""
 
             told, text, exchanges, bounds = limited, user_input, history, caps
             if old is not None and place is not None:
                 message = history[place].user_text
-                told, quoted = with_kept_page(limited, message, old, len(addresses(message)), with_address > 1)
+                told, quoted = (
+                    with_kept_file(limited, message, old, others=with_mark > 1)
+                    if isinstance(old, FileText)
+                    else with_kept_page(limited, message, old, len(addresses(message)), with_address > 1)
+                )
                 exchanges = (*history[:place], replace(history[place], user_text=quoted), *history[place + 1 :])
+            if with_mark:
+                exchanges = tuple(
+                    e if i == place and isinstance(old, FileText) else replace(e, user_text=as_gone(e.user_text))
+                    for i, e in enumerate(exchanges)
+                )
+            if exchanges is not history:
                 # The byte cap is for what was said: the page pushes no exchange out there, only in the token limit.
-                added = len(quoted[len(message) :].encode("utf-8", "surrogatepass"))
+                added = size(exchanges) - size(history)
                 bounds = replace(caps, max_history_bytes=caps.max_history_bytes + added)
-            elif with_address:
-                told = with_earlier_page(limited)
-            if page is not None and linked is not None:
+            if with_address and not isinstance(old, Page):
+                told = with_earlier_page(told)
+            if with_mark and not isinstance(old, FileText):
+                told = with_earlier_file(told)
+            if file is not None:
+                left = self.settings.read_url.enabled and bool(addresses(user_input))
+                told, text = with_file(told, user_input, page if isinstance(page, FileText) else None, address_left=left)
+            elif linked is not None and page is not None and not isinstance(page, FileText):
                 told, text = with_page(told, user_input, page, linked[1])
             composition_input = composition_input_from_sections(told, exchanges, text, system_prefix=system_prefix)
             if limit is None or not callable(count_tokens):
                 return compose_with_report(settings.mode, composition_input, bounds)
             return compose_within_tokens(settings.mode, composition_input, bounds, limit, count)
 
-        page = None if linked is None else linked[0]
+        page: Page | FileText | PageRefused | None = file if file is not None else None if linked is None else linked[0]
         messages, report = composed(page, old)
         # Too long: the exchanges before the kept page go first, then parts of the page; what was said after it stays.
         while old is not None and place is not None and report.exchanges_used < len(entries) - place:
             smaller = shorter(old)
-            old = smaller if isinstance(smaller, Page) else None
+            old = None if isinstance(smaller, PageRefused) else smaller
             messages, report = composed(page, old)
         if kept is not None and old is None:
             self._kept_page = None  # too many turns ago, no room, or its message is not in the talk
@@ -2770,27 +2846,38 @@ class HioriMainLoop:
                 double_recall_ids=double,
                 diagnostics=ConversationTraceDiagnostics(trace_view.diagnostics.state, items),
             )
-        return messages, report, dict(numbers), trace_view
+        shown = page if isinstance(page, FileText) else old if isinstance(old, FileText) else None
+        return messages, report, dict(numbers), trace_view, shown
 
-    def _kept_until(self) -> float:
-        return time.monotonic() + self.settings.read_url.keep_minutes * 60
+    def _keep_settings(self, page: Page | FileText) -> ReadUrlSettings | ReadFileSettings:
+        return self.settings.read_file if isinstance(page, FileText) else self.settings.read_url
 
-    def _page_still_kept(self, context_id: str, *, new_address: bool) -> KeptPage | None:
-        """The page of an earlier turn of this conversation, if it may still be shown (``read_url.keep_turns``).
+    def _kept_until(self, page: Page | FileText) -> float:
+        return time.monotonic() + self._keep_settings(page).keep_minutes * 60
 
-        Only called for a turn that can show it: the owner's, in a chat mode.  A new address ends it, also when that page
+    def _brings_new(self, text: str) -> bool:
+        """Whether a message with ``text`` ended the page or file before it."""
+
+        return (self.settings.read_url.enabled and bool(addresses(text))) or (
+            self.settings.read_file.enabled and has_mark(text)
+        )
+
+    def _page_still_kept(self, context_id: str, *, brings_new: bool) -> KeptPage | None:
+        """The page or file of an earlier turn of this conversation, if it may still be shown (``keep_turns``).
+
+        Only called for a turn that can show it: the owner's, in a chat mode.  A new address or file ends it, also when that page
         could not be read.  A turn of another conversation does not see it.
         """
 
         kept = self._kept_page
         if kept is None:
             return None
-        if new_address or time.monotonic() >= kept.until:
+        if brings_new or time.monotonic() >= kept.until:
             self._kept_page = None
             return None
         if kept.context_id != context_id:
             return None
-        self._kept_page = replace(kept, until=self._kept_until())
+        self._kept_page = replace(kept, until=self._kept_until(kept.page))
         return kept
 
     def _linked_page(self, user_input: str) -> tuple[Page | PageRefused, int] | None:
@@ -2948,6 +3035,7 @@ class HioriMainLoop:
             context_id=None if record is None else record.context_id,
             participant_scoped=participant_scoped,
             truncated=computed.truncated,
+            file_read=computed.file_read,
         )
 
     def _participant_scoped(self, context_id: str) -> bool:

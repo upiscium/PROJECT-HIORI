@@ -28,6 +28,7 @@ import logging
 import threading
 from typing import Any
 
+from hiori.attached_file.read import FileText
 from hiori.runtime.agent_runtime import (
     AgentEvent,
     AgentEventSource,
@@ -84,9 +85,11 @@ class ChatTurnService:
 
     def submit(self, request_id: str, message: str, selectors: ChatContextSelectors | None = None, *,
                scope: Mapping[str, str | None] | None = None,
-               on_completed: Callable[[ChatTurn, Any], None] | None = None) -> tuple[ChatTurn, bool]:
+               on_completed: Callable[[ChatTurn, Any], None] | None = None,
+               file: FileText | None = None) -> tuple[ChatTurn, bool]:
         """Accept the turn and start it.  Returns ``(turn, started)``: ``started`` is False for a resend that found the turn
-        already known (live, COMPLETED or CANCELLED).  A runtime that cannot take the event (queue full, stopping, durability)
+        already known (live, COMPLETED or CANCELLED).  ``file`` lives only as long as the handler; the caller puts its digest into
+        ``scope``.  A runtime that cannot take the event (queue full, stopping, durability)
         fails the attempt as ADMISSION_REFUSED (a resend then starts the next attempt) and re-raises for the caller to map.
         ``on_completed(turn, outcome)`` runs once, on the runtime's worker thread, right BEFORE the turn is recorded
         COMPLETED in THIS process (the turn it gets is still PREPARED; it is already committed) (the transcript write and the R16 hook of the synchronous route belong here; ``outcome.value`` is the public
@@ -103,7 +106,7 @@ class ChatTurnService:
         with self._pending_lock:
             self._pending.add((request_id, turn.attempt))
         try:
-            future = self.runtime.submit(AgentEventType.CHAT, AgentEventSource.API_CHAT, self._handler(request_id, turn.attempt, message, selectors))
+            future = self.runtime.submit(AgentEventType.CHAT, AgentEventSource.API_CHAT, self._handler(request_id, turn.attempt, message, selectors, file))
         except BaseException as refused:
             with self._pending_lock:
                 self._pending.discard((request_id, turn.attempt))
@@ -155,7 +158,8 @@ class ChatTurnService:
 
     # ------------------------------------------------------------------ the handler and its settlement
 
-    def _handler(self, request_id: str, attempt: int, message: str, selectors: ChatContextSelectors | None) -> Callable[[], object]:
+    def _handler(self, request_id: str, attempt: int, message: str, selectors: ChatContextSelectors | None,
+                 file: FileText | None = None) -> Callable[[], object]:
         def run() -> object:
             event = self.runtime.current_event()
             if event is None:
@@ -168,7 +172,8 @@ class ChatTurnService:
                 raise
             if self.store.cancel_pending(request_id, attempt):
                 raise TurnCancelled
-            result = self.main_loop.chat(message, selectors=selectors)
+            more = {} if file is None else {"file": file}
+            result = self.main_loop.chat(message, selectors=selectors, **more)
             if self.store.cancel_pending(request_id, attempt):
                 raise TurnCancelled  # the model's answer is dropped: nothing was handed to the coordinator
             try:

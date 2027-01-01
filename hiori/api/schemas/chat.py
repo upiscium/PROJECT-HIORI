@@ -1,8 +1,8 @@
 """Chat API schemas."""
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, StrictStr, field_validator
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, StrictStr, field_validator, model_serializer
 
 from hiori.identifiers import validate_identifier
 
@@ -12,6 +12,8 @@ class AttachmentSchema(BaseModel):
     url: str | None = None
     name: str | None = None
     content_type: str | None = None
+    # type "file" (``read_file``): the bytes of the file, base64.
+    data: str | None = None
 
 
 class ChatRequest(BaseModel):
@@ -53,6 +55,20 @@ class CommandTicketSchema(BaseModel):
     status: str
 
 
+class FileReadSchema(BaseModel):
+    """Characters of the owner's file: shown to the model for this reply, and in all."""
+
+    shown: int
+    total: int
+
+
+class FileTypesResponse(BaseModel):
+    """What may be given as a file; no types while ``read_file`` is off."""
+
+    types: list[str]
+    max_bytes: int
+
+
 class ChatResponse(BaseModel):
     episode_id: str
     response: str
@@ -70,9 +86,18 @@ class ChatResponse(BaseModel):
     # Whether this turn was written to the request's chat_session_id
     # transcript; None when no session was given.
     transcript_saved: bool | None = None
+    file_read: FileReadSchema | None = None
     # The reply was cut at generation.max_new_tokens (it ends mid-way).  Only the synchronous route knows this; an
     # asynchronous turn's result is read back from the committed record, which does not carry it.
     truncated: bool = False
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_file_read(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # A turn without a file answers exactly as before.
+        data: dict[str, Any] = handler(self)
+        if data.get("file_read", 0) is None:
+            del data["file_read"]
+        return data
 
 
 class ChatSessionSchema(BaseModel):
@@ -149,6 +174,7 @@ class ChatTurnResponse(BaseModel):
     # A COMPLETED turn whose reply could not be read back (the episode is unknown or the memory store is unavailable).
     result_unavailable: bool = False
     # IP-6b: a command turn's ticket; only for a turn completed in THIS process (tickets live in the driver's memory).
-    # ``incarnation`` too, and None while surprise is off: see ``review_incarnation``.
+    # ``incarnation`` too, and None while surprise is off: see ``review_incarnation``.  And how much of a file was read.
+    file_read: FileReadSchema | None = None
     command_ticket: CommandTicketSchema | None = None
     incarnation: str | None = None

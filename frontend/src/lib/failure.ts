@@ -25,6 +25,13 @@ const CAUSES: Array<[string, string]> = [
   ["EVIDENCE_CHANGED", "評価の記録が変わっています。"],
   ["EVIDENCE_BASE_MODEL_MISMATCH", "モデルの版が評価の時と違います。"],
   ["EVIDENCE_", "評価の記録を確かめられません。"],
+  ["FILE_TYPE", "この種類のファイルは読めません。"],
+  ["FILE_TOO_LARGE", "ファイルが大きすぎます。"],
+  ["FILE_EMPTY", "ファイルが空です。"],
+  ["FILE_NOT_TEXT", "文字のファイルではありません。"],
+  ["FILE_ENCODING", "文字コードが分かりません。UTF-8で保存し直してください。"],
+  ["FILE_", "ファイルを受け取れません。"],
+  ["Attachments are", "サーバーの read_file.enabled がオフです。"],
   ["REGISTRY_REFUSED", "学習結果の一覧が変更を受け付けません。"],
 ];
 /** Of these the exact text still says more than the Japanese does (which check failed, which state it is in). */
