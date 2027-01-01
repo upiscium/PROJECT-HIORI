@@ -1018,6 +1018,9 @@ def test_every_thread_creating_site_has_a_threads_alive_owner() -> None:
         # The guard before a training run (24 GB): one synchronous, bounded (120 s) child that reads the GPU's memory and
         # exits, started by the training command line only, never by the API: its call and the except clause.
         "hiori/learning/training_memory.py": 2,
+        # ``read_file``: one synchronous, bounded (12 s) child that takes the text out of a PDF for the request that waits for
+        # it: no thread, and no child outlives the call (the timeout kills it): the call, its pipes and the except clause.
+        "hiori/attached_file/pdf.py": 3,
         # DC-6: the HARD-band watcher (found in app.state by threads_alive()).
         "hiori/runtime/hard_band_watcher.py": 1,
         # Delegation S1 (#430): the one-shot Trigger thread (app.state.delegation_trigger, threads_alive()); only with
