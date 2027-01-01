@@ -105,6 +105,8 @@ main { padding-bottom: 40px; }
 .chat-bubble.user { justify-self: end; padding: 10px 16px 12px; background: var(--track); }
 .chat-bubble .alert { margin-top: 10px; line-height: 1.6; }
 .chat-bubble .btn { font-size: 14px; }
+.chat-bubble .say { min-width: 96px; }
+.chat-bubble .row:empty { display: none; }
 /* Not display: none, so that a screen reader hears the first turn that is added. */
 .talk:empty { padding: 0; border: 0; }
 /* IP-7: system notices are not the subject's speech (#370 D1 2-4). */
