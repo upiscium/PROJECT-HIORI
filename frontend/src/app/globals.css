@@ -5,28 +5,17 @@
   --sky: #060405; --panel: #0b0607; --hover: #1c0a0a; --track: #2a1212;
   /* The main button of a page (.btn.go): ground, words and frame, ground under the pointer. */
   --go: #0b0607; --go-ink: #f08724; --go-line: #f08724; --go-hover: #2a1212;
-  --text: #f4e8dc; --muted: #aaa198; --star: #f4e8dc;
+  --text: #f4e8dc; --muted: #aaa198;
   --mincho: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --digits: "Barlow Condensed", "Arial Narrow", "Noto Sans JP", "Hiragino Sans", sans-serif;
   --sans: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
+/* The night sky lies behind the page (public/sky): body has no ground of its own, which would hide it. Words that stand
+   outside a panel have a black ground, so that no star is behind them. */
 html { background: var(--sky); -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; position: relative; isolation: isolate; overflow-x: clip; color: var(--text); font: 16px/1.6 var(--sans); }
-
-/* The stars: a still layer and one that twinkles. */
-body::before, body::after { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; }
-body::before { background:
-  radial-gradient(1.4px 1.4px at 22% 31%, #fff 60%, transparent) 0 0 / 173px 211px,
-  radial-gradient(1px 1px at 71% 12%, #cfcfe6 60%, transparent) 0 0 / 127px 157px,
-  radial-gradient(1px 1px at 38% 78%, #9c9cc4 60%, transparent) 0 0 / 89px 113px,
-  radial-gradient(1.8px 1.8px at 83% 64%, #fff 55%, transparent) 0 0 / 311px 277px, var(--sky); }
-body::after { background:
-  radial-gradient(2.4px 2.4px at 30% 22%, var(--star) 45%, transparent) 0 0 / 397px 353px,
-  radial-gradient(2px 2px at 68% 71%, var(--star) 45%, transparent) 0 0 / 461px 409px;
-  animation: twinkle 5s ease-in-out infinite alternate; }
-@keyframes twinkle { from { opacity: .25; } }
 
 h1, h2, h3, p, ul, dl, dd { margin: 0; }
 ul { padding: 0; list-style: none; }
@@ -40,7 +29,7 @@ button[aria-busy="true"] { cursor: progress; }
 
 /* Frame: the menu on the left, the page on the right. */
 .app { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 32px; max-width: 1240px; margin: 0 auto; padding: 24px 20px 0; }
-.rail h1 { margin-bottom: 14px; font: 800 26px/1.2 var(--mincho); }
+.rail h1 { width: fit-content; margin-bottom: 14px; background: var(--sky); font: 800 26px/1.2 var(--mincho); }
 .views { display: grid; border: 1px solid var(--control); background: var(--panel); }
 .views a { display: flex; align-items: center; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 700; text-decoration: none; }
 .views a:last-child { border: 0; }
@@ -55,7 +44,7 @@ main { padding-bottom: 40px; }
 .line { display: flex; gap: 10px; align-items: flex-end; }
 .line .field { flex: 1; }
 .line .btn { min-height: 48px; }
-.line label { flex: 1; font-size: 14px; color: var(--muted); }
+.line label { flex: 1; background: var(--sky); font-size: 14px; color: var(--muted); }
 .line label .field { color: var(--text); font-size: 16px; }
 .big { font: 700 60px/1 var(--digits); }
 .big small { font: 700 15px var(--sans); color: var(--muted); margin-inline-start: 6px; }
@@ -75,6 +64,8 @@ main { padding-bottom: 40px; }
 .pickrow { display: flex; gap: 8px; align-items: flex-start; }
 .pickrow .chats { flex: 1; }
 .pickrow > .btn { flex: none; min-height: 52px; }
+/* Stands on the sky: as faint as any button that cannot be used, but not see-through. */
+.pickrow > .btn:disabled { opacity: 1; border-color: color-mix(in srgb, var(--control) 60%, var(--sky)); color: color-mix(in srgb, var(--text) 60%, var(--sky)); }
 .pickrow > .wait { flex: 1; min-height: 52px; padding: 0 16px; border: 1px solid var(--control); background: var(--panel); }
 .chats { border: 1px solid var(--control); background: var(--panel); }
 .chats summary { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 16px; cursor: pointer; list-style: none; }
@@ -93,7 +84,7 @@ main { padding-bottom: 40px; }
 .chats li .del { width: 52px; color: var(--muted); font-size: 20px; }
 .chats .ask { margin: 10px; }
 
-.mood { display: flex; justify-content: flex-end; gap: 18px; margin-top: 10px; }
+.mood { display: flex; width: fit-content; gap: 18px; margin: 10px 0 0 auto; padding: 2px 10px; background: var(--sky); }
 .mood div { display: flex; align-items: baseline; gap: 6px; }
 .mood dt { color: var(--muted); font-size: 14px; }
 .mood dd { font: 600 18px/1.3 var(--digits); }
@@ -128,4 +119,3 @@ main { padding-bottom: 40px; }
   .chat-bubble { max-width: 92%; }
   .send { bottom: 56px; margin-inline: -16px; border-inline: 0; }
 }
-@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
