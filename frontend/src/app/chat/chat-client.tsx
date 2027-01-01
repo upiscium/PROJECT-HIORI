@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/input";
 import { Alert, Wait } from "@/components/ui/notice";
 import { plainReply } from "@/lib/plain-reply";
+import { useReadAloud, type ReadAloud } from "@/lib/read-aloud";
 import { PageTop } from "@/components/page-top";
 import { failure, type Failure } from "@/lib/failure";
 import { formatNumber } from "@/lib/format";
@@ -139,6 +140,7 @@ export function ChatClient() {
   const lostRef = useRef<{ message: string; sessionId: string | null; requestId: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [resuming, setResuming] = useState<PendingTurn | null>(null);
+  const aloud = useReadAloud();
   const queryClient = useQueryClient();
   const sessions = useQuery({ queryKey: ["chat-sessions"], queryFn: api.chatSessions });
 
@@ -491,13 +493,18 @@ export function ChatClient() {
                 {turn.role === "assistant" && turn.result?.transcript_saved === false ? (
                   <span className="muted">会話の記録に残せませんでした</span>
                 ) : null}
-                {turn.role === "assistant" && turn.result ? (
-                  <ReviewActions
-                    result={turn.result}
-                    current={incarnation}
-                    disabled={mutation.isPending}
-                    onSend={send}
-                  />
+                {turn.role === "assistant" ? (
+                  <div className="row">
+                    <ReadButton aloud={aloud} turn={index} text={plainReply(turn.content)} />
+                    {turn.result ? (
+                      <ReviewActions
+                        result={turn.result}
+                        current={incarnation}
+                        disabled={mutation.isPending}
+                        onSend={send}
+                      />
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               {turn.cancelled ? <p className="system-notice">取り消しました</p> : null}
@@ -549,6 +556,21 @@ export function ChatClient() {
   );
 }
 
+function ReadButton({ aloud, turn, text }: { aloud: ReadAloud; turn: number; text: string }) {
+  const { ready, reading, failed, start, stop } = aloud;
+  // The reply leaves the screen (another chat, a new one): its voice stops with it.
+  useEffect(() => () => stop(turn), [stop, turn, text]);
+  if (!ready) return null;
+  const on = reading === turn;
+  return (
+    <>
+      {/* aria-live: the changed word must not be read out over the voice. */}
+      <Button type="button" className="say" aria-live="off" onClick={() => (on ? stop() : start(turn, text))}>{on ? "止める" : "読み上げ"}</Button>
+      {failed === turn ? <span className="muted">読み上げられませんでした</span> : null}
+    </>
+  );
+}
+
 function ReviewActions({
   result,
   current,
@@ -568,7 +590,7 @@ function ReviewActions({
   // the server restarted (review P2-2).
   const note = current === null ? "今は使えません" : "サーバーの再起動前の会話です";
   return (
-    <div className="row">
+    <>
       <Button
         type="button"
         disabled={disabled || stale}
@@ -584,7 +606,7 @@ function ReviewActions({
         見直す約束にする
       </Button>
       {stale ? <span className="muted">{note}</span> : null}
-    </div>
+    </>
   );
 }
 
