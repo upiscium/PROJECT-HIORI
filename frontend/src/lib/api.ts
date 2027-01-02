@@ -5,8 +5,8 @@ export type Emotion = { valence: number; arousal: number; optimal_loss: number }
 export type ModelInfo = { model_id: string; adapter_id: string | null };
 export type Attachment = { type: string; url?: string; name?: string; content_type?: string; data?: string };
 /** Characters of a file: shown to the model for this reply, and in all. */
-export type FileRead = { shown: number; total: number };
-export type FileTypes = { types: string[]; max_bytes: number };
+export type FileRead = { shown: number; total: number; cut: boolean; unit: "chars" | "pages"; no_text: number };
+export type FileTypes = { types: Record<string, number> }; // ending: the most bytes
 
 // chat_session_id names a display-only transcript session; it never selects a Context.
 export type ChatRequest = { message: string; attachments?: Attachment[]; debug?: boolean; chat_session_id?: string };

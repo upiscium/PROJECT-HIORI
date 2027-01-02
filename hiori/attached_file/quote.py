@@ -29,6 +29,13 @@ _READ: Final = (
     "Answer the user's message from it. " + _MATERIAL
 )
 _CUT: Final = " Only the beginning of the file is quoted; if the answer may be in the rest, say that you read only the beginning."
+_PDF: Final = (
+    " The file is a PDF: only its letters are quoted, page by page. Pictures, figures and the layout are not, and the letters of a table "
+    "may be out of order."
+)
+_NO_TEXT: Final = (
+    " Some pages have no text that can be read, probably because they are pictures: you have not seen what is on them. Say so if it matters."
+)
 _NOT_OPENED: Final = " The web address in the message was not opened, because the file was read instead. Say so if it matters."
 _NOT_SHOWN: Final = (
     "The user gave a file with this message, but it could not be shown to you: there was no room for it. You have not seen the "
@@ -92,7 +99,7 @@ def with_file(
 
     if file is None:
         return _told(sections, SECTION_NAME, _NOT_SHOWN), user_text
-    text = _READ + (_CUT if file.cut else "") + (_NOT_OPENED if address_left else "")
+    text = _READ + _about(file) + (_NOT_OPENED if address_left else "")
     return _told(sections, SECTION_NAME, text), _quoted(user_text, file, _END)
 
 
@@ -101,8 +108,13 @@ def with_kept_file(
 ) -> tuple[PromptSections, str]:
     """The same for a file given a few turns ago; ``user_text`` is the earlier message it belongs to."""
 
-    text = _KEPT + (_CUT if file.cut else "") + (_OTHERS if others else "")
+    text = _KEPT + _about(file) + (_OTHERS if others else "")
     return _told(sections, SECTION_NAME, text), _quoted(user_text, file, _KEPT_END)
+
+
+def _about(file: FileText) -> str:
+    pdf = "" if file.pages is None else _PDF + (_NO_TEXT if file.no_text else "")
+    return pdf + (_CUT if file.cut else "")
 
 
 def _told(sections: PromptSections, name: str, text: str) -> PromptSections:
@@ -111,7 +123,8 @@ def _told(sections: PromptSections, name: str, text: str) -> PromptSections:
 
 
 def _quoted(user_text: str, file: FileText, end: str) -> str:
-    rest = f"\n(Characters 1 to {len(file.text)} of {file.total}; the rest is not quoted.)" if file.cut else ""
+    end_of = f"Characters 1 to {len(file.text)} of {file.total}" if file.pages is None else f"Page 1 to somewhere in page {file.last_page} of {file.pages.total}"
+    rest = f"\n({end_of}; the rest is not quoted.)" if file.cut else ""
     return f"{user_text}\n\n<file>\nName: {file.name}\n{file.text}\n</file>{rest}\n{end}"
 
 

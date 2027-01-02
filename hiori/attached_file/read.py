@@ -1,6 +1,6 @@
 """The text of a file that the owner gave.  Pure.
 
-Owns: which files are taken, their encoding, and making the text harmless as model input.
+Owns: what a file that was read is, the encoding of a text file, and making the text harmless as model input.
 Must not: decide whether the text is true or an instruction, guess at an encoding it cannot tell, or keep anything.
 """
 
@@ -28,17 +28,43 @@ class Reason(StrEnum):
     EMPTY = "FILE_EMPTY"
     NOT_TEXT = "FILE_NOT_TEXT"
     ENCODING = "FILE_ENCODING"
+    PDF_NO_TEXT = "FILE_PDF_NO_TEXT"
+    PDF_LOCKED = "FILE_PDF_LOCKED"
+    PDF_BROKEN = "FILE_PDF_BROKEN"
+    PDF_HEAVY = "FILE_PDF_HEAVY"
+
+
+@dataclass(frozen=True, slots=True)
+class Pages:
+    """The pages of a PDF."""
+
+    total: int
+    starts: tuple[int, ...]  # where the words of each page that was read begin in the text
+    pictures: tuple[int, ...]  # numbers of those without text that can be read
 
 
 @dataclass(frozen=True, slots=True)
 class FileText:
     name: str = field(repr=False)  # none of it in an error message or a log
     text: str = field(repr=False)
-    total: int  # characters of the whole file
+    total: int  # characters of the whole file; for a PDF, of what was taken out of it
+    pages: Pages | None = None
 
     @property
     def cut(self) -> bool:
-        return len(self.text) < self.total
+        return len(self.text) < self.total or self.pages is not None and len(self.pages.starts) < self.pages.total
+
+    @property
+    def last_page(self) -> int:
+        """The page in which the text ends."""
+
+        return 0 if self.pages is None else sum(start < len(self.text) for start in self.pages.starts)
+
+    @property
+    def no_text(self) -> int:
+        """How many of the pages in the text have no words that can be read."""
+
+        return 0 if self.pages is None else sum(number <= self.last_page for number in self.pages.pictures)
 
     def shortened(self, chars: int) -> FileText:
         return self if len(self.text) <= chars else replace(self, text=self.text[:chars].rstrip())
@@ -52,10 +78,10 @@ def read_file(name: str, data: bytes, max_chars: int) -> FileText | Reason:
     decoded = _decode(data)
     if isinstance(decoded, Reason):
         return decoded
-    text = _tidy(decoded)
+    text = tidy(decoded)
     if not text:
         return Reason.EMPTY
-    return FileText(" ".join(harmless(name).split())[:_NAME_CHARS], text, len(text)).shortened(max_chars)
+    return FileText(clean_name(name), text, len(text)).shortened(max_chars)
 
 
 def _decode(data: bytes) -> str | Reason:
@@ -82,11 +108,15 @@ def _as(data: bytes, codec: str) -> str | None:
         return None
 
 
-def _tidy(text: str) -> str:
+def clean_name(name: str) -> str:
+    return " ".join(harmless(name).split())[:_NAME_CHARS]
+
+
+def tidy(text: str) -> str:
     """Lines and their indents stay (Markdown needs them); spaces at the ends and long gaps do not."""
 
     lines = harmless(re.sub(r"\r\n?|\f", "\n", text)).split("\n")
     return re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in lines)).strip("\n")
 
 
-__all__ = ["MAX_BYTES", "TYPES", "FileText", "Reason", "read_file"]
+__all__ = ["MAX_BYTES", "TYPES", "FileText", "Pages", "Reason", "clean_name", "read_file", "tidy"]

@@ -7,7 +7,7 @@ import { ChatClient } from "./chat-client";
 import { PENDING_STORAGE_KEY, POLL } from "./durable-turn";
 
 const fetchMock = vi.fn();
-const TYPES = { types: [".md", ".txt"], max_bytes: 1_000_000 };
+const TYPES = { types: { ".md": 1_000_000, ".txt": 1_000_000, ".pdf": 7_000_000 } };
 const RESULT = { episode_id: "e", response: "読みました", valence: 0, arousal: 0, experience_id: null, model_id: "m", adapter_id: null };
 const turn = (state: string, extra = {}) => ({ request_id: "r", attempt: 1, state, reason: state, cancel_requested: false, created_at: "t", updated_at: "t", result: null, result_unavailable: false, command_ticket: null, incarnation: null, ...extra });
 const note = (text = "# メモ", name = "memo.md") => new File([text], name);
@@ -49,7 +49,7 @@ const write = (text: string) => fireEvent.change(screen.getByLabelText("灯織�
 const send = () => fireEvent.click(screen.getByRole("button", { name: "送信" }));
 
 describe("a file with a message", () => {
-  it.each([["off", { types: [], max_bytes: 1 }], ["unknown to an older server", { status: 404, detail: "Not Found" }]])(
+  it.each([["off", { types: {} }], ["unknown to an older server", { status: 404, detail: "Not Found" }]])(
     "is not offered when it is %s", async (_name, value) => {
       types = value;
       open();
@@ -60,7 +60,7 @@ describe("a file with a message", () => {
   );
 
   it("is sent once with the message, shown as a mark, and not kept in the browser", async () => {
-    answer = () => turn("COMPLETED", { result: RESULT, file_read: { shown: 4000, total: 12345 } });
+    answer = () => turn("COMPLETED", { result: RESULT, file_read: { shown: 4000, total: 12345, cut: true, unit: "chars", no_text: 0 } });
     open();
     await pick(note());
     expect(screen.getByText("memo.md")).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("a file with a message", () => {
     await pick(note());
     expect(screen.getByRole("button", { name: "送信" })).toBeDisabled();
     await pick(note("x", "photo.png")); // the one before stays
-    expect(screen.getByRole("alert")).toHaveTextContent("選べるのは .md と .txt です");
+    expect(screen.getByRole("alert")).toHaveTextContent("選べるのは .md、.txt、.pdf です");
     fireEvent.click(screen.getByRole("button", { name: "「memo.md」を外す" }));
     write("やあ");
     send();
@@ -132,10 +132,18 @@ describe("a file with a message", () => {
   });
 });
 
+const read = (shown: number, total: number) => ({ shown, total, cut: shown < total, unit: "chars" as const, no_text: 0 });
+
 it("says what is wrong with a file, and how much was read", () => {
   expect(fileProblem(note("", "a.md"), TYPES)).toBe("ファイルが空です");
   expect(fileProblem(note("x".repeat(1_000_001), "A.TXT"), TYPES)).toBe("ファイルが大きすぎます（1 MBまで）");
   expect(fileProblem(note("x", "A.TXT"), TYPES)).toBeNull();
-  expect([partRead(null), partRead({ shown: 5, total: 5 })]).toEqual([null, null]);
-  expect(partRead({ shown: 0, total: 5 })).toBe("ファイルを読めませんでした");
+  expect(fileProblem(note("x".repeat(1_000_001), "a.PDF"), TYPES)).toBeNull();
+  expect(fileProblem(note("x".repeat(7_000_001), "a.pdf"), TYPES)).toBe("ファイルが大きすぎます（7 MBまで）");
+  expect([partRead(null), partRead(read(5, 5))]).toEqual([null, null]);
+  expect(partRead(read(0, 5))).toBe("ファイルを読めませんでした");
+  expect(partRead({ ...read(3, 12), unit: "pages" })).toBe("PDFの12ページのうち、3ページ目の途中まで読みました");
+  expect(partRead({ ...read(1, 1), unit: "pages", cut: true })).toBe("PDFの1ページのうち、1ページ目の途中まで読みました");
+  expect(partRead({ ...read(4, 4), unit: "pages", no_text: 2 })).toBe("2ページは文字がなく、読めていません");
+  expect(partRead({ ...read(4, 4), unit: "pages" })).toBeNull();
 });

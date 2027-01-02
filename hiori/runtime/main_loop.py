@@ -220,10 +220,21 @@ _PRIVATE_STATUS_CLASSES = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class FileRead:
-    """Characters of a file: shown to the model, and in all."""
+    """How much of a file the model input showed.  Characters, or for a PDF its pages (the last one shown may be cut)."""
 
     shown: int
     total: int
+    cut: bool
+    pages: bool = False
+    no_text: int = 0  # pages read that have no text
+
+    @classmethod
+    def of(cls, shown: FileText | None, file: FileText) -> FileRead:
+        if file.pages is None:
+            return cls(0 if shown is None else len(shown.text), file.total, shown is None or shown.cut)
+        if shown is None:
+            return cls(0, file.pages.total, True, True)
+        return cls(shown.last_page, file.pages.total, shown.cut, True, shown.no_text)
 
 
 @dataclass(frozen=True)
@@ -1791,12 +1802,12 @@ class HioriMainLoop:
         file_read: FileRead | None = None
         if file is not None:
             LOGGER.info("read_file: %s", "no_room" if shown_file is None else "read")
-            file_read = FileRead(0 if shown_file is None else len(shown_file.text), file.total)
+            file_read = FileRead.of(shown_file, file)
             if composed_messages is not None and self.settings.read_file.keep_turns:
                 before = frozenset() if trace_view is None else frozenset(t.item.episode_id for t in trace_view.readable_turns)
                 self._kept_page = KeptPage(file, user_input, current_context.context_id, self._kept_until(file), before)
         elif shown_file is not None and kept is not None and len(shown_file.text) < len(kept.page.text):
-            file_read = FileRead(len(shown_file.text), shown_file.total)
+            file_read = FileRead.of(shown_file, shown_file)
         memory_participant = MemoryEpisodicParticipant(
             self.memory_system,
             EpisodicWrite(

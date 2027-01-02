@@ -56,17 +56,19 @@ class CommandTicketSchema(BaseModel):
 
 
 class FileReadSchema(BaseModel):
-    """Characters of the owner's file: shown to the model for this reply, and in all."""
+    """How much of the owner's file this reply saw: characters, or pages of a PDF (the last one shown may be cut)."""
 
     shown: int
     total: int
+    cut: bool
+    unit: Literal["chars", "pages"] = "chars"
+    no_text: int = 0  # pages that were read but have no text
 
 
 class FileTypesResponse(BaseModel):
     """What may be given as a file; no types while ``read_file`` is off."""
 
-    types: list[str]
-    max_bytes: int
+    types: dict[str, int]  # ending: the most bytes
 
 
 class ChatResponse(BaseModel):

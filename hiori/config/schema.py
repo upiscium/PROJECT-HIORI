@@ -748,9 +748,9 @@ class ReadUrlSettings(StrictBaseModel):
 
 
 class ReadFileSettings(StrictBaseModel):
-    """Read the text file that the owner gives with a message on the WebUI, for that reply and ``keep_turns`` more.
+    """Read the file that the owner gives with a message on the WebUI, for that reply and ``keep_turns`` more.
 
-    OFF by default: a file is refused, as before.  One file a message (``.md``, ``.txt``); never for a guest.  The file is not
+    OFF by default: a file is refused, as before.  One file a message (``.md``, ``.txt``, or the text of a ``.pdf``); never for a guest.  The file is not
     stored anywhere, only the mark that there was one; it stays in memory as ``read_url`` keeps a page, and the two share the one
     place: a new file or address ends the last one."""
 

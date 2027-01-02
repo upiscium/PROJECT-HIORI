@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from hiori.attached_file.pdf import MAX_BYTES as PDF_MAX_BYTES
 from hiori.attached_file.quote import MARK, as_gone, has_mark, marked, words_of
 from hiori.attached_file.read import MAX_BYTES, FileText, Reason, read_file
 from hiori.config import Settings, load_settings
@@ -32,6 +33,10 @@ NAME = "himitsu-no-namae.md"
 def _file(data: str | bytes = NOTE, name: str | None = NAME, **more: Any) -> dict[str, Any]:
     raw = data.encode() if isinstance(data, str) else data
     return {"attachments": [{"type": "file", "name": name, "data": base64.b64encode(raw).decode(), **more}]}
+
+
+def _seen(shown: int, total: int) -> dict[str, Any]:
+    return {"shown": shown, "total": total, "cut": shown < total, "unit": "chars", "no_text": 0}
 
 
 def _read(data: str | bytes, name: str = "a.txt", chars: int = 4000) -> FileText | Reason:
@@ -145,7 +150,7 @@ def test_the_file_is_there_for_four_replies_and_nowhere_else(tmp_path: Path, mod
         assert client.app.state.main_loop._kept_page is None
         log = client.get(f"/api/chat/sessions/{session}").json()
         search = client.get("/api/memory/search", params={"query": "図書館の開館時間"}).text
-    assert first["file_read"] == {"shown": len(NOTE.strip()), "total": len(NOTE.strip())}
+    assert first["file_read"] == _seen(len(NOTE.strip()), len(NOTE.strip()))
     assert not any("file_read" in r for r in later)
     calls = provider.message_calls
     last = calls[0][-1]["content"]
@@ -173,22 +178,22 @@ def test_the_file_is_there_for_four_replies_and_nowhere_else(tmp_path: Path, mod
 def test_off_is_as_before_and_the_screen_is_told(tmp_path: Path) -> None:
     provider = MessagesProvider()
     with _client(tmp_path / "off", settings=_settings(tmp_path / "off", on=False), provider=provider) as client:
-        assert client.get("/api/chat/file-types").json() == {"types": [], "max_bytes": MAX_BYTES}
+        assert client.get("/api/chat/file-types").json() == {"types": {}}
         refused = client.post("/api/chat", json={"message": "読んで", **_file()})
         assert refused.status_code == 422 and "text-only" in refused.json()["detail"]
         assert "file_read" not in _chat(client, f"{MARK}\n自分で書いた")
         _chat(client, "次の話")
     assert GONE not in _sent(provider.message_calls[-1]) and MARK in _sent(provider.message_calls[-1])
     with _client(tmp_path / "on", settings=_settings(tmp_path / "on"), provider=provider) as client:
-        assert client.get("/api/chat/file-types").json()["types"] == [".md", ".txt"]
+        assert client.get("/api/chat/file-types").json()["types"] == {".md": MAX_BYTES, ".txt": MAX_BYTES, ".pdf": PDF_MAX_BYTES}
 
 
 @pytest.mark.parametrize(
     ("body", "status", "detail"),
     [
-        (_file(b""), 422, "FILE_EMPTY"), (_file(name="a.pdf"), 422, "FILE_TYPE"), (_file(name=None), 422, "FILE_TYPE"),
+        (_file(b""), 422, "FILE_EMPTY"), (_file(name="a.png"), 422, "FILE_TYPE"), (_file(name=None), 422, "FILE_TYPE"),
         (_file(b"\x00\x01"), 422, "FILE_NOT_TEXT"), (_file("façade".encode("latin-1")), 422, "FILE_ENCODING"),
-        (_file(b"a" * (MAX_BYTES + 1)), 422, "FILE_TOO_LARGE"), (_file(b"a" * (MAX_BYTES * 2)), 422, "FILE_TOO_LARGE"),
+        (_file(b"a" * (MAX_BYTES + 1)), 422, "FILE_TOO_LARGE"), (_file(b"a" * (PDF_MAX_BYTES * 2)), 422, "FILE_TOO_LARGE"),
         ({"attachments": [{"type": "file", "name": "a.md", "data": "not base64!"}]}, 422, "FILE_BAD_DATA"),
         ({"attachments": [{"type": "file", "name": "a.md", "url": "http://a.test/"}]}, 422, "FILE_ONE_ONLY"),
         ({"attachments": _file()["attachments"] * 2}, 422, "FILE_ONE_ONLY"), (_file(type="image"), 422, "FILE_ONE_ONLY"),
@@ -318,26 +323,26 @@ def test_without_room_the_file_is_shortened_and_the_screen_is_told(tmp_path: Pat
         return read, provider.message_calls[-1], provider.count_message_tokens(provider.message_calls[-1])
 
     read, call, whole = ask("whole", None)
-    assert read == {"shown": 4000, "total": 5000}
+    assert read == _seen(4000, 5000)
     assert "Only the beginning of the file is quoted" in call[0]["content"]
     assert "(Characters 1 to 4000 of 5000; the rest is not quoted.)" in call[-1]["content"]
     read, call, size = ask("less", whole - 1500)
-    assert read == {"shown": 2000, "total": 5000} and size <= whole - 1500 and "1 to 2000 of 5000" in call[-1]["content"]
+    assert read == _seen(2000, 5000) and size <= whole - 1500 and "1 to 2000 of 5000" in call[-1]["content"]
     read, call, size = ask("none", 300)
-    assert read == {"shown": 0, "total": 5000} and "<file>" not in call[-1]["content"] and "there was no room for it" in call[0]["content"]
+    assert read == _seen(0, 5000) and "<file>" not in call[-1]["content"] and "there was no room for it" in call[0]["content"]
 
 
 def test_a_later_turn_with_less_room_says_so(tmp_path: Path) -> None:
     provider = _Counting()
     settings = _settings(tmp_path)
     with _client(tmp_path, settings=settings, provider=provider) as client:
-        assert _chat(client, "読んで", **_file("長い文章。" * 600))["file_read"] == {"shown": 3000, "total": 3000}
+        assert _chat(client, "読んで", **_file("長い文章。" * 600))["file_read"] == _seen(3000, 3000)
         loop = client.app.state.main_loop
         assert "file_read" not in _chat(client, "それで?")
         size = provider.count_message_tokens(provider.message_calls[-1])
         composition = settings.prompt_composition.model_copy(update={"max_input_tokens": size - 1000})
         loop.settings = settings.model_copy(update={"prompt_composition": composition})
-        assert _chat(client, "もっと")["file_read"] == {"shown": 1500, "total": 3000}
+        assert _chat(client, "もっと")["file_read"] == _seen(1500, 3000)
     assert "1 to 1500 of 3000" in _sent(provider.message_calls[-1])
 
 
@@ -364,7 +369,7 @@ def test_a_turn_sent_again_is_the_same_only_with_the_same_file(tmp_path: Path) -
             if turn["state"] == "COMPLETED":
                 break
             time.sleep(0.02)
-        assert turn["file_read"] == {"shown": len(NOTE.strip()), "total": len(NOTE.strip())}
+        assert turn["file_read"] == _seen(len(NOTE.strip()), len(NOTE.strip()))
         assert client.post("/api/chat/turns", json={**body, **_file()}).status_code == 200
         assert client.post("/api/chat/turns", json={**body, **_file("べつの紙です")}).status_code == 409
         assert client.post("/api/chat/turns", json=body).status_code == 409

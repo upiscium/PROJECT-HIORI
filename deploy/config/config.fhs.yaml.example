@@ -155,7 +155,7 @@ read_url:
   keep_turns: 3        # the page stays in memory (only there) for this many more turns; 0 = one reply only
   keep_minutes: 30     # and not longer than this without a turn
 read_file:
-  # Read the text file (.md, .txt) that the owner gives with a message on the WebUI, for that reply and a few more; the file is not stored.
+  # Read the file (.md, .txt, or the text of a .pdf) that the owner gives with a message on the WebUI, for that reply and a few more; the file is not stored.
   enabled: false
   max_chars: 4000      # only the beginning of a longer file is read, and the screen says so
   keep_turns: 3        # as read_url; a new file or address ends the last one
